@@ -1,0 +1,24 @@
+# Na razie tylko baza danych. Serwisy web, admin i migrate dojdą w kolejnym kroku (ADR 002).
+name: sano
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?brak POSTGRES_USER w .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?brak POSTGRES_PASSWORD w .env}
+      POSTGRES_DB: ${POSTGRES_DB:?brak POSTGRES_DB w .env}
+    ports:
+      # Tylko localhost: do developmentu (pnpm dev, prisma). Nie wystawiamy bazy w sieci.
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-7432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
