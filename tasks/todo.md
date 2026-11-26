@@ -116,7 +116,8 @@ Weryfikacja: lint i typecheck czyste, `next build` bez dostępu do bazy, `docker
 ## Kolejne zadania (propozycja kolejności)
 
 - [ ] Web: szczegóły przepisu (porcje +/-, składniki z miarami, zamienniki w podglądzie, kroki, wskazówki)
-- [ ] Web: plan dnia (liczba posiłków, wybór przepisu do posiłku, porcje)
+- [ ] Web: plan dnia jako **ekran startowy** (lista przepisów przenosi się pod osobny adres). Zakres: pasek tygodnia, cel kcal dnia z podsumowaniem, posiłki z porą (godzina / przedział / dowolna), wybór i „Zamień” przepisu, porcje, stany Zjedzony / Pomiń. Referencja: `docs/reference/screens/08-day-plan.png`
+- [ ] Po MVP: lista zakupów z planu (suma składników z wybranych dni, przeliczona na porcje)
 - [ ] Admin: CRUD produktów (makro na 100 g, miary domowe)
 - [ ] Admin: CRUD grup przepisów (lista grup do zdefiniowania)
 - [ ] Admin: CRUD przepisów (składniki, zamienniki, kroki, wskazówki, zdjęcie)

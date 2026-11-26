@@ -25,8 +25,10 @@ Wyprowadzony z wymagań i zrzutów w `docs/reference/screens/`. Nazwy encji mog�
 - **RecipeIngredient**: przepis × produkt, ilość w gramach dla bazowej liczby porcji i opcjonalnie miara domowa do wyświetlania (np. `2 x sztuka (320 g)`).
 - **IngredientSubstitute (zamiennik)**: dla danego RecipeIngredient lista alternatywnych produktów z własną gramaturą (np. oliwa 10 g → olej rzepakowy 10 g; chleb żytni 60 g → chleb bezglutenowy 50 g). Zamiennik może mieć inną wagę niż oryginał i własną miarę domową. **Tylko do podglądu**: użytkownik go nie wybiera i nie wpływa on na makro przepisu. Gramatura zamiennika jest dobierana tak, żeby jego makro (głównie kcal) było zbliżone do oryginału. Admin wpisuje ją ręcznie i dostaje ostrzeżenie, gdy kcal zamiennika odbiega od oryginału o więcej niż próg tolerancji. Próg to ustawienie aplikacji (domyślnie 10%), które admin zmienia w panelu.
 - **AppSettings (ustawienia aplikacji)**: wartości konfiguracyjne edytowane w panelu admina i trzymane w bazie, np. próg tolerancji kcal zamienników. Każde ustawienie ma wartość domyślną w kodzie.
-- **DayPlan (plan dnia)**: użytkownik × data, liczba posiłków w dniu.
-- **MealSlot (posiłek)**: pozycja w dniu (Posiłek 1..N), wybrany przepis, **liczba porcji**.
+- **DayPlan (plan dnia)**: użytkownik × data, liczba posiłków w dniu. Suma kcal porównywana z dziennym celem kcal.
+- **MealSlot (posiłek)**: pozycja w dniu (Posiłek 1..N), **pora** (godzina, przedział od–do albo „dowolna pora dnia”), wybrany przepis, **liczba porcji**, **stan** (zaplanowany / zjedzony / pominięty). „Spożyte kcal” liczymy tylko z posiłków zjedzonych.
+- **Dzienny cel kcal**: jedna wartość (MVP bez użytkowników), ustawiana w aplikacji. Miejsce przechowywania do ustalenia przy planowaniu.
+- Referencja UX: `docs/reference/screens/08-day-plan.png` (decyzje zakresu z 2026-11-26: pasek tygodnia, cel kcal, Zjedzony/Pomiń, pora posiłku; lista zakupów po MVP; aktywność, nawodnienie i kroki poza zakresem).
 - Dane użytkownika (później): ulubione przepisy, prywatna notatka do przepisu, ocena przepisu.
 
 ## Przeliczanie porcji
