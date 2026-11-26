@@ -6,7 +6,7 @@ Monorepo w jednym stacku: Next.js (App Router) + TypeScript, bez osobnego backen
 ## Moduły
 | Katalog | Odpowiedzialność |
 |---|---|
-| `apps/web` | Next.js PWA: plan dnia, szczegóły przepisu, wybór przepisu i zamienników |
+| `apps/web` | Next.js PWA: plan dnia, wybór przepisu do posiłku, szczegóły przepisu z podglądem zamienników |
 | `apps/admin` | Next.js: CRUD przepisów, składników (produktów), zamienników i grup; upload zdjęć. MVP bez logowania |
 | `packages/db` | Schemat bazy, migracje, klient ORM |
 | `packages/domain` | Czysta logika: przeliczanie porcji, makro, zamienniki |
@@ -19,16 +19,18 @@ Wyprowadzony z wymagań i zrzutów w `docs/reference/screens/`. Nazwy encji mog�
 - **Recipe (przepis)**: nazwa, zdjęcie, czas przygotowania, czas łączny, **bazowa liczba porcji**, kroki (lista, z prostym formatowaniem), wskazówki, grupa, ocena.
 - **RecipeGroup (grupa przepisów)**: np. „Desery i przekąski”. Lista grup jest jeszcze do zdefiniowania. Przepis należy do jednej grupy (TODO: czy może do kilku?).
 - **RecipeIngredient**: przepis × produkt, ilość w gramach dla bazowej liczby porcji i opcjonalnie miara domowa do wyświetlania (np. `2 x sztuka (320 g)`).
-- **IngredientSubstitute (zamiennik)**: dla danego RecipeIngredient lista alternatywnych produktów z własną gramaturą (np. oliwa 10 g → olej rzepakowy 10 g; chleb żytni 60 g → chleb bezglutenowy 50 g). Zamiennik może mieć inną wagę niż oryginał.
+- **IngredientSubstitute (zamiennik)**: dla danego RecipeIngredient lista alternatywnych produktów z własną gramaturą (np. oliwa 10 g → olej rzepakowy 10 g; chleb żytni 60 g → chleb bezglutenowy 50 g). Zamiennik może mieć inną wagę niż oryginał i własną miarę domową. **Tylko do podglądu**: użytkownik go nie wybiera i nie wpływa on na makro przepisu. Gramatura zamiennika jest dobierana tak, żeby jego makro (głównie kcal) było zbliżone do oryginału. Admin wpisuje ją ręcznie i dostaje ostrzeżenie, gdy kcal zamiennika odbiega od oryginału o więcej niż próg tolerancji. Próg to ustawienie aplikacji (domyślnie 10%), które admin zmienia w panelu.
+- **AppSettings (ustawienia aplikacji)**: wartości konfiguracyjne edytowane w panelu admina i trzymane w bazie, np. próg tolerancji kcal zamienników. Każde ustawienie ma wartość domyślną w kodzie.
 - **DayPlan (plan dnia)**: użytkownik × data, liczba posiłków w dniu.
-- **MealSlot (posiłek)**: pozycja w dniu (Posiłek 1..N), wybrany przepis, **liczba porcji**, wybrane zamienniki składników.
+- **MealSlot (posiłek)**: pozycja w dniu (Posiłek 1..N), wybrany przepis, **liczba porcji**.
 - Dane użytkownika (później): ulubione przepisy, prywatna notatka do przepisu, ocena przepisu.
 
 ## Przeliczanie porcji
 - Źródłem prawdy są gramy dla bazowej liczby porcji przepisu.
 - Gramy po przeliczeniu: `gramy_bazowe × porcje / porcje_bazowe`.
 - Miara domowa: `gramy / waga_miary`, zaokrąglona do czytelnej wartości (np. 0,5; 1; 1,5). Gramy w nawiasie pokazujemy zawsze.
-- Makro posiłku liczymy z gramów każdego składnika (z uwzględnieniem wybranego zamiennika): `wartość_na_100g × gramy / 100`, a potem sumujemy.
+- Makro posiłku liczymy z gramów każdego składnika: `wartość_na_100g × gramy / 100`, a potem sumujemy. Zamienniki nie wchodzą do sumy.
+- Zamienniki przeliczamy tą samą regułą co składniki (gramy, miara domowa, makro dla danej ilości), żeby podgląd pokazywał wartości dla wybranej liczby porcji.
 - Na ekranie przepisu pokazujemy makro **na jedną porcję**.
 - Zaokrąglamy dopiero przy wyświetlaniu, nigdy w trakcie obliczeń.
 

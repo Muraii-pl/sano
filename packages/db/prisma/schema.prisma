@@ -34,6 +34,7 @@ model HouseholdMeasure {
   name        String
   grams       Float
   ingredients RecipeIngredient[]
+  substitutes IngredientSubstitute[]
 
   @@unique([productId, name])
 }
@@ -77,21 +78,22 @@ model RecipeIngredient {
   measureId         String?                @db.Uuid
   measure           HouseholdMeasure?      @relation(fields: [measureId], references: [id], onDelete: SetNull)
   substitutes       IngredientSubstitute[]
-  mealSubstitutions MealSubstitution[]
 
   @@unique([recipeId, productId])
   @@index([recipeId])
 }
 
 /// Zamiennik składnika z własną gramaturą (dla bazowej liczby porcji).
+/// Tylko do podglądu; przeliczany na porcje tak samo jak składnik.
 model IngredientSubstitute {
-  id                 String             @id @default(uuid()) @db.Uuid
-  recipeIngredientId String             @db.Uuid
-  recipeIngredient   RecipeIngredient   @relation(fields: [recipeIngredientId], references: [id], onDelete: Cascade)
-  productId          String             @db.Uuid
-  product            Product            @relation(fields: [productId], references: [id], onDelete: Restrict)
+  id                 String            @id @default(uuid()) @db.Uuid
+  recipeIngredientId String            @db.Uuid
+  recipeIngredient   RecipeIngredient  @relation(fields: [recipeIngredientId], references: [id], onDelete: Cascade)
+  productId          String            @db.Uuid
+  product            Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
   grams              Float
-  mealSubstitutions  MealSubstitution[]
+  measureId          String?           @db.Uuid
+  measure            HouseholdMeasure? @relation(fields: [measureId], references: [id], onDelete: SetNull)
 
   @@unique([recipeIngredientId, productId])
 }
@@ -113,19 +115,7 @@ model MealSlot {
   recipeId      String?            @db.Uuid
   recipe        Recipe?            @relation(fields: [recipeId], references: [id], onDelete: SetNull)
   servings      Int                @default(1)
-  substitutions MealSubstitution[]
 
   @@unique([dayPlanId, position])
 }
 
-/// Wybrany zamiennik dla składnika przepisu w konkretnym posiłku.
-model MealSubstitution {
-  mealSlotId         String               @db.Uuid
-  mealSlot           MealSlot             @relation(fields: [mealSlotId], references: [id], onDelete: Cascade)
-  recipeIngredientId String               @db.Uuid
-  recipeIngredient   RecipeIngredient     @relation(fields: [recipeIngredientId], references: [id], onDelete: Cascade)
-  substituteId       String               @db.Uuid
-  substitute         IngredientSubstitute @relation(fields: [substituteId], references: [id], onDelete: Cascade)
-
-  @@id([mealSlotId, recipeIngredientId])
-}

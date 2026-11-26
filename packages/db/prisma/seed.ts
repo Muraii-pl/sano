@@ -35,7 +35,7 @@ type IngredientSeed = {
   product: string;
   grams: number;
   measure?: string;
-  substitutes?: { product: string; grams: number }[];
+  substitutes?: { product: string; grams: number; measure?: string }[];
 };
 
 type RecipeSeed = {
@@ -64,7 +64,7 @@ const recipes: RecipeSeed[] = [
         product: "Mleko 2%",
         grams: 250,
         measure: "szklanka",
-        substitutes: [{ product: "Napój owsiany", grams: 250 }],
+        substitutes: [{ product: "Napój owsiany", grams: 250, measure: "szklanka" }],
       },
       { product: "Banan", grams: 120, measure: "sztuka" },
       { product: "Masło orzechowe", grams: 12, measure: "łyżeczka" },
@@ -90,13 +90,13 @@ const recipes: RecipeSeed[] = [
         product: "Oliwa z oliwek",
         grams: 5,
         measure: "łyżeczka",
-        substitutes: [{ product: "Olej rzepakowy", grams: 5 }],
+        substitutes: [{ product: "Olej rzepakowy", grams: 5, measure: "łyżeczka" }],
       },
       {
         product: "Chleb pełnoziarnisty",
         grams: 70,
         measure: "kromka",
-        substitutes: [{ product: "Chleb bezglutenowy", grams: 60 }],
+        substitutes: [{ product: "Chleb bezglutenowy", grams: 60, measure: "kromka" }],
       },
     ],
     steps: [
@@ -119,7 +119,7 @@ const recipes: RecipeSeed[] = [
         product: "Oliwa z oliwek",
         grams: 10,
         measure: "łyżeczka",
-        substitutes: [{ product: "Olej rzepakowy", grams: 10 }],
+        substitutes: [{ product: "Olej rzepakowy", grams: 10, measure: "łyżeczka" }],
       },
     ],
     steps: [
@@ -191,6 +191,7 @@ async function main(): Promise<void> {
               create: (ing.substitutes ?? []).map((s) => ({
                 productId: id(productIds, s.product),
                 grams: s.grams,
+                measureId: s.measure ? id(measureIds, `${s.product}/${s.measure}`) : null,
               })),
             },
           })),

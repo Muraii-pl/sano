@@ -52,5 +52,9 @@ Efekt: jedna logika i jedna baza, dwa procesy Next.js (osobne kontenery, admin t
 2. „Bez testów”: tylko w tym zadaniu, czy na całe MVP? Jeśli na całe MVP, zmienię zasadę w CLAUDE.md na „testy dla `packages/domain` po MVP”.
 3. Porty: web `3000`, admin `3001`, postgres tylko w sieci compose (bez wystawiania)? OK?
 
+## Na później (admin)
+- [ ] Ustawienia aplikacji w bazie (tabela + use case'y odczytu i zapisu) i ekran „Ustawienia” w adminie. Pierwsze ustawienie: próg tolerancji kcal zamienników, domyślnie 10%.
+- [ ] Ostrzeżenie w formularzu zamiennika, gdy kcal odbiega od oryginału o więcej niż próg z ustawień. Reguła w `packages/domain`, próg przekazywany jako parametr.
+
 ## Notatki / review
 - Odłożone poza ten task: Vitest, Turborepo, PWA (Serwist), ekrany CRUD admina, grupy przepisów, reverse proxy + HTTPS.

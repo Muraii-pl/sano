@@ -12,9 +12,3 @@ export async function loadProductsFor(
   if (missing.length > 0) throw new DomainError(`Brak produktów w katalogu: ${missing.join(", ")}`);
   return byId;
 }
-
-export function nameOf(products: ReadonlyMap<ProductId, Product>, id: ProductId): string {
-  const product = products.get(id);
-  if (!product) throw new DomainError(`Brak produktu ${id}`);
-  return product.name;
-}

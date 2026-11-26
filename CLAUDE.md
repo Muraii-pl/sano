@@ -1,6 +1,6 @@
 # Sano
 
-Aplikacja do planowania posiłków na cały dzień. Użytkownik ustala, ile posiłków chce zjeść w ciągu dnia, a potem do każdego z nich wybiera przepis z puli. Dla każdego posiłku ustawia liczbę porcji i aplikacja przelicza wtedy gramatury składników oraz makroskładniki. Każdy składnik może mieć zamienniki, a każdy przepis należy do grupy.
+Aplikacja do planowania posiłków na cały dzień. Użytkownik ustala, ile posiłków chce zjeść w ciągu dnia, a potem do każdego z nich wybiera przepis z puli. Dla każdego posiłku ustawia liczbę porcji i aplikacja przelicza wtedy gramatury składników oraz makroskładniki. Każdy składnik może mieć zamienniki, ale tylko do podglądu: użytkownik ich nie wybiera, a przeliczają się na porcje tak samo jak składniki. Każdy przepis należy do grupy.
 
 Inspiracja UX: aplikacja Respo (zrzuty w `docs/reference/screens/`). Bierzemy z niej tylko przepływ i układ ekranów. **Nie kopiujemy** marki, grafik, zdjęć ani treści przepisów.
 

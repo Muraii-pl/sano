@@ -1,23 +1,25 @@
 import type { HouseholdMeasure, Product } from "../catalog/product";
 import { DomainError } from "../shared/domain-error";
 import type { Grams } from "../shared/grams";
-import type { IngredientSubstituteId, ProductId, RecipeIngredientId } from "../shared/ids";
+import type { HouseholdMeasureId, ProductId, RecipeIngredientId } from "../shared/ids";
 import { Nutrition } from "../shared/nutrition";
 import type { Servings } from "../shared/servings";
-import type { Recipe, RecipeIngredient } from "./recipe";
+import type { Recipe } from "./recipe";
 
-/** Wybrane zamienniki: składnik przepisu → zamiennik, który ma go zastąpić. */
-export type SubstituteSelection = ReadonlyMap<RecipeIngredientId, IngredientSubstituteId>;
-
-export interface ScaledIngredient {
-  readonly ingredientId: RecipeIngredientId;
+/** Ilość produktu przeliczona na porcje: gramy, miara domowa i makro dla tej ilości. */
+export interface ScaledAmount {
   readonly product: Product;
   readonly grams: Grams;
   readonly measure?: HouseholdMeasure;
   /** Ile miar domowych odpowiada gramaturze (bez zaokrągleń). */
   readonly measureQuantity?: number;
   readonly nutrition: Nutrition;
-  readonly isSubstitute: boolean;
+}
+
+export interface ScaledIngredient extends ScaledAmount {
+  readonly ingredientId: RecipeIngredientId;
+  /** Zamienniki do podglądu: przeliczone tak samo, ale nie wchodzą do makro przepisu. */
+  readonly substitutes: readonly ScaledAmount[];
 }
 
 export interface ScaledRecipe {
@@ -28,19 +30,21 @@ export interface ScaledRecipe {
 }
 
 /**
- * Serwis domenowy: przelicza przepis na zadaną liczbę porcji, z uwzględnieniem zamienników.
+ * Serwis domenowy: przelicza przepis na zadaną liczbę porcji.
+ * Składniki i zamienniki przeliczane są tą samą regułą; makro przepisu liczymy tylko ze składników.
  * Reguły: docs/architecture.md#przeliczanie-porcji. Bez zaokrągleń. Zaokrągla dopiero warstwa prezentacji.
  */
 export function scaleRecipe(
   recipe: Recipe,
   servings: Servings,
   products: ReadonlyMap<ProductId, Product>,
-  selection: SubstituteSelection = new Map(),
 ): ScaledRecipe {
   const ratio = servings.ratioTo(recipe.baseServings);
-  const ingredients = recipe.ingredients.map((ingredient) =>
-    scaleIngredient(ingredient, ratio, products, selection.get(ingredient.id)),
-  );
+  const ingredients = recipe.ingredients.map((ingredient) => ({
+    ingredientId: ingredient.id,
+    ...scaleAmount(ingredient, ratio, products),
+    substitutes: ingredient.substitutes.map((s) => scaleAmount(s, ratio, products)),
+  }));
   const totalNutrition = ingredients.reduce((sum, i) => sum.add(i.nutrition), Nutrition.zero());
   return {
     servings,
@@ -50,35 +54,27 @@ export function scaleRecipe(
   };
 }
 
-function scaleIngredient(
-  ingredient: RecipeIngredient,
+interface Amount {
+  readonly productId: ProductId;
+  readonly grams: Grams;
+  readonly measureId?: HouseholdMeasureId;
+}
+
+function scaleAmount(
+  amount: Amount,
   ratio: number,
   products: ReadonlyMap<ProductId, Product>,
-  substituteId: IngredientSubstituteId | undefined,
-): ScaledIngredient {
-  const substitute = substituteId
-    ? ingredient.substitutes.find((s) => s.id === substituteId)
-    : undefined;
-  if (substituteId && !substitute) {
-    throw new DomainError(`Zamiennik ${substituteId} nie należy do składnika ${ingredient.id}`);
-  }
+): ScaledAmount {
+  const product = products.get(amount.productId);
+  if (!product) throw new DomainError(`Brak produktu ${amount.productId} w katalogu`);
 
-  const productId = substitute?.productId ?? ingredient.productId;
-  const product = products.get(productId);
-  if (!product) throw new DomainError(`Brak produktu ${productId} w katalogu`);
-
-  const grams = (substitute?.grams ?? ingredient.grams).multiply(ratio);
-  // Miara domowa dotyczy oryginalnego produktu; dla zamiennika pokazujemy tylko gramy.
-  const measure =
-    !substitute && ingredient.measureId ? product.measure(ingredient.measureId) : undefined;
-
+  const grams = amount.grams.multiply(ratio);
+  const measure = amount.measureId ? product.measure(amount.measureId) : undefined;
   return {
-    ingredientId: ingredient.id,
     product,
     grams,
     measure,
     measureQuantity: measure ? grams.value / measure.grams.value : undefined,
     nutrition: product.nutritionFor(grams),
-    isSubstitute: Boolean(substitute),
   };
 }

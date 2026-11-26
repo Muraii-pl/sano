@@ -2,28 +2,25 @@ import {
   MAX_SERVINGS,
   Servings,
   scaleRecipe,
-  type IngredientSubstituteId,
   type ProductRepository,
   type RecipeGroupRepository,
   type RecipeId,
-  type RecipeIngredientId,
   type RecipeRepository,
+  type ScaledAmount,
 } from "@sano/domain";
 import { z } from "zod";
 import { NotFoundError } from "../errors";
-import type { RecipeDetailsDto } from "./dto";
-import { loadProductsFor, nameOf } from "./product-lookup";
+import type { AmountDto, RecipeDetailsDto } from "./dto";
+import { loadProductsFor } from "./product-lookup";
 
 export const getRecipeDetailsInput = z.object({
   recipeId: z.uuid(),
   /** Brak = bazowa liczba porcji przepisu. */
   servings: z.coerce.number().int().min(1).max(MAX_SERVINGS).optional(),
-  /** Wybrane zamienniki: id składnika → id zamiennika. */
-  substitutes: z.record(z.uuid(), z.uuid()).default({}),
 });
 export type GetRecipeDetailsInput = z.input<typeof getRecipeDetailsInput>;
 
-/** Use case: szczegóły przepisu przeliczone na wybraną liczbę porcji i zamienniki. */
+/** Use case: szczegóły przepisu przeliczone na wybraną liczbę porcji. */
 export class GetRecipeDetails {
   constructor(
     private readonly recipes: RecipeRepository,
@@ -41,14 +38,7 @@ export class GetRecipeDetails {
       this.groups.findAll(),
     ]);
     const servings = input.servings ? Servings.of(input.servings) : recipe.baseServings;
-    const selection = new Map(
-      Object.entries(input.substitutes).map(([ingredientId, substituteId]) => [
-        ingredientId as RecipeIngredientId,
-        substituteId as IngredientSubstituteId,
-      ]),
-    );
-    const scaled = scaleRecipe(recipe, servings, products, selection);
-    const ratio = servings.ratioTo(recipe.baseServings);
+    const scaled = scaleRecipe(recipe, servings, products);
 
     return {
       id: recipe.id,
@@ -62,26 +52,24 @@ export class GetRecipeDetails {
       nutritionPerServing: { ...scaled.nutritionPerServing },
       steps: [...recipe.steps],
       tips: [...recipe.tips],
-      ingredients: scaled.ingredients.map((line) => {
-        const source = recipe.ingredients.find((i) => i.id === line.ingredientId);
-        return {
-          ingredientId: line.ingredientId,
-          productName: line.product.name,
-          grams: line.grams.value,
-          measure:
-            line.measure && line.measureQuantity !== undefined
-              ? { name: line.measure.name, quantity: line.measureQuantity }
-              : undefined,
-          nutritionPer100g: { ...line.product.nutritionPer100g },
-          isSubstitute: line.isSubstitute,
-          substitutes: (source?.substitutes ?? []).map((s) => ({
-            id: s.id,
-            productName: nameOf(products, s.productId),
-            grams: s.grams.multiply(ratio).value,
-            nutritionPer100g: { ...products.get(s.productId)!.nutritionPer100g },
-          })),
-        };
-      }),
+      ingredients: scaled.ingredients.map((line) => ({
+        ingredientId: line.ingredientId,
+        ...toAmountDto(line),
+        substitutes: line.substitutes.map(toAmountDto),
+      })),
     };
   }
+}
+
+function toAmountDto(amount: ScaledAmount): AmountDto {
+  return {
+    productName: amount.product.name,
+    grams: amount.grams.value,
+    measure:
+      amount.measure && amount.measureQuantity !== undefined
+        ? { name: amount.measure.name, quantity: amount.measureQuantity }
+        : undefined,
+    nutritionPer100g: { ...amount.product.nutritionPer100g },
+    nutrition: { ...amount.nutrition },
+  };
 }

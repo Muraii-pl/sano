@@ -10,11 +10,16 @@ import type {
 } from "../shared/ids";
 import type { Servings } from "../shared/servings";
 
-/** Zamiennik składnika: inny produkt z własną gramaturą dla bazowej liczby porcji. */
+/**
+ * Zamiennik składnika: inny produkt z własną gramaturą dla bazowej liczby porcji.
+ * Tylko informacyjny (podgląd w przepisie), użytkownik go nie wybiera i nie wpływa na makro.
+ */
 export interface IngredientSubstitute {
   readonly id: IngredientSubstituteId;
   readonly productId: ProductId;
   readonly grams: Grams;
+  /** Miara domowa produktu zamiennika do wyświetlania. */
+  readonly measureId?: HouseholdMeasureId;
 }
 
 /** Składnik przepisu, gramatura podana dla bazowej liczby porcji przepisu. */
@@ -96,7 +101,7 @@ export class Recipe {
     return this.props.tips;
   }
 
-  /** Wszystkie produkty potrzebne do policzenia makro (składniki i zamienniki). */
+  /** Wszystkie produkty potrzebne do wyświetlenia przepisu (składniki i zamienniki). */
   referencedProductIds(): ProductId[] {
     return [
       ...new Set(

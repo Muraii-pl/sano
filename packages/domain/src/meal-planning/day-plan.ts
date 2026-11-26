@@ -1,17 +1,16 @@
 import { invariant } from "../shared/domain-error";
-import type { DayPlanId, IngredientSubstituteId, MealSlotId, RecipeId, RecipeIngredientId } from "../shared/ids";
+import type { DayPlanId, MealSlotId, RecipeId } from "../shared/ids";
 import type { Servings } from "../shared/servings";
 
 export const MIN_MEALS_PER_DAY = 1;
 export const MAX_MEALS_PER_DAY = 8;
 
-/** Posiłek w planie dnia: pozycja (Posiłek 1..N), wybrany przepis, porcje i zamienniki. */
+/** Posiłek w planie dnia: pozycja (Posiłek 1..N), wybrany przepis i liczba porcji. */
 export interface MealSlot {
   readonly id: MealSlotId;
   readonly position: number;
   readonly recipeId?: RecipeId;
   readonly servings: Servings;
-  readonly substitutes: ReadonlyMap<RecipeIngredientId, IngredientSubstituteId>;
 }
 
 export interface DayPlanProps {

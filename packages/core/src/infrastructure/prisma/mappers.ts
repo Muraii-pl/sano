@@ -61,6 +61,7 @@ export function toRecipe(record: RecipeRecord): Recipe {
         id: s.id as IngredientSubstituteId,
         productId: s.productId as ProductId,
         grams: Grams.of(s.grams),
+        measureId: (s.measureId ?? undefined) as HouseholdMeasureId | undefined,
       })),
     })),
   });

@@ -22,7 +22,7 @@ export {
   scaleRecipe,
   type ScaledRecipe,
   type ScaledIngredient,
-  type SubstituteSelection,
+  type ScaledAmount,
 } from "./recipes/portion-calculator";
 
 // Meal planning
