@@ -234,6 +234,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@next/env':
+        specifier: 16.4.6
+        version: 16.4.6
       '@sano/core':
         specifier: workspace:*
         version: link:../../packages/core
