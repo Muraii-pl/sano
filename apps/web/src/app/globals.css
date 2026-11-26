@@ -1,25 +1,5 @@
 @import "tailwindcss";
+@import "@sano/ui/theme.css";
 
-:root {
-  --background: #fafaf9;
-  --foreground: #1c1917;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0c0a09;
-    --foreground: #fafaf9;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), system-ui, sans-serif;
-}
+/* Klasy używane w komponentach z packages/ui (ścieżka względem tego pliku). */
+@source "../../../../packages/ui/src";

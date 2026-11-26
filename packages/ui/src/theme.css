@@ -1,0 +1,81 @@
+/*
+ * Wspólny theme Sano: „Zeszyt w kratkę” (ADR 003).
+ * Tylko jasny motyw. Kontrast tekstu sprawdzony względem papieru (WCAG AA):
+ *   graphite 14.8:1, ink 9.0:1, margin 5.2:1, muted 5.8:1.
+ * W aplikacjach używaj tokenów (bg-paper, text-ink, border-line…), nie surowych kolorów.
+ */
+
+@theme {
+  /* Wyłączamy domyślną paletę Tailwinda: w projekcie istnieją tylko kolory zeszytu. */
+  --color-*: initial;
+
+  --color-paper: #fbfcfd; /* tło strony */
+  --color-sheet: #ffffff; /* karta / kartka na papierze */
+  --color-graphite: #23262b; /* tekst */
+  --color-muted: #5c6470; /* tekst pomocniczy */
+  --color-ink: #22409a; /* kolor główny: linki, przyciski, akcje */
+  --color-ink-soft: #eaf0fa; /* tło zaznaczeń i hover na atramencie */
+  --color-margin: #c23a3a; /* czerwony margines: numeracja, akcent, błędy */
+  --color-grid: #dce6f2; /* linie kratki (dekoracja) */
+  --color-line: #d5dce5; /* obramowania i separatory */
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+
+  /* Kratka zeszytu: 1 kratka = 5 mm, czyli ~20px na ekranie. */
+  --spacing-cell: 1.25rem;
+
+  /* Promienie zależne od hierarchii: kontrolki ostrzej, kartki łagodniej. */
+  --radius-control: 0.375rem;
+  --radius-sheet: 0.75rem;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-graphite);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums; /* równe kolumny gramatur i makro */
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Tło w kratkę: tylko do nagłówków stron, nie pod tekstem ciągłym. */
+@utility bg-grid {
+  background-color: var(--color-paper);
+  background-image:
+    linear-gradient(var(--color-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
+  background-size: var(--spacing-cell) var(--spacing-cell);
+}
+
+/* Czerwona linia marginesu po lewej stronie elementu. */
+@utility margin-rule {
+  border-left: 2px solid var(--color-margin);
+}
