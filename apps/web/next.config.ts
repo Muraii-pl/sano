@@ -8,6 +8,9 @@ import path from "node:path";
 loadEnvConfig(path.resolve(import.meta.dirname, "../.."), process.env.NODE_ENV !== "production", undefined, true);
 
 const nextConfig: NextConfig = {
+  // Docker: samodzielny serwer; tracing od roota monorepo, żeby objąć packages/*.
+  output: "standalone",
+  outputFileTracingRoot: path.resolve(import.meta.dirname, "../.."),
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

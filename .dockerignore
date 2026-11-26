@@ -1,0 +1,18 @@
+# Nie kopiujemy do obrazu: zależności, buildów, sekretów, gita, dokumentacji.
+**/node_modules
+**/.next
+**/src/generated
+**/*.tsbuildinfo
+.git
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.claude
+docs
+tasks
+**/CLAUDE.md
+**/AGENTS.md
+Dockerfile
+docker-compose.yml
