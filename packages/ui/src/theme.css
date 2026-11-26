@@ -56,6 +56,13 @@
     outline-offset: 2px;
   }
 
+  /* Tailwind 4 nie ustawia już kursora na przyciskach. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary {
+    cursor: pointer;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -66,8 +73,9 @@
   }
 }
 
-/* Tło w kratkę: tylko do nagłówków stron, nie pod tekstem ciągłym. */
-@utility bg-grid {
+/* Tło w kratkę: tylko do nagłówków stron, nie pod tekstem ciągłym.
+   Nie nazywaj go `bg-grid`: Tailwind generuje `bg-grid` z tokenu `--color-grid` (kolor tła). */
+@utility notebook-grid {
   background-color: var(--color-paper);
   background-image:
     linear-gradient(var(--color-grid) 1px, transparent 1px),
