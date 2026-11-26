@@ -5,53 +5,65 @@ Aplikacja do planowania posiłków na cały dzień. Użytkownik ustala, ile posi
 Inspiracja UX: aplikacja Respo (zrzuty w `docs/reference/screens/`). Bierzemy z niej tylko przepływ i układ ekranów. **Nie kopiujemy** marki, grafik, zdjęć ani treści przepisów.
 
 ## Stack
-- Monorepo, jeden stack: **Next.js (App Router) + TypeScript**, bez osobnego backendu:
-  - `apps/web`: Next.js, aplikacja użytkownika (PWA), mobile-first
-  - `apps/admin`: Next.js, panel do dodawania i edycji przepisów (MVP bez logowania)
-  - `packages/db`: schemat bazy, migracje i klient ORM, wspólne dla obu aplikacji
-  - `packages/domain`: czysta logika domenowa (przeliczanie porcji, makro, zamienniki)
-- Baza: PostgreSQL
-- Menedżer pakietów: pnpm (workspaces). Nie używaj npm ani yarn. Turborepo: TODO (opcjonalnie)
-- ORM: Prisma (schemat i migracje w `packages/db`)
-- Style: Tailwind CSS
-- Uruchomienie: Docker Compose (postgres, web, admin) na lokalnym serwerze, dostęp tylko po VPN. Patrz docs/decisions/002-docker-deployment.md
+
+- Monorepo, jeden stack: **Next.js 16 (App Router, Cache Components) + TypeScript**, bez osobnego backendu:
+  - `apps/web` (port 7410): aplikacja użytkownika (PWA), mobile-first
+  - `apps/admin` (port 7411): panel do dodawania i edycji przepisów (MVP bez logowania)
+  - `packages/core`: wspólny backend, czyli use case'y (application) i repozytoria Prisma (infrastructure). Aplikacje wołają tylko `getCore()`.
+  - `packages/domain`: czysta domena DDD (encje, value objects, serwisy, porty repozytoriów)
+  - `packages/db`: schemat Prisma, migracje, klient, seed
+- Baza: PostgreSQL 18. ORM: Prisma 7 (adapter `pg`). Style: Tailwind CSS 4.
+- Menedżer pakietów: pnpm 12 (workspaces). Nie używaj npm ani yarn. Node 24.
+- Uruchomienie: Docker Compose (postgres, migrate, web, admin) na lokalnym serwerze, dostęp tylko po VPN. Patrz docs/decisions/002-docker-deployment.md
+- Next.js 16 różni się od tego, co znasz. Przed pisaniem kodu w aplikacjach czytaj `apps/*/AGENTS.md` i dokumentację w `apps/web/node_modules/next/dist/docs/`.
 
 ## Komendy
-Projekty nie są jeszcze wygenerowane. Komendy uzupełnij po scaffoldzie, biorąc je z `package.json`. Nie zgaduj.
-- Instalacja: `TODO`
-- Uruchomienie lokalne (web + admin + baza): `TODO` (docker compose)
-- Testy (wszystkie): `TODO`
-- Test pojedynczego pliku: `TODO`
-- Lint: `TODO`
-- Typecheck: `TODO`
-- Format: `TODO`
-- Migracje bazy: `TODO`
+
+Wszystkie z roota repo. Wymagają `.env`, którego wzór jest w `.env.example`.
+
+- Instalacja: `pnpm install`
+- Baza do developmentu: `pnpm db:up` (Postgres na 127.0.0.1:7432)
+- Uruchomienie lokalne (web + admin): `pnpm dev`. Jedna aplikacja: `pnpm --filter @sano/web dev`
+- Całość w Dockerze: `docker compose up -d --build`
+- Lint: `pnpm lint`
+- Typecheck: `pnpm typecheck` (w aplikacjach `next typegen && tsc`)
+- Format: `pnpm format` / `pnpm format:check`
+- Build: `pnpm build`
+- Migracja po zmianie schematu: `pnpm db:migrate --name <opis>`, potem `pnpm db:generate`. Prisma 7 nie generuje klienta przy migracji.
+- Seed danych przykładowych: `pnpm db:seed` (czyści i wstawia od nowa)
+- Testy: brak w MVP (decyzja świadoma, patrz Zasady)
 
 ## Workflow
+
 1. Zadanie dłuższe niż ~3 kroki → najpierw plan w `tasks/todo.md` (komenda `/plan`), czekaj na akceptację.
-2. Implementuj małymi krokami i odhaczaj postęp w `tasks/todo.md`.
-3. Zadanie jest skończone dopiero, gdy testy, lint i typecheck przechodzą. Pokaż wynik.
+2. Pracuj krok po kroku: po każdym kroku pokaż wynik weryfikacji i czekaj na akceptację przed następnym.
+3. Krok jest skończony, gdy lint i typecheck przechodzą, a zmiana jest sprawdzona w działaniu (np. uruchomiona strona, wywołany use case). Pokaż wynik.
 4. Po każdej korekcie użytkownika dopisz regułę do `tasks/lessons.md`.
 5. Na początku sesji przeczytaj `tasks/lessons.md`.
 6. Po implementacji: `/review` (subagent `reviewer`).
 
 ## Zasady
-- Nowa logika = nowy lub zaktualizowany test. Szczególnie przeliczanie porcji i makro.
-- Nie wyłączaj ani nie usuwaj testów, żeby przeszły.
-- Nie zmieniaj schematu bazy bez pytania. Każda zmiana schematu idzie przez migrację w `packages/db`.
-- Dostęp do bazy tylko po stronie serwera: Server Components, Server Actions i Route Handlers. Nigdy w komponentach klienckich.
+
+- MVP bez testów automatycznych. Weryfikuj ręcznie (skrypt w scratchpadzie, uruchomiona aplikacja). Testy dla `packages/domain` dojdą po MVP.
+- Architektura DDD i Clean Code: domena nie zależy od bazy ani frameworka, a aplikacje nie importują `@sano/db` bezpośrednio. Zależności idą w kierunku apps → core → domain (core → db).
+- Nie zmieniaj schematu bazy bez pytania. Każda zmiana schematu idzie przez nową migrację. Nie edytuj zastosowanych migracji.
+- Dostęp do bazy tylko po stronie serwera: Server Components, Server Actions i Route Handlers. Komponenty czytające bazę wołają `await connection()` i są w `<Suspense>`.
 - Gramatury trzymamy w gramach jako źródło prawdy. Miary domowe (sztuka, łyżeczka, szklanka) to tylko prezentacja, patrz docs/architecture.md#przeliczanie-porcji.
-- Logika przeliczeń jest tylko w `packages/domain`. Nie duplikuj jej w aplikacjach.
+- Logika przeliczeń jest tylko w `packages/domain`, a zaokrąglenia tylko w `@sano/core/format`. Nie duplikuj ich w aplikacjach.
 - Nie commituj i nie pushuj bez wyraźnej prośby.
-- Nie czytaj i nie wklejaj zawartości `.env*`. Konfiguracja przez zmienne środowiskowe, wzór w `.env.example`.
+- Nie czytaj i nie wklejaj zawartości `.env*`. Konfiguracja przez zmienne środowiskowe, wzór w `.env.example`. Ustawienia zmieniane przez admina trzymamy w bazie.
 - Admin nie ma autoryzacji (MVP). Nie wystawiaj go publicznie, ma być osiągalny tylko przez VPN.
+- Po edycji plików hook formatuje je prettierem (`scripts/hooks/format-edited-file.sh`).
 
 ## Kontekst
+
 - Architektura i model domeny: docs/architecture.md
 - Konwencje: docs/conventions.md
 - Decyzje (dlaczego tak): docs/decisions/
 - Referencje UX (zrzuty ekranów): docs/reference/
 - Zasady aplikacji użytkownika: apps/web/CLAUDE.md
 - Zasady panelu admina: apps/admin/CLAUDE.md
+- Zasady backendu (use case'y): packages/core/CLAUDE.md
+- Zasady domeny: packages/domain/CLAUDE.md
 - Zasady bazy i migracji: packages/db/CLAUDE.md
 - Pułapki z poprzednich sesji: tasks/lessons.md

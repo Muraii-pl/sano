@@ -8,9 +8,10 @@ Monorepo w jednym stacku: Next.js (App Router) + TypeScript, bez osobnego backen
 |---|---|
 | `apps/web` | Next.js PWA: plan dnia, wybór przepisu do posiłku, szczegóły przepisu z podglądem zamienników |
 | `apps/admin` | Next.js: CRUD przepisów, składników (produktów), zamienników i grup; upload zdjęć. MVP bez logowania |
-| `packages/db` | Schemat bazy, migracje, klient ORM |
-| `packages/domain` | Czysta logika: przeliczanie porcji, makro, zamienniki |
-| `docker-compose.yml` + `apps/*/Dockerfile` | Kontenery: postgres, web, admin |
+| `packages/core` | Wspólny backend: use case'y (application), repozytoria Prisma (infrastructure), composition root `getCore()`, formatery `@sano/core/format` |
+| `packages/domain` | Domena DDD: konteksty catalog, recipes, meal-planning; value objects; serwis `scaleRecipe`; porty repozytoriów |
+| `packages/db` | Schemat Prisma, migracje, klient, seed |
+| `docker-compose.yml` + `Dockerfile` | Kontenery: postgres, migrate, web, admin |
 
 ## Model domeny (wstępny)
 Wyprowadzony z wymagań i zrzutów w `docs/reference/screens/`. Nazwy encji mogą się zmienić. Zmiany zapisujemy tutaj.

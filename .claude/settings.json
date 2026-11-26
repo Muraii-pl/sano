@@ -3,7 +3,14 @@
     "allow": [
       "Bash(git diff:*)",
       "Bash(git status)",
-      "Bash(git log:*)"
+      "Bash(git log:*)",
+      "Bash(pnpm typecheck)",
+      "Bash(pnpm lint)",
+      "Bash(pnpm format:check)",
+      "Bash(pnpm --filter * typecheck)",
+      "Bash(pnpm --filter * lint)",
+      "Bash(docker compose ps:*)",
+      "Bash(docker compose logs:*)"
     ],
     "deny": [
       "Read(./.env)",
@@ -13,6 +20,19 @@
       "Read(./secrets/**)",
       "Read(./**/*.pem)",
       "Read(./**/*.key)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/hooks/format-edited-file.sh"
+          }
+        ]
+      }
     ]
   }
 }
