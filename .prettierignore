@@ -4,3 +4,7 @@ pnpm-lock.yaml
 **/generated/
 **/migrations/
 docs/reference/
+
+# Skille od zewnętrznych autorów (zarządzane przez `npx skills`)
+.claude/skills/
+skills-lock.json
