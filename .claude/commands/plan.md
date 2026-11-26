@@ -2,6 +2,7 @@
 description: Rozpisz plan zadania w tasks/todo.md bez pisania kodu
 argument-hint: <opis zadania>
 ---
+
 Zadanie: $ARGUMENTS
 
 1. Przeczytaj CLAUDE.md, tasks/lessons.md i pliki kodu związane z zadaniem.

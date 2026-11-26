@@ -1,4 +1,10 @@
-import { DomainError, type Product, type ProductId, type ProductRepository, type Recipe } from "@sano/domain";
+import {
+  DomainError,
+  type Product,
+  type ProductId,
+  type ProductRepository,
+  type Recipe,
+} from "@sano/domain";
 
 /** Ładuje wszystkie produkty potrzebne do przeliczeń podanych przepisów. */
 export async function loadProductsFor(

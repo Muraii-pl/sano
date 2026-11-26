@@ -16,18 +16,53 @@ type ProductSeed = {
 const products: ProductSeed[] = [
   { name: "Płatki owsiane", kcal: 379, protein: 13, fat: 7, carbs: 60, measures: { łyżka: 10 } },
   { name: "Mleko 2%", kcal: 51, protein: 3.4, fat: 2, carbs: 4.9, measures: { szklanka: 250 } },
-  { name: "Napój owsiany", kcal: 45, protein: 1, fat: 1.5, carbs: 6.7, measures: { szklanka: 250 } },
+  {
+    name: "Napój owsiany",
+    kcal: 45,
+    protein: 1,
+    fat: 1.5,
+    carbs: 6.7,
+    measures: { szklanka: 250 },
+  },
   { name: "Banan", kcal: 97, protein: 1, fat: 0.3, carbs: 23, measures: { sztuka: 120 } },
-  { name: "Masło orzechowe", kcal: 609, protein: 25, fat: 50, carbs: 13, measures: { łyżeczka: 6 } },
+  {
+    name: "Masło orzechowe",
+    kcal: 609,
+    protein: 25,
+    fat: 50,
+    carbs: 13,
+    measures: { łyżeczka: 6 },
+  },
   { name: "Jajko", kcal: 140, protein: 12.5, fat: 9.7, carbs: 0.6, measures: { sztuka: 55 } },
   { name: "Pomidor", kcal: 19, protein: 0.9, fat: 0.2, carbs: 3.6, measures: { sztuka: 160 } },
   { name: "Szpinak", kcal: 23, protein: 2.9, fat: 0.4, carbs: 3.6, measures: { garść: 25 } },
   { name: "Oliwa z oliwek", kcal: 884, protein: 0, fat: 100, carbs: 0, measures: { łyżeczka: 5 } },
   { name: "Olej rzepakowy", kcal: 884, protein: 0, fat: 100, carbs: 0, measures: { łyżeczka: 5 } },
-  { name: "Chleb pełnoziarnisty", kcal: 247, protein: 9, fat: 3.4, carbs: 41, measures: { kromka: 35 } },
-  { name: "Chleb bezglutenowy", kcal: 260, protein: 5, fat: 4, carbs: 49, measures: { kromka: 30 } },
+  {
+    name: "Chleb pełnoziarnisty",
+    kcal: 247,
+    protein: 9,
+    fat: 3.4,
+    carbs: 41,
+    measures: { kromka: 35 },
+  },
+  {
+    name: "Chleb bezglutenowy",
+    kcal: 260,
+    protein: 5,
+    fat: 4,
+    carbs: 49,
+    measures: { kromka: 30 },
+  },
   { name: "Filet z indyka", kcal: 104, protein: 23, fat: 1.2, carbs: 0 },
-  { name: "Kasza bulgur", kcal: 342, protein: 12, fat: 1.3, carbs: 76, measures: { szklanka: 180 } },
+  {
+    name: "Kasza bulgur",
+    kcal: 342,
+    protein: 12,
+    fat: 1.3,
+    carbs: 76,
+    measures: { szklanka: 180 },
+  },
   { name: "Cukinia", kcal: 17, protein: 1.2, fat: 0.3, carbs: 3.1, measures: { sztuka: 300 } },
 ];
 
@@ -200,7 +235,9 @@ async function main(): Promise<void> {
     });
   }
 
-  console.log(`Seed: ${products.length} produktów, ${groups.length} grupy, ${recipes.length} przepisy`);
+  console.log(
+    `Seed: ${products.length} produktów, ${groups.length} grupy, ${recipes.length} przepisy`,
+  );
 }
 
 main()

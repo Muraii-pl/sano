@@ -105,7 +105,10 @@ export class Recipe {
   referencedProductIds(): ProductId[] {
     return [
       ...new Set(
-        this.props.ingredients.flatMap((i) => [i.productId, ...i.substitutes.map((s) => s.productId)]),
+        this.props.ingredients.flatMap((i) => [
+          i.productId,
+          ...i.substitutes.map((s) => s.productId),
+        ]),
       ),
     ];
   }

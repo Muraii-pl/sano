@@ -4,6 +4,9 @@
 - Data: RRRR-MM-DD
 
 ## Kontekst
+
 ## Decyzja
+
 ## Konsekwencje
+
 ## Rozważane alternatywy

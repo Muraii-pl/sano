@@ -1,19 +1,22 @@
 # Architektura
 
 ## Przegląd
+
 Monorepo w jednym stacku: Next.js (App Router) + TypeScript, bez osobnego backendu. `apps/web` to aplikacja użytkownika (PWA, mobile-first), która ma działać także offline dla bieżącego planu dnia. `apps/admin` to panel do zarządzania przepisami, składnikami, zamiennikami i grupami. Obie aplikacje czytają i zapisują dane w PostgreSQL po stronie serwera (Server Components / Server Actions) przez wspólny pakiet `packages/db`. Przeliczanie porcji i makroskładników to czysta logika w `packages/domain`. Całość działa w Docker Compose na lokalnym serwerze, dostępnym tylko przez VPN.
 
 ## Moduły
-| Katalog | Odpowiedzialność |
-|---|---|
-| `apps/web` | Next.js PWA: plan dnia, wybór przepisu do posiłku, szczegóły przepisu z podglądem zamienników |
-| `apps/admin` | Next.js: CRUD przepisów, składników (produktów), zamienników i grup; upload zdjęć. MVP bez logowania |
-| `packages/core` | Wspólny backend: use case'y (application), repozytoria Prisma (infrastructure), composition root `getCore()`, formatery `@sano/core/format` |
-| `packages/domain` | Domena DDD: konteksty catalog, recipes, meal-planning; value objects; serwis `scaleRecipe`; porty repozytoriów |
-| `packages/db` | Schemat Prisma, migracje, klient, seed |
-| `docker-compose.yml` + `Dockerfile` | Kontenery: postgres, migrate, web, admin |
+
+| Katalog                             | Odpowiedzialność                                                                                                                            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`                          | Next.js PWA: plan dnia, wybór przepisu do posiłku, szczegóły przepisu z podglądem zamienników                                               |
+| `apps/admin`                        | Next.js: CRUD przepisów, składników (produktów), zamienników i grup; upload zdjęć. MVP bez logowania                                        |
+| `packages/core`                     | Wspólny backend: use case'y (application), repozytoria Prisma (infrastructure), composition root `getCore()`, formatery `@sano/core/format` |
+| `packages/domain`                   | Domena DDD: konteksty catalog, recipes, meal-planning; value objects; serwis `scaleRecipe`; porty repozytoriów                              |
+| `packages/db`                       | Schemat Prisma, migracje, klient, seed                                                                                                      |
+| `docker-compose.yml` + `Dockerfile` | Kontenery: postgres, migrate, web, admin                                                                                                    |
 
 ## Model domeny (wstępny)
+
 Wyprowadzony z wymagań i zrzutów w `docs/reference/screens/`. Nazwy encji mogą się zmienić. Zmiany zapisujemy tutaj.
 
 - **Product (składnik bazowy)**: nazwa, wartości odżywcze na 100 g (kcal, białko, tłuszcze, węglowodany), opcjonalne miary domowe z wagą (np. `sztuka = 160 g`, `łyżeczka = 5 g`, `szklanka = 250 g`).
@@ -27,6 +30,7 @@ Wyprowadzony z wymagań i zrzutów w `docs/reference/screens/`. Nazwy encji mog�
 - Dane użytkownika (później): ulubione przepisy, prywatna notatka do przepisu, ocena przepisu.
 
 ## Przeliczanie porcji
+
 - Źródłem prawdy są gramy dla bazowej liczby porcji przepisu.
 - Gramy po przeliczeniu: `gramy_bazowe × porcje / porcje_bazowe`.
 - Miara domowa: `gramy / waga_miary`, zaokrąglona do czytelnej wartości (np. 0,5; 1; 1,5). Gramy w nawiasie pokazujemy zawsze.
@@ -36,21 +40,25 @@ Wyprowadzony z wymagań i zrzutów w `docs/reference/screens/`. Nazwy encji mog�
 - Zaokrąglamy dopiero przy wyświetlaniu, nigdy w trakcie obliczeń.
 
 ## Przepływ danych
+
 - Odczyt: Server Component → `packages/db` → PostgreSQL. Obliczenia przez `packages/domain`.
 - Zapis: formularz / komponent kliencki → Server Action → walidacja → `packages/db`.
 - Route Handlers (`app/api/*`) tylko tam, gdzie potrzebny jest zwykły endpoint HTTP (np. upload zdjęć, dane dla service workera).
 - Admin to osobna aplikacja i osobny kontener, więc da się go zabezpieczyć niezależnie od web.
-TODO: autoryzacja (użytkownicy i admin), strategia cache/offline w PWA.
+  TODO: autoryzacja (użytkownicy i admin), strategia cache/offline w PWA.
 
 ## Wdrożenie
+
 - Docker Compose na lokalnym serwerze, dostęp tylko po VPN (docs/decisions/002-docker-deployment.md).
 - Dane Postgresa i zdjęcia trzymamy na wolumenach.
 - Konfiguracja przez zmienne środowiskowe, wzór w `.env.example`.
 
 ## Integracje zewnętrzne
+
 Brak (na razie). Zdjęcia przepisów: na start wolumen dyskowy, na który admin zapisuje, a web czyta (TODO: potwierdzić, czy wolumen współdzielony czy obiektowy storage, np. MinIO).
 
 ## Miejsca wrażliwe
+
 - Logika przeliczeń porcji i makro: każda zmiana wymaga testów.
 - Migracje bazy.
 - Brak autoryzacji w adminie: bezpieczeństwo zapewnia wyłącznie VPN.
