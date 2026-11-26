@@ -1,15 +1,18 @@
 # Bieżące zadanie
 
 ## Cel
-Scaffold monorepo: `apps/api` (NestJS), `apps/web` (React PWA), PostgreSQL lokalnie, działające komendy w CLAUDE.md.
+Scaffold monorepo Next.js: `apps/web` (PWA), `apps/admin`, `packages/db`, `packages/domain`, wszystko w Docker Compose z PostgreSQL. Działające komendy w CLAUDE.md.
 
 ## Plan
-- [ ] Podjąć decyzje z docs/decisions/001-stack.md (menedżer pakietów, ORM, bundler, testy)
-- [ ] Wygenerować `apps/api` i `apps/web`
-- [ ] PostgreSQL lokalnie (docker compose) + `.env.example`
+- [x] Podjąć decyzje z docs/decisions/001-stack.md: pnpm, Prisma, Tailwind
+- [ ] Framework testów (Vitest?)
+- [ ] Wygenerować `apps/web`, `apps/admin`, `packages/db`, `packages/domain`
+- [ ] Dockerfile per aplikacja + `docker-compose.yml` (postgres, web, admin, migracje) + `.env.example`
+- [ ] Admin MVP: CRUD przepisów, produktów, zamienników i grup (bez logowania)
 - [ ] Wspólny prettier + eslint, hook formatowania w `.claude/settings.json`
 - [ ] Uzupełnić komendy w CLAUDE.md i podprojektach
 - [ ] Zdefiniować grupy przepisów
+- [ ] Reverse proxy + HTTPS w VPN (wymagane przez PWA), patrz ADR 002
 
 ## Weryfikacja
 - [ ] Testy przechodzą

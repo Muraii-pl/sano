@@ -1,14 +1,16 @@
 # Architektura
 
 ## Przegląd
-Monorepo z dwiema aplikacjami. `apps/api` (NestJS) udostępnia REST API nad bazą PostgreSQL: przepisy, składniki, zamienniki, grupy przepisów i plany dnia użytkownika. `apps/web` (React, PWA) to aplikacja mobilna w przeglądarce, która ma działać także offline dla już pobranego planu dnia i przepisów. Przeliczanie porcji i makroskładników to czysta logika domenowa, współdzielona przez oba projekty.
+Monorepo w jednym stacku: Next.js (App Router) + TypeScript, bez osobnego backendu. `apps/web` to aplikacja użytkownika (PWA, mobile-first), która ma działać także offline dla bieżącego planu dnia. `apps/admin` to panel do zarządzania przepisami, składnikami, zamiennikami i grupami. Obie aplikacje czytają i zapisują dane w PostgreSQL po stronie serwera (Server Components / Server Actions) przez wspólny pakiet `packages/db`. Przeliczanie porcji i makroskładników to czysta logika w `packages/domain`. Całość działa w Docker Compose na lokalnym serwerze, dostępnym tylko przez VPN.
 
 ## Moduły
 | Katalog | Odpowiedzialność |
 |---|---|
-| `apps/api` | NestJS: REST API, walidacja, dostęp do bazy, migracje |
-| `apps/web` | React PWA: UI planu dnia, szczegóły przepisu, wybór przepisu i zamienników |
-| `packages/domain` (TODO, do decyzji) | Współdzielone typy i logika przeliczeń (porcje, makro) |
+| `apps/web` | Next.js PWA: plan dnia, szczegóły przepisu, wybór przepisu i zamienników |
+| `apps/admin` | Next.js: CRUD przepisów, składników (produktów), zamienników i grup; upload zdjęć. MVP bez logowania |
+| `packages/db` | Schemat bazy, migracje, klient ORM |
+| `packages/domain` | Czysta logika: przeliczanie porcji, makro, zamienniki |
+| `docker-compose.yml` + `apps/*/Dockerfile` | Kontenery: postgres, web, admin |
 
 ## Model domeny (wstępny)
 Wyprowadzony z wymagań i zrzutów w `docs/reference/screens/`. Nazwy encji mogą się zmienić. Zmiany zapisujemy tutaj.
@@ -31,11 +33,21 @@ Wyprowadzony z wymagań i zrzutów w `docs/reference/screens/`. Nazwy encji mog�
 - Zaokrąglamy dopiero przy wyświetlaniu, nigdy w trakcie obliczeń.
 
 ## Przepływ danych
-web → REST (`apps/api`) → serwis domenowy → PostgreSQL. TODO: autoryzacja użytkowników, strategia cache/offline w PWA.
+- Odczyt: Server Component → `packages/db` → PostgreSQL. Obliczenia przez `packages/domain`.
+- Zapis: formularz / komponent kliencki → Server Action → walidacja → `packages/db`.
+- Route Handlers (`app/api/*`) tylko tam, gdzie potrzebny jest zwykły endpoint HTTP (np. upload zdjęć, dane dla service workera).
+- Admin to osobna aplikacja i osobny kontener, więc da się go zabezpieczyć niezależnie od web.
+TODO: autoryzacja (użytkownicy i admin), strategia cache/offline w PWA.
+
+## Wdrożenie
+- Docker Compose na lokalnym serwerze, dostęp tylko po VPN (docs/decisions/002-docker-deployment.md).
+- Dane Postgresa i zdjęcia trzymamy na wolumenach.
+- Konfiguracja przez zmienne środowiskowe, wzór w `.env.example`.
 
 ## Integracje zewnętrzne
-Brak (na razie). TODO: przechowywanie zdjęć przepisów.
+Brak (na razie). Zdjęcia przepisów: na start wolumen dyskowy, na który admin zapisuje, a web czyta (TODO: potwierdzić, czy wolumen współdzielony czy obiektowy storage, np. MinIO).
 
 ## Miejsca wrażliwe
 - Logika przeliczeń porcji i makro: każda zmiana wymaga testów.
 - Migracje bazy.
+- Brak autoryzacji w adminie: bezpieczeństwo zapewnia wyłącznie VPN.

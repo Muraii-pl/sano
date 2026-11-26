@@ -11,11 +11,11 @@ Uzupełniaj po scaffoldzie projektów. Wpisuj tylko to, co faktycznie obowiązuj
 - Encje domenowe: nazwy jak w docs/architecture.md (Recipe, Product, RecipeIngredient, IngredientSubstitute, RecipeGroup, DayPlan, MealSlot).
 
 ## Struktura plików
-- `apps/api`: moduł NestJS per obszar domeny (`recipes`, `products`, `meal-plans`…).
-- `apps/web`: TODO (feature folders?).
+- `apps/web`, `apps/admin`: App Router. Server Actions obok route'ów albo w `app/**/actions.ts` (TODO: ustalić).
+- `packages/db`: schemat + migracje. `packages/domain`: funkcje czyste + `*.test.ts`.
 
 ## Obsługa błędów
-- API: wyjątki NestJS (`NotFoundException` itd.), spójny format błędu. TODO: ustalić format.
+- Server Actions zwracają wynik `{ ok: true, data } | { ok: false, error }` zamiast rzucać do klienta (TODO: potwierdzić). `notFound()` dla brakujących zasobów.
 
 ## Testy
 - Logika przeliczeń: testy jednostkowe z konkretnymi przykładami liczbowymi (np. 2 porcje → 4 porcje, zamiennik o innej wadze).
