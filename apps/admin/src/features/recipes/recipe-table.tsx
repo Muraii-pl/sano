@@ -1,5 +1,5 @@
 import { getCore } from "@sano/core";
-import { formatKcal, formatMacro } from "@sano/core/format";
+import { formatKcal, formatMacro, formatMinutes } from "@sano/core/format";
 import { connection } from "next/server";
 
 /** Tabela wszystkich przepisów. Czytana przy każdym żądaniu, `next build` nie łączy się z bazą. */
@@ -13,23 +13,34 @@ export async function RecipeTable() {
 
   return (
     <table className="w-full border-collapse text-left text-sm">
+      <caption className="sr-only">Przepisy z kcal i makroskładnikami na porcję</caption>
       <thead className="border-graphite text-muted border-b-2">
         <tr>
-          <th className="py-2 pr-4 font-bold">Nazwa</th>
-          <th className="py-2 pr-4 font-bold">Grupa</th>
-          <th className="py-2 pr-4 text-right font-bold">Czas</th>
-          <th className="py-2 pr-4 text-right font-bold">kcal / porcja</th>
-          <th className="py-2 text-right font-bold">B / T / W</th>
+          <th scope="col" className="py-2 pr-4 font-bold">
+            Nazwa
+          </th>
+          <th scope="col" className="py-2 pr-4 font-bold">
+            Grupa
+          </th>
+          <th scope="col" className="py-2 pr-4 text-right font-bold">
+            Czas
+          </th>
+          <th scope="col" className="py-2 pr-4 text-right font-bold">
+            kcal / porcja
+          </th>
+          <th scope="col" className="py-2 text-right font-bold">
+            B / T / W
+          </th>
         </tr>
       </thead>
       <tbody className="divide-line divide-y">
         {recipes.map((recipe) => {
           const n = recipe.nutritionPerServing;
           return (
-            <tr key={recipe.id} className="hover:bg-ink-soft">
+            <tr key={recipe.id}>
               <td className="py-2 pr-4 font-bold">{recipe.name}</td>
               <td className="py-2 pr-4">{recipe.groupName}</td>
-              <td className="py-2 pr-4 text-right">{recipe.totalTimeMinutes} min</td>
+              <td className="py-2 pr-4 text-right">{formatMinutes(recipe.totalTimeMinutes)}</td>
               <td className="py-2 pr-4 text-right">{formatKcal(n.kcal)}</td>
               <td className="py-2 text-right">
                 {formatMacro(n.protein)} / {formatMacro(n.fat)} / {formatMacro(n.carbs)}
@@ -44,7 +55,7 @@ export async function RecipeTable() {
 
 export function RecipeTableSkeleton() {
   return (
-    <div className="flex flex-col gap-2" aria-busy="true" aria-label="Wczytywanie przepisów">
+    <div className="flex flex-col gap-2" aria-busy="true" aria-label="Wczytywanie przepisów…">
       {[0, 1, 2].map((i) => (
         <div key={i} className="bg-ink-soft rounded-control h-8 animate-pulse" />
       ))}

@@ -14,7 +14,9 @@ export interface MarginListProps {
  */
 export function MarginList({ items, start = 1, className = "", ...rest }: MarginListProps) {
   return (
+    // role="list": Safari/VoiceOver gubi semantykę listy przy `list-style: none` (preflight Tailwinda).
     <ol
+      role="list"
       start={start}
       className={`flex flex-col ${className}`.trim()}
       aria-label={rest["aria-label"]}

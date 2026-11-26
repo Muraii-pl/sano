@@ -1,5 +1,6 @@
+import { SkipLink, THEME_COLOR } from "@sano/ui";
 import { fontVariables } from "@sano/ui/fonts";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -7,12 +8,19 @@ export const metadata: Metadata = {
   description: "Panel do zarządzania przepisami",
 };
 
+export const viewport: Viewport = {
+  themeColor: THEME_COLOR,
+};
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pl" className={`${fontVariables} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
+        <SkipLink />
         <div className="bg-ink text-paper">
-          <p className="mx-auto max-w-5xl px-4 py-2 text-sm font-bold">Sano, panel admina</p>
+          <p className="mx-auto max-w-5xl px-4 py-2 text-sm font-bold">
+            <span translate="no">Sano</span>, panel admina
+          </p>
         </div>
         {children}
       </body>

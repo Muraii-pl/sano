@@ -13,3 +13,7 @@ export {
   type PageWidth,
 } from "./notebook-header";
 export { MarginList, type MarginListProps } from "./margin-list";
+export { SkipLink, MAIN_CONTENT_ID } from "./skip-link";
+
+/** Kolor paska przeglądarki / PWA: zgodny z tłem strony (token `--color-paper`). */
+export const THEME_COLOR = "#fbfcfd";

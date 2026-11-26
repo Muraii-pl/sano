@@ -9,7 +9,7 @@ const base =
   "aria-disabled:pointer-events-none aria-disabled:opacity-40";
 
 const variants: Record<ButtonVariant, string> = {
-  primary: "bg-ink text-paper hover:bg-ink/90",
+  primary: "bg-ink text-paper hover:bg-ink-strong",
   secondary: "border border-ink bg-sheet text-ink hover:bg-ink-soft",
   quiet: "text-ink hover:bg-ink-soft",
 };
@@ -22,6 +22,9 @@ const sizes: Record<ButtonSize, string> = {
 /**
  * Klasy przycisku. Używaj też dla linków wyglądających jak przycisk (np. `<Link>` z next/link),
  * żeby wygląd był jeden niezależnie od elementu.
+ *
+ * Wyłączony link: nie renderuj `<Link href>` z `aria-disabled` (klawiatura nadal go aktywuje),
+ * tylko `<span aria-disabled="true">` z tymi samymi klasami.
  */
 export function buttonStyles({
   variant = "primary",
