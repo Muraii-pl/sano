@@ -1,0 +1,131 @@
+// Model danych. Odpowiada modelowi domeny z docs/architecture.md.
+// Gramatury w gramach, wartości odżywcze na 100 g.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Catalog ----------
+
+model Product {
+  id             String             @id @default(uuid()) @db.Uuid
+  name           String             @unique
+  kcalPer100g    Float
+  proteinPer100g Float
+  fatPer100g     Float
+  carbsPer100g   Float
+  measures       HouseholdMeasure[]
+  ingredients    RecipeIngredient[]
+  substitutes    IngredientSubstitute[]
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+}
+
+/// Miara domowa produktu, np. "sztuka" = 160 g.
+model HouseholdMeasure {
+  id          String             @id @default(uuid()) @db.Uuid
+  productId   String             @db.Uuid
+  product     Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name        String
+  grams       Float
+  ingredients RecipeIngredient[]
+
+  @@unique([productId, name])
+}
+
+// ---------- Recipes ----------
+
+model RecipeGroup {
+  id      String   @id @default(uuid()) @db.Uuid
+  name    String   @unique
+  recipes Recipe[]
+}
+
+model Recipe {
+  id               String             @id @default(uuid()) @db.Uuid
+  name             String
+  groupId          String             @db.Uuid
+  group            RecipeGroup        @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  imageUrl         String?
+  prepTimeMinutes  Int
+  totalTimeMinutes Int
+  baseServings     Int
+  steps            String[]
+  tips             String[]
+  ingredients      RecipeIngredient[]
+  mealSlots        MealSlot[]
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@index([groupId])
+}
+
+/// Składnik przepisu; gramatura dla bazowej liczby porcji przepisu.
+model RecipeIngredient {
+  id                String                 @id @default(uuid()) @db.Uuid
+  recipeId          String                 @db.Uuid
+  recipe            Recipe                 @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  productId         String                 @db.Uuid
+  product           Product                @relation(fields: [productId], references: [id], onDelete: Restrict)
+  position          Int
+  grams             Float
+  measureId         String?                @db.Uuid
+  measure           HouseholdMeasure?      @relation(fields: [measureId], references: [id], onDelete: SetNull)
+  substitutes       IngredientSubstitute[]
+  mealSubstitutions MealSubstitution[]
+
+  @@unique([recipeId, productId])
+  @@index([recipeId])
+}
+
+/// Zamiennik składnika z własną gramaturą (dla bazowej liczby porcji).
+model IngredientSubstitute {
+  id                 String             @id @default(uuid()) @db.Uuid
+  recipeIngredientId String             @db.Uuid
+  recipeIngredient   RecipeIngredient   @relation(fields: [recipeIngredientId], references: [id], onDelete: Cascade)
+  productId          String             @db.Uuid
+  product            Product            @relation(fields: [productId], references: [id], onDelete: Restrict)
+  grams              Float
+  mealSubstitutions  MealSubstitution[]
+
+  @@unique([recipeIngredientId, productId])
+}
+
+// ---------- Meal planning ----------
+
+/// Plan dnia. MVP bez użytkowników: jeden plan na datę.
+model DayPlan {
+  id    String     @id @default(uuid()) @db.Uuid
+  date  DateTime   @unique @db.Date
+  meals MealSlot[]
+}
+
+model MealSlot {
+  id            String             @id @default(uuid()) @db.Uuid
+  dayPlanId     String             @db.Uuid
+  dayPlan       DayPlan            @relation(fields: [dayPlanId], references: [id], onDelete: Cascade)
+  position      Int
+  recipeId      String?            @db.Uuid
+  recipe        Recipe?            @relation(fields: [recipeId], references: [id], onDelete: SetNull)
+  servings      Int                @default(1)
+  substitutions MealSubstitution[]
+
+  @@unique([dayPlanId, position])
+}
+
+/// Wybrany zamiennik dla składnika przepisu w konkretnym posiłku.
+model MealSubstitution {
+  mealSlotId         String               @db.Uuid
+  mealSlot           MealSlot             @relation(fields: [mealSlotId], references: [id], onDelete: Cascade)
+  recipeIngredientId String               @db.Uuid
+  recipeIngredient   RecipeIngredient     @relation(fields: [recipeIngredientId], references: [id], onDelete: Cascade)
+  substituteId       String               @db.Uuid
+  substitute         IngredientSubstitute @relation(fields: [substituteId], references: [id], onDelete: Cascade)
+
+  @@id([mealSlotId, recipeIngredientId])
+}

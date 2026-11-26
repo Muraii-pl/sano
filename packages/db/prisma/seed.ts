@@ -1,0 +1,210 @@
+// Dane przykładowe do lokalnego developmentu. Przepisy napisane od zera, niekopiowane z innych aplikacji.
+// Idempotentny: czyści przepisy, grupy i produkty, a potem wstawia je od nowa.
+import { getPrisma } from "../src/index";
+
+const prisma = getPrisma();
+
+type ProductSeed = {
+  name: string;
+  kcal: number;
+  protein: number;
+  fat: number;
+  carbs: number;
+  measures?: Record<string, number>;
+};
+
+const products: ProductSeed[] = [
+  { name: "Płatki owsiane", kcal: 379, protein: 13, fat: 7, carbs: 60, measures: { łyżka: 10 } },
+  { name: "Mleko 2%", kcal: 51, protein: 3.4, fat: 2, carbs: 4.9, measures: { szklanka: 250 } },
+  { name: "Napój owsiany", kcal: 45, protein: 1, fat: 1.5, carbs: 6.7, measures: { szklanka: 250 } },
+  { name: "Banan", kcal: 97, protein: 1, fat: 0.3, carbs: 23, measures: { sztuka: 120 } },
+  { name: "Masło orzechowe", kcal: 609, protein: 25, fat: 50, carbs: 13, measures: { łyżeczka: 6 } },
+  { name: "Jajko", kcal: 140, protein: 12.5, fat: 9.7, carbs: 0.6, measures: { sztuka: 55 } },
+  { name: "Pomidor", kcal: 19, protein: 0.9, fat: 0.2, carbs: 3.6, measures: { sztuka: 160 } },
+  { name: "Szpinak", kcal: 23, protein: 2.9, fat: 0.4, carbs: 3.6, measures: { garść: 25 } },
+  { name: "Oliwa z oliwek", kcal: 884, protein: 0, fat: 100, carbs: 0, measures: { łyżeczka: 5 } },
+  { name: "Olej rzepakowy", kcal: 884, protein: 0, fat: 100, carbs: 0, measures: { łyżeczka: 5 } },
+  { name: "Chleb pełnoziarnisty", kcal: 247, protein: 9, fat: 3.4, carbs: 41, measures: { kromka: 35 } },
+  { name: "Chleb bezglutenowy", kcal: 260, protein: 5, fat: 4, carbs: 49, measures: { kromka: 30 } },
+  { name: "Filet z indyka", kcal: 104, protein: 23, fat: 1.2, carbs: 0 },
+  { name: "Kasza bulgur", kcal: 342, protein: 12, fat: 1.3, carbs: 76, measures: { szklanka: 180 } },
+  { name: "Cukinia", kcal: 17, protein: 1.2, fat: 0.3, carbs: 3.1, measures: { sztuka: 300 } },
+];
+
+type IngredientSeed = {
+  product: string;
+  grams: number;
+  measure?: string;
+  substitutes?: { product: string; grams: number }[];
+};
+
+type RecipeSeed = {
+  name: string;
+  group: string;
+  prep: number;
+  total: number;
+  servings: number;
+  ingredients: IngredientSeed[];
+  steps: string[];
+  tips?: string[];
+};
+
+const groups = ["Śniadania", "Obiady"];
+
+const recipes: RecipeSeed[] = [
+  {
+    name: "Owsianka bananowa z masłem orzechowym",
+    group: "Śniadania",
+    prep: 5,
+    total: 10,
+    servings: 1,
+    ingredients: [
+      { product: "Płatki owsiane", grams: 50, measure: "łyżka" },
+      {
+        product: "Mleko 2%",
+        grams: 250,
+        measure: "szklanka",
+        substitutes: [{ product: "Napój owsiany", grams: 250 }],
+      },
+      { product: "Banan", grams: 120, measure: "sztuka" },
+      { product: "Masło orzechowe", grams: 12, measure: "łyżeczka" },
+    ],
+    steps: [
+      "Płatki zalej mlekiem i gotuj na małym ogniu około 5 minut, często mieszając.",
+      "Banana pokrój w plasterki.",
+      "Owsiankę przełóż do miski, dodaj banana i masło orzechowe.",
+    ],
+    tips: ["Rzadszą owsiankę uzyskasz, dolewając odrobinę mleka pod koniec gotowania."],
+  },
+  {
+    name: "Jajecznica ze szpinakiem i pomidorem",
+    group: "Śniadania",
+    prep: 5,
+    total: 10,
+    servings: 1,
+    ingredients: [
+      { product: "Jajko", grams: 110, measure: "sztuka" },
+      { product: "Szpinak", grams: 50, measure: "garść" },
+      { product: "Pomidor", grams: 160, measure: "sztuka" },
+      {
+        product: "Oliwa z oliwek",
+        grams: 5,
+        measure: "łyżeczka",
+        substitutes: [{ product: "Olej rzepakowy", grams: 5 }],
+      },
+      {
+        product: "Chleb pełnoziarnisty",
+        grams: 70,
+        measure: "kromka",
+        substitutes: [{ product: "Chleb bezglutenowy", grams: 60 }],
+      },
+    ],
+    steps: [
+      "Rozgrzej oliwę na patelni i podsmaż szpinak, aż zwiędnie.",
+      "Wbij jajka i mieszaj na średnim ogniu do ścięcia.",
+      "Podawaj z pokrojonym pomidorem i pieczywem.",
+    ],
+  },
+  {
+    name: "Bulgur z indykiem i cukinią",
+    group: "Obiady",
+    prep: 15,
+    total: 30,
+    servings: 2,
+    ingredients: [
+      { product: "Filet z indyka", grams: 300 },
+      { product: "Kasza bulgur", grams: 120, measure: "szklanka" },
+      { product: "Cukinia", grams: 300, measure: "sztuka" },
+      {
+        product: "Oliwa z oliwek",
+        grams: 10,
+        measure: "łyżeczka",
+        substitutes: [{ product: "Olej rzepakowy", grams: 10 }],
+      },
+    ],
+    steps: [
+      "Bulgur ugotuj zgodnie z instrukcją na opakowaniu.",
+      "Indyka pokrój w kostkę i podsmaż na oliwie przez 6–8 minut.",
+      "Dodaj pokrojoną cukinię i duś pod przykryciem 5 minut.",
+      "Wymieszaj z kaszą i dopraw do smaku.",
+    ],
+  },
+];
+
+async function main(): Promise<void> {
+  await prisma.$transaction([
+    prisma.dayPlan.deleteMany(),
+    prisma.recipe.deleteMany(),
+    prisma.recipeGroup.deleteMany(),
+    prisma.product.deleteMany(),
+  ]);
+
+  const productIds = new Map<string, string>();
+  const measureIds = new Map<string, string>();
+  for (const p of products) {
+    const created = await prisma.product.create({
+      data: {
+        name: p.name,
+        kcalPer100g: p.kcal,
+        proteinPer100g: p.protein,
+        fatPer100g: p.fat,
+        carbsPer100g: p.carbs,
+        measures: {
+          create: Object.entries(p.measures ?? {}).map(([name, grams]) => ({ name, grams })),
+        },
+      },
+      include: { measures: true },
+    });
+    productIds.set(p.name, created.id);
+    for (const m of created.measures) measureIds.set(`${p.name}/${m.name}`, m.id);
+  }
+
+  const groupIds = new Map<string, string>();
+  for (const name of groups) {
+    const created = await prisma.recipeGroup.create({ data: { name } });
+    groupIds.set(name, created.id);
+  }
+
+  const id = (map: Map<string, string>, key: string): string => {
+    const value = map.get(key);
+    if (!value) throw new Error(`Seed: nieznany klucz ${key}`);
+    return value;
+  };
+
+  for (const r of recipes) {
+    await prisma.recipe.create({
+      data: {
+        name: r.name,
+        groupId: id(groupIds, r.group),
+        prepTimeMinutes: r.prep,
+        totalTimeMinutes: r.total,
+        baseServings: r.servings,
+        steps: r.steps,
+        tips: r.tips ?? [],
+        ingredients: {
+          create: r.ingredients.map((ing, position) => ({
+            position,
+            productId: id(productIds, ing.product),
+            grams: ing.grams,
+            measureId: ing.measure ? id(measureIds, `${ing.product}/${ing.measure}`) : null,
+            substitutes: {
+              create: (ing.substitutes ?? []).map((s) => ({
+                productId: id(productIds, s.product),
+                grams: s.grams,
+              })),
+            },
+          })),
+        },
+      },
+    });
+  }
+
+  console.log(`Seed: ${products.length} produktów, ${groups.length} grupy, ${recipes.length} przepisy`);
+}
+
+main()
+  .catch((error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());

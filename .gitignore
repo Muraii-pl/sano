@@ -8,3 +8,10 @@ coverage/
 *.pem
 *.key
 .claude/settings.local.json
+
+# Prisma client (generowany przez `prisma generate`)
+**/src/generated/
+# Next.js
+.next/
+next-env.d.ts
+*.tsbuildinfo

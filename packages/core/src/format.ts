@@ -1,0 +1,2 @@
+// Osobny punkt wejścia bez "server-only": formatery są bezpieczne także w komponentach klienckich.
+export * from "./presentation/format";

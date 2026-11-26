@@ -1,0 +1,67 @@
+import {
+  Grams,
+  Nutrition,
+  Product,
+  Recipe,
+  Servings,
+  type HouseholdMeasureId,
+  type IngredientSubstituteId,
+  type ProductId,
+  type RecipeGroupId,
+  type RecipeId,
+  type RecipeIngredientId,
+} from "@sano/domain";
+import type { Prisma } from "@sano/db";
+
+/** Mapowanie rekordów Prisma ↔ obiekty domenowe. Jedyne miejsce, które zna oba modele. */
+
+export const productInclude = { measures: true } satisfies Prisma.ProductInclude;
+type ProductRecord = Prisma.ProductGetPayload<{ include: typeof productInclude }>;
+
+export function toProduct(record: ProductRecord): Product {
+  return Product.create({
+    id: record.id as ProductId,
+    name: record.name,
+    nutritionPer100g: Nutrition.of({
+      kcal: record.kcalPer100g,
+      protein: record.proteinPer100g,
+      fat: record.fatPer100g,
+      carbs: record.carbsPer100g,
+    }),
+    measures: record.measures.map((m) => ({
+      id: m.id as HouseholdMeasureId,
+      name: m.name,
+      grams: Grams.of(m.grams),
+    })),
+  });
+}
+
+export const recipeInclude = {
+  ingredients: { orderBy: { position: "asc" }, include: { substitutes: true } },
+} satisfies Prisma.RecipeInclude;
+type RecipeRecord = Prisma.RecipeGetPayload<{ include: typeof recipeInclude }>;
+
+export function toRecipe(record: RecipeRecord): Recipe {
+  return Recipe.create({
+    id: record.id as RecipeId,
+    name: record.name,
+    groupId: record.groupId as RecipeGroupId,
+    imageUrl: record.imageUrl ?? undefined,
+    prepTimeMinutes: record.prepTimeMinutes,
+    totalTimeMinutes: record.totalTimeMinutes,
+    baseServings: Servings.of(record.baseServings),
+    steps: record.steps,
+    tips: record.tips,
+    ingredients: record.ingredients.map((i) => ({
+      id: i.id as RecipeIngredientId,
+      productId: i.productId as ProductId,
+      grams: Grams.of(i.grams),
+      measureId: (i.measureId ?? undefined) as HouseholdMeasureId | undefined,
+      substitutes: i.substitutes.map((s) => ({
+        id: s.id as IngredientSubstituteId,
+        productId: s.productId as ProductId,
+        grams: Grams.of(s.grams),
+      })),
+    })),
+  });
+}
