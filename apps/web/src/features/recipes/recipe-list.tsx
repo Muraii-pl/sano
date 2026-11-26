@@ -9,20 +9,21 @@ export async function RecipeList() {
   const recipes = await getCore().listRecipes.execute();
 
   if (recipes.length === 0) {
-    return <p className="text-stone-500">Brak przepisów.</p>;
+    return <p className="text-muted">Nie ma jeszcze przepisów. Dodaj pierwszy w panelu admina.</p>;
   }
 
   return (
     <div className="flex flex-col gap-8">
       {groupByName(recipes).map(([groupName, items]) => (
-        <section key={groupName}>
-          <h2 className="mb-3 text-sm font-medium tracking-wide text-stone-500 uppercase">
+        <section key={groupName} aria-labelledby={`group-${groupName}`}>
+          <h2 id={`group-${groupName}`} className="mb-1 text-xl font-bold">
             {groupName}
           </h2>
-          <ul className="flex flex-col gap-3">
+          {/* Wiersze oddzielone liniami jak w zeszycie, bez kart. */}
+          <ul className="divide-line border-line divide-y border-y">
             {items.map((recipe) => (
               <li key={recipe.id}>
-                <RecipeCard recipe={recipe} />
+                <RecipeRow recipe={recipe} />
               </li>
             ))}
           </ul>
@@ -32,12 +33,14 @@ export async function RecipeList() {
   );
 }
 
-function RecipeCard({ recipe }: { recipe: RecipeSummaryDto }) {
+function RecipeRow({ recipe }: { recipe: RecipeSummaryDto }) {
   return (
-    <article className="rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
-      <h3 className="font-medium">{recipe.name}</h3>
-      <p className="mt-1 text-sm text-stone-500">
-        {recipe.totalTimeMinutes} min · {formatKcal(recipe.nutritionPerServing.kcal)} / porcja
+    <article className="flex items-baseline justify-between gap-4 py-3">
+      <h3 className="font-body text-base leading-snug font-bold">{recipe.name}</h3>
+      <p className="text-muted shrink-0 text-right text-sm">
+        {formatKcal(recipe.nutritionPerServing.kcal)}
+        <br />
+        {recipe.totalTimeMinutes} min
       </p>
     </article>
   );
@@ -45,9 +48,15 @@ function RecipeCard({ recipe }: { recipe: RecipeSummaryDto }) {
 
 export function RecipeListSkeleton() {
   return (
-    <ul className="flex flex-col gap-3" aria-busy="true" aria-label="Wczytywanie przepisów">
+    <ul
+      className="divide-line border-line divide-y border-y"
+      aria-busy="true"
+      aria-label="Wczytywanie przepisów"
+    >
       {[0, 1, 2].map((i) => (
-        <li key={i} className="h-20 animate-pulse rounded-2xl bg-stone-200 dark:bg-stone-800" />
+        <li key={i} className="py-3">
+          <div className="bg-ink-soft rounded-control h-10 animate-pulse" />
+        </li>
       ))}
     </ul>
   );
