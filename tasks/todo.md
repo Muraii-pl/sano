@@ -32,7 +32,7 @@ W `apps/admin` admin przegląda, dodaje i edytuje produkty (składniki bazowe): 
   - port `ProductRepository`: `list({ query, status })`, `findById`, `findByName` (bez rozróżniania wielkości liter), `save`, `delete`, `usages(id)` (przepisy ze składnikiem lub zamiennikiem) i `measureUsages(id)`;
   - `settings/`: `AppSettings` z polem `productKcalTolerance` (0–100%, domyślnie 15%), walidacja zakresu, port `SettingsRepository` (`get`, `save`).
   - Weryfikacja: skrypt na przykładach (dozwolone i niedozwolone przejścia, edycja opublikowanego/archiwalnego, granice makro, kcal 4/9/4, próg poza zakresem).
-- [ ] 3. **Core:**
+- [x] 3. **Core** (weryfikacja skryptem 35/35; odczyt kcal i dozwolone operacje w `ProductDetailsDto.kcalCheck` / `can`, więc tworzenie i edycja nie zwracają ostrzeżeń, a strona produktu liczy je przy każdym odczycie):
   - `application/catalog/`: `ListProducts`, `GetProduct` (z użyciem w przepisach i ostrzeżeniem kcal wg progu z ustawień), `CreateProduct` (zawsze szkic), `UpdateProduct`, `PublishProduct`, `ArchiveProduct`, `DeleteProduct`; zod na wejściu (liczby z przecinkiem „2,5”), DTO na wyjściu;
   - `application/settings/`: `GetSettings`, `UpdateSettings`;
   - `ConflictError` (nazwa zajęta) w `application/errors.ts`;

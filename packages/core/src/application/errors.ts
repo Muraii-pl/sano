@@ -5,3 +5,17 @@ export class NotFoundError extends Error {
     this.name = "NotFoundError";
   }
 }
+
+/**
+ * Konflikt z istniejącymi danymi, np. zajęta nazwa. `field` wskazuje pole formularza,
+ * przy którym UI pokazuje komunikat.
+ */
+export class ConflictError extends Error {
+  constructor(
+    message: string,
+    readonly field?: string,
+  ) {
+    super(message);
+    this.name = "ConflictError";
+  }
+}

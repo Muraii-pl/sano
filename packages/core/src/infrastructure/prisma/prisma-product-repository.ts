@@ -7,7 +7,8 @@ import type {
   ProductUsage,
   RecipeId,
 } from "@sano/domain";
-import type { PrismaClient } from "@sano/db";
+import { Prisma, type PrismaClient } from "@sano/db";
+import { ConflictError } from "../../application/errors";
 import { productInclude, toProduct } from "./mappers";
 
 export class PrismaProductRepository implements ProductRepository {
@@ -61,11 +62,15 @@ export class PrismaProductRepository implements ProductRepository {
     };
     const measureIds = product.measures.map((m) => m.id);
     await this.prisma.$transaction(async (tx) => {
-      await tx.product.upsert({
-        where: { id: product.id },
-        create: { id: product.id, ...data },
-        update: data,
-      });
+      await tx.product
+        .upsert({ where: { id: product.id }, create: { id: product.id, ...data }, update: data })
+        .catch((error: unknown) => {
+          // Wyścig z innym zapisem o tej samej nazwie (use case sprawdza ją wcześniej).
+          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+            throw new ConflictError(`Produkt „${product.name}” już istnieje`, "name");
+          }
+          throw error;
+        });
       // Usunięte miary: przepisy dostają measureId = null (onDelete: SetNull) i pokazują same gramy.
       await tx.householdMeasure.deleteMany({
         where: { productId: product.id, id: { notIn: measureIds } },

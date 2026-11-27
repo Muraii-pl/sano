@@ -1,8 +1,18 @@
 import { getPrisma } from "@sano/db";
+import {
+  ArchiveProduct,
+  DeleteProduct,
+  PublishProduct,
+} from "./application/catalog/change-product-status";
+import { GetProduct } from "./application/catalog/get-product";
+import { ListProducts } from "./application/catalog/list-products";
+import { CreateProduct, UpdateProduct } from "./application/catalog/save-product";
+import { GetSettings, UpdateSettings } from "./application/settings/settings-use-cases";
 import { GetRecipeDetails } from "./application/recipes/get-recipe-details";
 import { ListRecipeGroups } from "./application/recipes/list-recipe-groups";
 import { ListRecipes } from "./application/recipes/list-recipes";
 import { PrismaProductRepository } from "./infrastructure/prisma/prisma-product-repository";
+import { PrismaSettingsRepository } from "./infrastructure/prisma/prisma-settings-repository";
 import {
   PrismaRecipeGroupRepository,
   PrismaRecipeRepository,
@@ -17,11 +27,21 @@ function createCore() {
   const recipes = new PrismaRecipeRepository(prisma);
   const groups = new PrismaRecipeGroupRepository(prisma);
   const products = new PrismaProductRepository(prisma);
+  const settings = new PrismaSettingsRepository(prisma);
 
   return {
     listRecipes: new ListRecipes(recipes, groups, products),
     getRecipeDetails: new GetRecipeDetails(recipes, groups, products),
     listRecipeGroups: new ListRecipeGroups(groups),
+    listProducts: new ListProducts(products),
+    getProduct: new GetProduct(products, settings),
+    createProduct: new CreateProduct(products),
+    updateProduct: new UpdateProduct(products),
+    publishProduct: new PublishProduct(products),
+    archiveProduct: new ArchiveProduct(products),
+    deleteProduct: new DeleteProduct(products),
+    getSettings: new GetSettings(settings),
+    updateSettings: new UpdateSettings(settings),
   };
 }
 
