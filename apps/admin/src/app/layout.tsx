@@ -14,7 +14,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pl" className={`${fontVariables} h-full antialiased`}>
+    // suppressHydrationWarning: rozszerzenia przeglądarki dopisują atrybuty do <html>
+    // (np. data-google-analytics-opt-out). Działa tylko na atrybuty tego elementu, nie na dzieci.
+    <html lang="pl" className={`${fontVariables} h-full antialiased`} suppressHydrationWarning>
       <body className="flex min-h-full flex-col">
         <SkipLink />
         <div className="bg-ink text-paper">

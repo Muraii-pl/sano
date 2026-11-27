@@ -13,6 +13,7 @@ Monorepo w jednym stacku: Next.js (App Router) + TypeScript, bez osobnego backen
 | `packages/core`                     | Wspólny backend: use case'y (application), repozytoria Prisma (infrastructure), composition root `getCore()`, formatery `@sano/core/format` |
 | `packages/domain`                   | Domena DDD: konteksty catalog, recipes, meal-planning; value objects; serwis `scaleRecipe`; porty repozytoriów                              |
 | `packages/db`                       | Schemat Prisma, migracje, klient, seed                                                                                                      |
+| `packages/ui`                       | Wspólny theme (tokeny Tailwind 4, fonty) i komponenty bez stanu; ADR 003                                                                    |
 | `docker-compose.yml` + `Dockerfile` | Kontenery: postgres, migrate, web, admin                                                                                                    |
 
 ## Model domeny (wstępny)

@@ -12,6 +12,7 @@ Inspiracja UX: aplikacja Respo (zrzuty w `docs/reference/screens/`). Bierzemy z 
   - `packages/core`: wspólny backend, czyli use case'y (application) i repozytoria Prisma (infrastructure). Aplikacje wołają tylko `getCore()`.
   - `packages/domain`: czysta domena DDD (encje, value objects, serwisy, porty repozytoriów)
   - `packages/db`: schemat Prisma, migracje, klient, seed
+  - `packages/ui`: wspólny theme „Zeszyt w kratkę” (tokeny Tailwind 4, fonty, komponenty). Patrz ADR 003
 - Baza: PostgreSQL 18. ORM: Prisma 7 (adapter `pg`). Style: Tailwind CSS 4.
 - Menedżer pakietów: pnpm 12 (workspaces). Nie używaj npm ani yarn. Node 24.
 - Uruchomienie: Docker Compose (postgres, migrate, web, admin) na lokalnym serwerze, dostęp tylko po VPN. Patrz docs/decisions/002-docker-deployment.md
@@ -66,4 +67,5 @@ Wszystkie z roota repo. Wymagają `.env`, którego wzór jest w `.env.example`.
 - Zasady backendu (use case'y): packages/core/CLAUDE.md
 - Zasady domeny: packages/domain/CLAUDE.md
 - Zasady bazy i migracji: packages/db/CLAUDE.md
+- Zasady UI (theme, komponenty): packages/ui/CLAUDE.md
 - Pułapki z poprzednich sesji: tasks/lessons.md

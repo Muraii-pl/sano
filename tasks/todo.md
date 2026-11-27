@@ -1,40 +1,21 @@
-# Bieżące zadanie: wspólny theme „Zeszyt w kratkę” (web + admin)
+# Bieżące zadanie: brak
 
-Status: **w trakcie**, plan zaakceptowany (2026-11-26).
+Ostatnie zakończone: **wspólny theme „Zeszyt w kratkę”** (2026-11-26). Następne: szczegóły przepisu w web (plan niżej, do akceptacji).
 
-## Cel
+## Zakończone: wspólny theme (ADR 003)
 
-Jeden pakiet `packages/ui` z tokenami Tailwind 4 i kilkoma bazowymi komponentami, używany przez web i admin. Kierunek: kuchenny zeszyt z przepisami.
-
-- **Kolory (jasny):** papier `#FBFCFD`, kratka `#DCE6F2`, grafit (tekst) `#23262B`, atrament (główny) `#22409A`, czerwony margines `#D64545`.
-- **Tylko jasny motyw** (zeszyt to papier). Decyzja z 2026-11-26.
-- **Admin:** ten sam theme, gęstszy (mniejsze odstępy, bez kratki w tabelach).
-- **Fonty:** Bricolage Grotesque (nagłówki) i Atkinson Hyperlegible (treść i liczby; zaprojektowany pod czytelność, co pomaga przy czytaniu z odległości w kuchni). Oba mają polskie znaki.
-- **Jeden mocny element:** czerwona linia marginesu, na której stoją numery kroków przepisu, a później pozycje posiłków w dniu. Kratka tylko w nagłówkach stron. Reszta jest cicha: bez cieni i gradientów, z różnymi promieniami zależnie od hierarchii.
-
-## Plan
-
-- [ ] 1. **`packages/ui`:** `theme.css` (`@theme`: tokeny semantyczne `paper`, `grid`, `ink`, `margin`, `graphite`, `muted`, `line`; promienie; zmienne fontów; tylko jasny, `color-scheme: light`) oraz warstwa `base` (tło, tekst, focus).
-- [ ] 2. **Fonty:** `next/font/google` z tymi samymi nazwami zmiennych (`--font-display`, `--font-body`) w obu aplikacjach. Spróbuję wspólnego `@sano/ui/fonts`; jeśli Next nie pozwoli ładować fontów z pakietu, zostanie po jednym wywołaniu w każdym `layout.tsx`.
-- [ ] 3. **Komponenty** (tylko te, które od razu użyjemy): `NotebookHeader` (nagłówek strony z kratką), `MarginList` (lista numerowana na czerwonym marginesie), `Button` (warianty: główny, drugorzędny). Pozostałe dojdą przy ekranach, które ich potrzebują.
-- [ ] 4. **Podpięcie:** w `globals.css` obu aplikacji `@import "@sano/ui/theme.css"` i `@source` na komponenty pakietu. Przepięcie listy (web) i tabeli (admin) z klas `stone-*` na tokeny. Znika zduplikowany `globals.css` z długu technicznego.
-- [ ] 5. **Weryfikacja:**
-  - kontrast WCAG policzony skryptem dla każdej pary tekst/tło (cel: AA, 4,5:1 dla tekstu);
-  - typecheck, lint i build;
-  - podgląd w przeglądarce (web 7410, admin 7411).
-- [ ] 6. **Dokumentacja:** ADR 003 (theme, tokeny, fonty), sekcja „UI” w `docs/conventions.md` (używaj tokenów, nie surowych kolorów), `packages/ui/CLAUDE.md`.
-
-## Ryzyka
-
-- **Czerwony margines i kontrast:** `#D64545` na papierze może nie dać 4,5:1 dla małego tekstu. Numery kroków są duże i pogrubione (próg 3:1), ale sprawdzę to skryptem i w razie potrzeby przyciemnię kolor.
-- **`next/font` z pakietu workspace:** może nie zadziałać. Plan B jest w kroku 2.
-- **Kratka jako tło:** tylko w nagłówku i jako delikatny gradient CSS, bez obrazków, żeby nie męczyła wzroku przy tekście.
+- [x] `packages/ui`: `theme.css` (tylko jasny, paleta zeszytu z kontrastem AA), fonty (Bricolage Grotesque, Atkinson Hyperlegible Next)
+- [x] Komponenty: `NotebookHeader`, `MarginList`, `Button`/`buttonStyles`, `SkipLink`
+- [x] Web i admin na theme (lista bez kart, gęsta tabela w adminie), wspólny 3-linijkowy `globals.css`
+- [x] Przegląd `web-design-guidelines`: 18 poprawek (aria-labelledby, hover, skip link, theme-color, formatery Intl + twarde spacje)
+- [x] Dokumentacja: ADR 003, sekcja UI w `docs/conventions.md`, `packages/ui/CLAUDE.md`
+- [x] Hydration mismatch od rozszerzenia przeglądarki: `suppressHydrationWarning` tylko na `<html>`
 
 ---
 
 # Następne zadanie: szczegóły przepisu w web
 
-Status: plan gotowy, czeka na theme.
+Status: **plan do akceptacji**. Komponenty brać z `@sano/ui` (`NotebookHeader`, `MarginList` dla kroków, `buttonStyles` dla licznika porcji), liczby z `@sano/core/format` (`formatServings` do dodania).
 
 ## Cel
 
@@ -129,4 +110,4 @@ Weryfikacja: lint i typecheck czyste, `next build` bez dostępu do bazy, `docker
 
 - [ ] Obraz `migrate` ~2 GB: odchudzić (np. `pnpm deploy` tylko `@sano/db`)
 - [ ] Sprawdzić migracje na pustej bazie (świeży wolumen)
-- [ ] `next.config.ts` i `globals.css` zduplikowane w web i admin: wydzielić, gdy zaczną się różnić albo przy trzeciej kopii
+- [ ] `next.config.ts` zduplikowany w web i admin: wydzielić przy trzeciej kopii (`globals.css` już wspólny przez `@sano/ui`)
