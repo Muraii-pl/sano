@@ -16,4 +16,8 @@ krytyczne zamieniaj w hook/test/regułę lintera; nieaktualne usuwaj.
 - Next 16 dev (Turbopack): jeśli zmiany w `globals.css` nie są widoczne, usuń `apps/<app>/.next/dev` i zrestartuj dev. Cache potrafi podawać stary CSS (2026-11-26).
 - Prisma 7: `migrate dev` nie generuje klienta ani nie uruchamia seeda. Po zmianie schematu odpal `pnpm db:generate` i `pnpm db:seed` z roota repo (2026-11-26).
 
+## UI
+
+- **Makro w listach pokazuj w stałych kolumnach z etykietami (Kalorie, Białko, Tłuszcze, Węgle), nie w jednej linii ze skrótami B/T/W.** Makro składnika zawsze na 100 g. Dlaczego: linia „19 kcal, B: 1 g, T: 0 g…” małym szarym tekstem była nieczytelna (2026-11-27). Etykiety jak w makro na porcję, żeby oba miejsca czytało się tak samo.
+
 ## Workflow

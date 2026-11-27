@@ -1,7 +1,10 @@
 import { MAIN_CONTENT_ID, NotebookHeader } from "@sano/ui";
-import { formatIngredientAmount, formatKcal, formatServings } from "@sano/core/format";
 import Link from "next/link";
+import { IngredientList } from "./ingredient-list";
 import { loadRecipe } from "./load-recipe";
+import { RecipeFacts } from "./recipe-facts";
+import { RecipeSteps } from "./recipe-steps";
+import { ServingsStepper } from "./servings-stepper";
 
 interface RecipeDetailsProps {
   id: string;
@@ -9,26 +12,29 @@ interface RecipeDetailsProps {
   servingsParam: string | string[] | undefined;
 }
 
-// TODO(krok 4): właściwe komponenty (nagłówek z makro, licznik porcji, składniki, kroki).
+/** Ekran przepisu: fakty i makro, licznik porcji, składniki z zamiennikami, kroki i wskazówki. */
 export async function RecipeDetails({ id, servingsParam }: RecipeDetailsProps) {
   const recipe = await loadRecipe(id, servingsParam);
   return (
     <>
       <NotebookHeader title={recipe.name} description={recipe.groupName} before={<BackLink />} />
-      <main id={MAIN_CONTENT_ID} className="mx-auto w-full max-w-md flex-1 px-4 py-6">
-        <p className="mb-4">
-          {formatServings(recipe.servings)}, {formatKcal(recipe.nutritionPerServing.kcal)} na porcję
-        </p>
-        <ul className="divide-line border-line divide-y border-y">
-          {recipe.ingredients.map((line) => (
-            <li key={line.ingredientId} className="flex justify-between gap-4 py-2">
-              <span>{line.productName}</span>
-              <span className="text-muted shrink-0">
-                {formatIngredientAmount(line.grams, line.measure)}
-              </span>
-            </li>
-          ))}
-        </ul>
+      <main
+        id={MAIN_CONTENT_ID}
+        className="mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-4 py-6"
+      >
+        <RecipeFacts recipe={recipe} />
+        <section aria-labelledby="recipe-ingredients" className="flex flex-col gap-4">
+          <h2 id="recipe-ingredients" className="text-xl font-bold">
+            Składniki
+          </h2>
+          <ServingsStepper
+            recipeId={recipe.id}
+            servings={recipe.servings}
+            baseServings={recipe.baseServings}
+          />
+          <IngredientList ingredients={recipe.ingredients} />
+        </section>
+        <RecipeSteps steps={recipe.steps} tips={recipe.tips} />
       </main>
     </>
   );

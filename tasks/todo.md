@@ -42,8 +42,8 @@ Proponuję, żeby liczba porcji była w URL (`/przepisy/<id>?porcje=4`), a przyc
 - [x] 1. **Core:** formater `formatServings(n)` z polską odmianą (1 porcja, 2–4 porcje, 5+ porcji, 12–14 porcji) w `@sano/core/format`. Weryfikacja skryptem na liczbach 1–25.
 - [x] 2. **Web, trasa:** `src/app/przepisy/[id]/page.tsx` według wzorca z dokumentacji Next 16: `params` i `searchParams` jako Promise, odczytywane w `<Suspense>`. Do tego `not-found.tsx` dla trasy.
 - [x] 3. **Web, ładowanie danych:** funkcja `loadRecipe(id, porcje)`, która woła `getCore().getRecipeDetails` i zamienia `NotFoundError` oraz niepoprawne id na `notFound()`. Niepoprawne `?porcje` (np. `abc`, `0`, `99`) jest ignorowane i wtedy obowiązuje bazowa liczba porcji.
-- [ ] 4. **Web, komponenty** w `src/features/recipes/` (Server Components, bez `"use client"`):
-  - `RecipeHeader`: nazwa, grupa, czasy, makro na porcję; placeholder zamiast zdjęcia, bo seed nie ma zdjęć;
+- [x] 4. **Web, komponenty** w `src/features/recipes/` (Server Components, bez `"use client"`):
+  - `RecipeFacts` (nazwa i grupa są w `NotebookHeader`): czasy, makro na porcję; zdjęcie dopiero z uploadem w adminie (bez placeholdera);
   - `ServingsStepper`: linki −/+, zablokowane na granicach 1 i 20;
   - `IngredientList`: składnik, ilość i makro na 100 g; zamienniki w `<details>` (natywne rozwijanie, bez JS);
   - `RecipeSteps`: lista numerowana kroków oraz wskazówki.
@@ -52,7 +52,7 @@ Proponuję, żeby liczba porcji była w URL (`/przepisy/<id>?porcje=4`), a przyc
 
 ## Pliki
 
-- nowe: `apps/web/src/app/przepisy/[id]/page.tsx`, `apps/web/src/app/przepisy/[id]/not-found.tsx`, `apps/web/src/features/recipes/{load-recipe.ts,recipe-header.tsx,servings-stepper.tsx,ingredient-list.tsx,recipe-steps.tsx}`
+- nowe: `apps/web/src/app/przepisy/[id]/page.tsx`, `apps/web/src/app/przepisy/[id]/not-found.tsx`, `apps/web/src/features/recipes/{load-recipe.ts,recipe-details.tsx,recipe-facts.tsx,servings-stepper.tsx,ingredient-list.tsx,recipe-steps.tsx}`
 - zmiany: `apps/web/src/features/recipes/recipe-list.tsx` (link), `packages/core/src/presentation/format.ts` (`formatServings`)
 - bez zmian: domena, baza, use case `GetRecipeDetails` (już zwraca wszystko, czego potrzeba)
 
@@ -102,6 +102,7 @@ Weryfikacja: lint i typecheck czyste, `next build` bez dostępu do bazy, `docker
 - [ ] Admin: CRUD produktów (makro na 100 g, miary domowe)
 - [ ] Admin: CRUD grup przepisów (lista grup do zdefiniowania)
 - [ ] Admin: CRUD przepisów (składniki, zamienniki, kroki, wskazówki, zdjęcie)
+- [ ] Zdjęcie potrawy (2026-11-27): upload w adminie, wyświetlanie na ekranie przepisu (nad faktami) i miniatura na liście. Schemat ma już `Recipe.imageUrl`. Do ustalenia: wolumen współdzielony vs MinIO (docs/architecture.md#integracje-zewnętrzne), serwowanie przez Route Handler, `next/image` z rozmiarami pod telefon. Seed bez zdjęć, więc UI musi działać też bez nich.
 - [ ] Admin: ustawienia aplikacji w bazie + ekran „Ustawienia”. Pierwsze ustawienie: próg tolerancji kcal zamienników, domyślnie 10%.
 - [ ] Admin: ostrzeżenie w formularzu zamiennika, gdy kcal odbiega od oryginału o więcej niż próg z ustawień (reguła w `packages/domain`, próg jako parametr)
 - [ ] PWA (Serwist) + reverse proxy z HTTPS w VPN (ADR 002)
