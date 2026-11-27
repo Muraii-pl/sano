@@ -1,6 +1,6 @@
-# Bieżące zadanie: brak
+# Bieżące zadanie: szczegóły przepisu w web
 
-Ostatnie zakończone: **wspólny theme „Zeszyt w kratkę”** (2026-11-26). Następne: szczegóły przepisu w web (plan niżej, do akceptacji).
+Ostatnie zakończone: **wspólny theme „Zeszyt w kratkę”** (2026-11-26). Bieżące: szczegóły przepisu w web (plan niżej).
 
 ## Zakończone: wspólny theme (ADR 003)
 
@@ -15,7 +15,7 @@ Ostatnie zakończone: **wspólny theme „Zeszyt w kratkę”** (2026-11-26). Na
 
 # Następne zadanie: szczegóły przepisu w web
 
-Status: **plan do akceptacji**. Komponenty brać z `@sano/ui` (`NotebookHeader`, `MarginList` dla kroków, `buttonStyles` dla licznika porcji), liczby z `@sano/core/format` (`formatServings` do dodania).
+Status: **w trakcie** (decyzje 2026-11-27: porcje w URL przeliczane na serwerze, adresy po polsku, pogrubienia w krokach później). Komponenty brać z `@sano/ui` (`NotebookHeader`, `MarginList` dla kroków, `buttonStyles` dla licznika porcji), liczby z `@sano/core/format` (`formatServings` do dodania).
 
 ## Cel
 
@@ -39,8 +39,8 @@ Proponuję, żeby liczba porcji była w URL (`/przepisy/<id>?porcje=4`), a przyc
 
 ## Plan
 
-- [ ] 1. **Core:** formater `formatServings(n)` z polską odmianą (1 porcja, 2–4 porcje, 5+ porcji, 12–14 porcji) w `@sano/core/format`. Weryfikacja skryptem na liczbach 1–25.
-- [ ] 2. **Web, trasa:** `src/app/przepisy/[id]/page.tsx` według wzorca z dokumentacji Next 16: `params` i `searchParams` jako Promise, odczytywane w `<Suspense>`. Do tego `not-found.tsx` dla trasy.
+- [x] 1. **Core:** formater `formatServings(n)` z polską odmianą (1 porcja, 2–4 porcje, 5+ porcji, 12–14 porcji) w `@sano/core/format`. Weryfikacja skryptem na liczbach 1–25.
+- [x] 2. **Web, trasa:** `src/app/przepisy/[id]/page.tsx` według wzorca z dokumentacji Next 16: `params` i `searchParams` jako Promise, odczytywane w `<Suspense>`. Do tego `not-found.tsx` dla trasy.
 - [ ] 3. **Web, ładowanie danych:** funkcja `loadRecipe(id, porcje)`, która woła `getCore().getRecipeDetails` i zamienia `NotFoundError` oraz niepoprawne id na `notFound()`. Niepoprawne `?porcje` (np. `abc`, `0`, `99`) jest ignorowane i wtedy obowiązuje bazowa liczba porcji.
 - [ ] 4. **Web, komponenty** w `src/features/recipes/` (Server Components, bez `"use client"`):
   - `RecipeHeader`: nazwa, grupa, czasy, makro na porcję; placeholder zamiast zdjęcia, bo seed nie ma zdjęć;
@@ -59,7 +59,7 @@ Proponuję, żeby liczba porcji była w URL (`/przepisy/<id>?porcje=4`), a przyc
 ## Ryzyka
 
 - **Cache Components:** `params` i `searchParams` to dane czasu żądania. Muszą być odczytywane w `<Suspense>`, inaczej build zgłosi blokującą trasę. Trzymam się wzorca z dokumentacji (`params.then(...)` w Suspense).
-- **`notFound()` w Suspense:** musi być wywołane w ścieżce renderowania (w komponencie, który robi `await`), a nie w niezłapanej obietnicy. Sprawdzę, że niepoprawne id daje HTTP 404, a nie 200 z błędem.
+- **`notFound()` w Suspense:** musi być wywołane w ścieżce renderowania (w komponencie, który robi `await`), a nie w niezłapanej obietnicy. Przy Cache Components powłoka startuje z HTTP 200 (docs: loading.md#status-codes), więc 404 nie dostaniemy: Next renderuje `not-found.tsx` + `noindex`. Za VPN to akceptowalne. Sprawdzamy, że widać stronę not-found, a nie błąd.
 - **Zaokrąglanie miar:** `formatMeasure` zaokrągla do 0,5, więc np. 1,33 sztuki pokaże się jako „1,5 x sztuka (213 g)”. Gramy są zawsze dokładne. Do oceny na żywo.
 
 ## Weryfikacja
@@ -67,7 +67,7 @@ Proponuję, żeby liczba porcji była w URL (`/przepisy/<id>?porcje=4`), a przyc
 - [ ] `pnpm typecheck` i `pnpm lint` czyste; `next build` z błędnym `DATABASE_URL` przechodzi
 - [ ] `/przepisy/<id>` zwraca 200; dla 1 i 4 porcji gramy przeliczone poprawnie (porównanie z wynikiem use case'a z kroku 4 scaffoldu)
 - [ ] zamienniki widoczne po rozwinięciu i przeliczone na porcje, makro na porcję się nie zmienia
-- [ ] `?porcje=abc|0|99` → bazowa liczba porcji, bez błędu; nieistniejące lub niepoprawne id → 404
+- [ ] `?porcje=abc|0|99` → bazowa liczba porcji, bez błędu; nieistniejące lub niepoprawne id → strona not-found (HTTP 200 + noindex, patrz Ryzyka)
 - [ ] przejście z listy na szczegóły działa
 
 ## Pytania

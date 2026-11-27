@@ -30,6 +30,19 @@ export function formatMinutes(minutes: number): string {
   return withUnit(plInteger.format(minutes), "min");
 }
 
+const plPlural = new Intl.PluralRules("pl-PL");
+const SERVINGS_FORMS: Partial<Record<Intl.LDMLPluralRule, string>> = {
+  one: "porcja",
+  few: "porcje",
+  many: "porcji",
+};
+
+/** Liczba porcji z polską odmianą: „1 porcja”, „3 porcje”, „5 porcji”, „12 porcji”. */
+export function formatServings(servings: number): string {
+  const form = SERVINGS_FORMS[plPlural.select(servings)] ?? "porcji";
+  return withUnit(plInteger.format(servings), form);
+}
+
 /** Ilość miar domowych zaokrąglona do 0,5, np. „1,5 x łyżeczka”. */
 export function formatMeasure(quantity: number, name: string): string {
   const rounded = Math.max(0.5, Math.round(quantity * 2) / 2);
