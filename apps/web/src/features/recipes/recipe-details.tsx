@@ -44,9 +44,11 @@ function BackLink() {
   return (
     <Link
       href="/"
-      className="text-ink self-start text-sm font-bold underline-offset-4 hover:underline"
+      // min-h-11: cel dotyku 44px; -ml-1/px-1, żeby tekst stał w linii z tytułem.
+      className="text-ink -ml-1 inline-flex min-h-11 items-center gap-1 self-start px-1 text-sm font-bold underline-offset-4 hover:underline"
     >
-      ← Przepisy
+      <span aria-hidden="true">←</span>
+      Przepisy
     </Link>
   );
 }

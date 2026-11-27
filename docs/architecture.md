@@ -38,7 +38,7 @@ Wyprowadzony z wymagań i zrzutów w `docs/reference/screens/`. Nazwy encji mog�
 - Gramy po przeliczeniu: `gramy_bazowe × porcje / porcje_bazowe`.
 - Miara domowa: `gramy / waga_miary`, zaokrąglona do czytelnej wartości (np. 0,5; 1; 1,5). Gramy w nawiasie pokazujemy zawsze.
 - Makro posiłku liczymy z gramów każdego składnika: `wartość_na_100g × gramy / 100`, a potem sumujemy. Zamienniki nie wchodzą do sumy.
-- Zamienniki przeliczamy tą samą regułą co składniki (gramy, miara domowa, makro dla danej ilości), żeby podgląd pokazywał wartości dla wybranej liczby porcji.
+- Zamienniki przeliczamy tą samą regułą co składniki (gramy, miara domowa, makro dla danej ilości), żeby podgląd pokazywał ilości dla wybranej liczby porcji. Na ekranie przepisu makro składników i zamienników pokazujemy **na 100 g** (decyzja z 2026-11-27): porównanie zamiennika z oryginałem odbywa się na 100 g. Makro dla danej ilości jest w DTO (`AmountDto.nutrition`) i służy np. ostrzeżeniu w adminie.
 - Na ekranie przepisu pokazujemy makro **na jedną porcję**.
 - Zaokrąglamy dopiero przy wyświetlaniu, nigdy w trakcie obliczeń.
 

@@ -15,9 +15,10 @@ krytyczne zamieniaj w hook/test/regułę lintera; nieaktualne usuwaj.
 - Tailwind 4: nie nazywaj własnych `@utility` tak samo jak klasy generowane z tokenów (np. `bg-grid` przy tokenie `--color-grid`), bo token wygrywa po cichu. Używaj prefiksu, np. `notebook-grid` (2026-11-26).
 - Next 16 dev (Turbopack): jeśli zmiany w `globals.css` nie są widoczne, usuń `apps/<app>/.next/dev` i zrestartuj dev. Cache potrafi podawać stary CSS (2026-11-26).
 - Prisma 7: `migrate dev` nie generuje klienta ani nie uruchamia seeda. Po zmianie schematu odpal `pnpm db:generate` i `pnpm db:seed` z roota repo (2026-11-26).
+- Next 16 dev blokuje obce originy (`allowedDevOrigins`): testy w przeglądarce rób na `localhost`, nie `127.0.0.1`. Na `127.0.0.1` (i z telefonu po IP) router robi pełne przeładowania zamiast nawigacji klienckiej, co wygląda jak błąd aplikacji (2026-11-27).
 
 ## UI
 
-- **Makro w listach pokazuj w stałych kolumnach z etykietami (Kalorie, Białko, Tłuszcze, Węgle), nie w jednej linii ze skrótami B/T/W.** Makro składnika zawsze na 100 g. Dlaczego: linia „19 kcal, B: 1 g, T: 0 g…” małym szarym tekstem była nieczytelna (2026-11-27). Etykiety jak w makro na porcję, żeby oba miejsca czytało się tak samo.
+- **Makro w listach pokazuj w stałych kolumnach z etykietami (Kalorie, Białko, Tłuszcze, Węgle), nie w jednej linii ze skrótami B/T/W.** Makro składnika zawsze na 100 g. Dlaczego: linia „19 kcal, B: 1 g, T: 0 g…” małym szarym tekstem była nieczytelna (2026-11-27). Etykiety jak w makro na porcję, żeby oba miejsca czytało się tak samo. Zamienniki też tylko na 100 g, bez kcal dla danej ilości (decyzja z 2026-11-27).
 
 ## Workflow

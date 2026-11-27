@@ -7,7 +7,7 @@ Zasady ogólne: ../../CLAUDE.md. Decyzje i paleta: docs/decisions/003-ui-theme.m
 - Nowy kolor: dodaj token w `theme.css` i w ADR 003, policz kontrast na `paper` (tekst ≥ 4,5:1).
 - Własne `@utility` z prefiksem (`notebook-*`, `margin-*`), nigdy w kształcie `bg-<token>` / `text-<token>`.
 - Komponenty bez stanu i hooków, żeby działały w Server Components. Jeśli komponent potrzebuje stanu, oznacz plik `"use client"` i eksportuj go osobno.
-- Linki wyglądające jak przycisk: `buttonStyles()` na `<Link>`. Wyłączony link to `<span aria-disabled="true">`, nie `<Link>`.
+- Linki wyglądające jak przycisk: `buttonStyles()` na `<Link>`. Wyłączony link to `<span role="link" aria-disabled="true" aria-label="…">`, nie `<Link>` (bez `role` czytnik ignoruje etykietę). Kwadratowy przycisk z jednym znakiem: `size: "icon"`, nie `px-0` w `className` (brak tailwind-merge).
 - Kratka (`notebook-grid`) tylko w nagłówkach. `MarginList` tylko dla prawdziwych sekwencji (kroki, posiłki w dniu).
 - Dodając komponent: sprawdź go zrzutem (headless Chromium z `~/.cache/ms-playwright`) i skillem `web-design-guidelines`.
 - Po zmianie `globals.css` lub `theme.css` dev potrafi serwować stary CSS: usuń `apps/<app>/.next/dev` (patrz tasks/lessons.md).

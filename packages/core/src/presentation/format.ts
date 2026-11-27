@@ -37,7 +37,10 @@ const SERVINGS_FORMS: Partial<Record<Intl.LDMLPluralRule, string>> = {
   many: "porcji",
 };
 
-/** Liczba porcji z polską odmianą: „1 porcja”, „3 porcje”, „5 porcji”, „12 porcji”. */
+/**
+ * Liczba porcji z polską odmianą: „1 porcja”, „3 porcje”, „5 porcji”, „12 porcji”.
+ * Tylko liczby całkowite (jak `Servings` w domenie): 1,5 dałoby „2 porcji”.
+ */
 export function formatServings(servings: number): string {
   const form = SERVINGS_FORMS[plPlural.select(servings)] ?? "porcji";
   return withUnit(plInteger.format(servings), form);

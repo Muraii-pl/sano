@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 
 export type ButtonVariant = "primary" | "secondary" | "quiet";
-export type ButtonSize = "md" | "sm";
+export type ButtonSize = "md" | "sm" | "icon";
 
 const base =
   "inline-flex items-center justify-center gap-2 rounded-control font-body font-bold " +
@@ -17,6 +17,9 @@ const variants: Record<ButtonVariant, string> = {
 const sizes: Record<ButtonSize, string> = {
   md: "min-h-11 px-4 text-base", // 44px: wygodny cel dotyku na telefonie
   sm: "min-h-9 px-3 text-sm",
+  // Kwadrat 44px na jeden znak (np. −/+). Bez tailwind-merge klasy w `className` nie nadpiszą
+  // paddingu z rozmiaru, więc kwadratowy przycisk to osobny rozmiar, nie `px-0` z zewnątrz.
+  icon: "size-11 text-xl",
 };
 
 /**
@@ -24,7 +27,8 @@ const sizes: Record<ButtonSize, string> = {
  * żeby wygląd był jeden niezależnie od elementu.
  *
  * Wyłączony link: nie renderuj `<Link href>` z `aria-disabled` (klawiatura nadal go aktywuje),
- * tylko `<span aria-disabled="true">` z tymi samymi klasami.
+ * tylko `<span role="link" aria-disabled="true" aria-label="…">` z tymi samymi klasami.
+ * Bez `role` czytniki ignorują `aria-label` i `aria-disabled` na zwykłym spanie.
  */
 export function buttonStyles({
   variant = "primary",

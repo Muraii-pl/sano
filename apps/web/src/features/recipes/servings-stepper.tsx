@@ -24,10 +24,11 @@ export function ServingsStepper({ recipeId, servings, baseServings }: ServingsSt
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <StepLink recipeId={recipeId} target={servings - 1} label="Mniej porcji" sign="−" />
-        {/* aria-live: czytnik ogłasza nową liczbę po kliknięciu −/+. */}
-        <output aria-live="polite" className="font-display min-w-8 text-center text-xl font-bold">
-          {servings}
-          <span className="sr-only"> ({formatServings(servings)})</span>
+        {/* <output> ma niejawną rolę `status`: czytnik ogłasza zmianę po −/+ (nawigacja kliencka
+            zachowuje ten element w DOM). Czytnik słyszy „3 porcje”, a nie „3 (3 porcje)”. */}
+        <output className="font-display min-w-8 text-center text-xl font-bold">
+          <span aria-hidden="true">{servings}</span>
+          <span className="sr-only">{formatServings(servings)}</span>
         </output>
         <StepLink recipeId={recipeId} target={servings + 1} label="Więcej porcji" sign="+" />
       </div>
@@ -46,13 +47,14 @@ function StepLink({
   label: string;
   sign: string;
 }) {
-  const className = buttonStyles({ variant: "secondary", className: "w-11 px-0 text-xl" });
+  const className = buttonStyles({ variant: "secondary", size: "icon" });
   const sigil = <span aria-hidden="true">{sign}</span>;
 
   // Na granicy span, nie wyłączony <Link>: klawiatura nadal aktywowałaby link (packages/ui).
+  // `role="link"`: bez roli czytnik ignoruje aria-label i aria-disabled na spanie.
   if (target < 1 || target > MAX_SERVINGS) {
     return (
-      <span aria-disabled="true" aria-label={label} className={className}>
+      <span role="link" aria-disabled="true" aria-label={label} className={className}>
         {sigil}
       </span>
     );
