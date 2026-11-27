@@ -41,7 +41,7 @@ Proponuję, żeby liczba porcji była w URL (`/przepisy/<id>?porcje=4`), a przyc
 
 - [x] 1. **Core:** formater `formatServings(n)` z polską odmianą (1 porcja, 2–4 porcje, 5+ porcji, 12–14 porcji) w `@sano/core/format`. Weryfikacja skryptem na liczbach 1–25.
 - [x] 2. **Web, trasa:** `src/app/przepisy/[id]/page.tsx` według wzorca z dokumentacji Next 16: `params` i `searchParams` jako Promise, odczytywane w `<Suspense>`. Do tego `not-found.tsx` dla trasy.
-- [ ] 3. **Web, ładowanie danych:** funkcja `loadRecipe(id, porcje)`, która woła `getCore().getRecipeDetails` i zamienia `NotFoundError` oraz niepoprawne id na `notFound()`. Niepoprawne `?porcje` (np. `abc`, `0`, `99`) jest ignorowane i wtedy obowiązuje bazowa liczba porcji.
+- [x] 3. **Web, ładowanie danych:** funkcja `loadRecipe(id, porcje)`, która woła `getCore().getRecipeDetails` i zamienia `NotFoundError` oraz niepoprawne id na `notFound()`. Niepoprawne `?porcje` (np. `abc`, `0`, `99`) jest ignorowane i wtedy obowiązuje bazowa liczba porcji.
 - [ ] 4. **Web, komponenty** w `src/features/recipes/` (Server Components, bez `"use client"`):
   - `RecipeHeader`: nazwa, grupa, czasy, makro na porcję; placeholder zamiast zdjęcia, bo seed nie ma zdjęć;
   - `ServingsStepper`: linki −/+, zablokowane na granicach 1 i 20;
