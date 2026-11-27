@@ -6,8 +6,23 @@ export { Servings, MAX_SERVINGS } from "./shared/servings";
 export { Nutrition, type NutritionValues } from "./shared/nutrition";
 
 // Catalog
-export { Product, type ProductProps, type HouseholdMeasure } from "./catalog/product";
-export type { ProductRepository } from "./catalog/product-repository";
+export {
+  Product,
+  PRODUCT_STATUSES,
+  PRODUCT_NAME_MAX_LENGTH,
+  MEASURE_NAME_MAX_LENGTH,
+  MAX_KCAL_PER_100G,
+  type ProductProps,
+  type ProductDetails,
+  type ProductStatus,
+  type HouseholdMeasure,
+} from "./catalog/product";
+export {
+  checkKcalConsistency,
+  MIN_KCAL_DIFFERENCE,
+  type KcalConsistency,
+} from "./catalog/kcal-consistency";
+export type { ProductRepository, ProductFilter, ProductUsage } from "./catalog/product-repository";
 
 // Recipes
 export {
@@ -34,3 +49,7 @@ export {
   MAX_MEALS_PER_DAY,
 } from "./meal-planning/day-plan";
 export type { DayPlanRepository } from "./meal-planning/day-plan-repository";
+
+// Settings
+export { AppSettings, DEFAULT_APP_SETTINGS, type AppSettingsValues } from "./settings/app-settings";
+export type { SettingsRepository } from "./settings/settings-repository";

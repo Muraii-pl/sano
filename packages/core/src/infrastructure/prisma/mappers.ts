@@ -22,6 +22,7 @@ export function toProduct(record: ProductRecord): Product {
   return Product.create({
     id: record.id as ProductId,
     name: record.name,
+    status: record.status,
     nutritionPer100g: Nutrition.of({
       kcal: record.kcalPer100g,
       protein: record.proteinPer100g,

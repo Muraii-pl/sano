@@ -25,7 +25,7 @@ W `apps/admin` admin przegląda, dodaje i edytuje produkty (składniki bazowe): 
   - tabela `AppSetting { key String @id, value String, updatedAt }` (klucz–wartość). Wartości domyślne w kodzie (docs/architecture.md: „każde ustawienie ma wartość domyślną w kodzie”), więc pusta tabela = same domyślne, a dodanie ustawienia nie wymaga migracji;
   - jedna migracja `product_status_and_settings`.
   - Weryfikacja: `pnpm db:migrate`, `db:generate`, `db:seed`; web nadal pokazuje przepisy; `select status, count(*)`.
-- [ ] 2. **Domena:**
+- [x] 2. **Domena** (+ implementacje portów w core, bo bez nich typecheck nie przechodzi: `PrismaProductRepository`, `PrismaSettingsRepository`; weryfikacja skryptem 57/57):
   - `catalog/`: `Product.status` i przejścia `publish()`, `archive()`, `canBeDeleted()` (tylko szkic), `isEditable()`, `isAvailableForNewRecipes()` (tylko opublikowany). Niedozwolone przejście lub edycja → `DomainError`;
   - niezmienniki: nazwa 1–100 znaków; kcal ≤ 900, każde makro ≤ 100 g, suma makro ≤ 100 g; miary z niepustą, unikalną nazwą i wagą > 0;
   - `checkKcalConsistency(nutrition, tolerance)`: kcal wyliczone z makro i odchylenie, próg jako parametr;

@@ -1,7 +1,35 @@
-import type { ProductId } from "../shared/ids";
-import type { Product } from "./product";
+import type { HouseholdMeasureId, ProductId, RecipeId } from "../shared/ids";
+import type { Product, ProductStatus } from "./product";
+
+export interface ProductFilter {
+  /** Fragment nazwy, bez rozróżniania wielkości liter. */
+  readonly query?: string;
+  readonly status?: ProductStatus;
+}
+
+/** Przepis, w którym produkt występuje (jako składnik, zamiennik albo oba). */
+export interface ProductUsage {
+  readonly recipeId: RecipeId;
+  readonly recipeName: string;
+  readonly asIngredient: boolean;
+  readonly asSubstitute: boolean;
+}
 
 /** Port: dostęp do katalogu produktów. Implementacja w warstwie infrastruktury (`packages/core`). */
 export interface ProductRepository {
   findByIds(ids: readonly ProductId[]): Promise<Product[]>;
+  findById(id: ProductId): Promise<Product | null>;
+  /** Posortowane po nazwie. */
+  findAll(filter?: ProductFilter): Promise<Product[]>;
+  /** Czy nazwa jest zajęta (bez rozróżniania wielkości liter), z pominięciem `exceptId`. */
+  isNameTaken(name: string, exceptId?: ProductId): Promise<boolean>;
+  /** Tworzy albo nadpisuje produkt. Miary aktualizowane po id, żeby przepisy nie straciły powiązania. */
+  save(product: Product): Promise<void>;
+  delete(id: ProductId): Promise<void>;
+  /** Przepisy używające produktu, posortowane po nazwie. */
+  usages(id: ProductId): Promise<ProductUsage[]>;
+  /** Liczba przepisów używających każdego z produktów (brak klucza = 0). */
+  countUsages(ids: readonly ProductId[]): Promise<Map<ProductId, number>>;
+  /** Liczba przepisów używających każdej miary produktu (brak klucza = 0). */
+  countMeasureUsages(id: ProductId): Promise<Map<HouseholdMeasureId, number>>;
 }
