@@ -47,7 +47,7 @@ Proponuję, żeby liczba porcji była w URL (`/przepisy/<id>?porcje=4`), a przyc
   - `ServingsStepper`: linki −/+, zablokowane na granicach 1 i 20;
   - `IngredientList`: składnik, ilość i makro na 100 g; zamienniki w `<details>` (natywne rozwijanie, bez JS);
   - `RecipeSteps`: lista numerowana kroków oraz wskazówki.
-- [ ] 5. **Web, lista:** karty na stronie głównej linkują do `/przepisy/<id>`.
+- [x] 5. **Web, lista:** karty na stronie głównej linkują do `/przepisy/<id>`.
 - [ ] 6. **Weryfikacja:** typecheck, lint, `next build` (bez bazy), ręczne sprawdzenie przez curl i w przeglądarce (lista do szczegółów, +/−, 404).
 
 ## Pliki
@@ -106,6 +106,11 @@ Weryfikacja: lint i typecheck czyste, `next build` bez dostępu do bazy, `docker
 - [ ] Admin: ustawienia aplikacji w bazie + ekran „Ustawienia”. Pierwsze ustawienie: próg tolerancji kcal zamienników, domyślnie 10%.
 - [ ] Admin: ostrzeżenie w formularzu zamiennika, gdy kcal odbiega od oryginału o więcej niż próg z ustawień (reguła w `packages/domain`, próg jako parametr)
 - [ ] PWA (Serwist) + reverse proxy z HTTPS w VPN (ADR 002)
+- [ ] Tryb offline dla zapisanego tygodnia + synchronizacja z bazą (2026-11-27). Zależy od PWA i planu dnia. Zakres do ustalenia przy planowaniu:
+  - co trafia do pamięci urządzenia: plan tygodnia, przepisy z tego planu, produkty z makro (IndexedDB);
+  - co można zmieniać offline (np. Zjedzony / Pomiń, porcje, wybór przepisu) i jak to kolejkować do wysłania po powrocie sieci;
+  - konflikty, gdy ten sam dzień zmieniono na dwóch urządzeniach (np. ostatni zapis wygrywa, znacznik `updatedAt`);
+  - konsekwencja: przeliczanie porcji offline wymaga `@sano/domain` w bundlu klienta. Domena jest czysta, więc to możliwe, ale zmienia decyzję „porcje w URL, liczone na serwerze” ze szczegółów przepisu. Potrzebny ADR.
 
 ## Dług techniczny
 

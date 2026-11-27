@@ -1,5 +1,6 @@
 import { getCore, type RecipeSummaryDto } from "@sano/core";
 import { formatKcal, formatMinutes } from "@sano/core/format";
+import Link from "next/link";
 import { connection } from "next/server";
 
 /** Lista przepisów z bazy, pogrupowana według grup. Czytana przy każdym żądaniu. */
@@ -36,16 +37,25 @@ export async function RecipeList() {
 
 function RecipeRow({ recipe }: { recipe: RecipeSummaryDto }) {
   return (
-    <article className="flex items-baseline justify-between gap-4 py-3">
-      <h3 className="font-body min-w-0 text-base leading-snug font-bold break-words">
+    // Cały wiersz jest linkiem: duży cel dotyku na telefonie.
+    <Link
+      href={`/przepisy/${recipe.id}`}
+      className="hover:bg-ink-soft -mx-2 flex items-center justify-between gap-4 px-2 py-3 transition-colors"
+    >
+      <h3 className="font-body min-w-0 text-base leading-snug font-bold wrap-break-word">
         {recipe.name}
       </h3>
-      <p className="text-muted shrink-0 text-right text-sm">
-        {formatKcal(recipe.nutritionPerServing.kcal)}
-        <br />
-        {formatMinutes(recipe.totalTimeMinutes)}
-      </p>
-    </article>
+      <span className="flex shrink-0 items-center gap-3">
+        <span className="text-muted text-right text-sm">
+          {formatKcal(recipe.nutritionPerServing.kcal)}
+          <br />
+          {formatMinutes(recipe.totalTimeMinutes)}
+        </span>
+        <span aria-hidden="true" className="text-ink text-xl">
+          ›
+        </span>
+      </span>
+    </Link>
   );
 }
 

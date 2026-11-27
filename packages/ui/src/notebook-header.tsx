@@ -33,7 +33,9 @@ export function NotebookHeader({
         {before}
         <div className="flex items-end justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-graphite text-3xl leading-tight font-bold break-words">{title}</h1>
+            <h1 className="text-graphite text-3xl leading-tight font-bold wrap-break-word">
+              {title}
+            </h1>
             {/* Grafit, nie muted: linie kratki przechodzą przez tekst, cieńszy kolor się w nich gubi. */}
             {description ? <p className="text-graphite mt-1">{description}</p> : null}
           </div>

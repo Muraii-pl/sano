@@ -10,6 +10,6 @@ Zasady ogólne: ../../CLAUDE.md. Tu tylko to, co dotyczy aplikacji użytkownika.
 - Mobile-first: projektuj pod ekran telefonu.
 - Teksty UI po polsku.
 - Własny wygląd aplikacji: zrzuty z docs/reference/ to referencja układu, nie wzór graficzny.
-- PWA: manifest + service worker (TODO: biblioteka, np. Serwist). Offline ma działać co najmniej dla bieżącego planu dnia.
+- PWA: manifest + service worker (TODO: biblioteka, np. Serwist). Offline ma działać dla zapisanego tygodnia, a zmiany z offline synchronizują się z bazą (zadanie w tasks/todo.md).
 - Komendy (z roota): `pnpm --filter @sano/web dev|build|lint|typecheck`. Port 7410.
 - Dane z bazy tylko przez `getCore()` z `@sano/core`. Komponent czytający bazę: `await connection()` + `<Suspense>` w stronie.
