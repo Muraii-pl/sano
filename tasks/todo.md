@@ -1,6 +1,85 @@
-# Bieżące zadanie: szczegóły przepisu w web
+# Bieżące zadanie: CRUD produktów w adminie + ustawienia
 
-Ostatnie zakończone: **wspólny theme „Zeszyt w kratkę”** (2026-11-26). Bieżące: szczegóły przepisu w web (plan niżej).
+Status: **plan do akceptacji, wersja 3** (2026-11-27). Ostatnie zakończone: szczegóły przepisu w web.
+
+## Cel
+
+W `apps/admin` admin przegląda, dodaje i edytuje produkty (składniki bazowe): nazwę, makro na 100 g i miary domowe (np. „sztuka = 55 g”). Produkt ma **cykl życia** i nie jest usuwany, gdy raz trafił do użytku. Próg ostrzeżenia kcal jest od razu w ustawieniach aplikacji, więc to zadanie wprowadza też `AppSettings` i ekran „Ustawienia”. To pierwszy formularz w projekcie, więc ustala wzorzec Server Actions dla grup, przepisów i ustawień.
+
+## Decyzje (2026-11-27)
+
+- **Status produktu:** `szkic` → `opublikowany` → `archiwalny`. Bez powrotów: archiwalny zostaje archiwalnym, publikacji nie da się cofnąć.
+  - Szkic: widoczny tylko w adminie, edytowalny, nie można go użyć w przepisie (ani jako składnika, ani jako zamiennika). Tylko szkic można **usunąć**.
+  - Opublikowany: dostępny dla nowych przepisów i zamienników. Edycja: patrz pytanie 1.
+  - Archiwalny: tylko do odczytu, bez przycisku „Przywróć”. Niedostępny dla nowych przepisów, ale istniejące przepisy nadal go pokazują (web bez zmian). Przy archiwizacji admin widzi listę przepisów z tym produktem i podpowiedź, żeby dodać w nich zamiennik.
+  - Na przyszłość (osobne zadanie): operacja masowa „podmień archiwalny produkt na wybrany z listy” we wszystkich przepisach.
+- **Przepisy też mają status** szkic / opublikowany / archiwalny, a web pokazuje tylko opublikowane. Robione w zadaniu CRUD przepisów, nie tutaj.
+- **Miarę** używaną w przepisach można usunąć (o ile produkt jest edytowalny). Przepisy pokażą wtedy same gramy; formularz ostrzega „miara używana w N przepisach”.
+- **Kontrola kcal:** ostrzeżenie (nie blokada), gdy kcal odbiegają od wyliczonych z makro (4 kcal/g białka i węglowodanów, 9 kcal/g tłuszczu) o więcej niż próg. Próg od razu w ustawieniach (domyślnie 15%).
+- **Adresy:** `/produkty`, `/produkty/nowy`, `/produkty/<id>`, `/ustawienia`.
+
+## Plan
+
+- [x] 1. **Baza (zmiana schematu, zaakceptowana 2026-11-27):**
+  - enum `ProductStatus { DRAFT, PUBLISHED, ARCHIVED }` i pole `Product.status` z domyślnym `DRAFT`. Migracja ustawia istniejącym produktom `PUBLISHED` (są już w przepisach). Seed tworzy produkty jako `PUBLISHED`;
+  - tabela `AppSetting { key String @id, value String, updatedAt }` (klucz–wartość). Wartości domyślne w kodzie (docs/architecture.md: „każde ustawienie ma wartość domyślną w kodzie”), więc pusta tabela = same domyślne, a dodanie ustawienia nie wymaga migracji;
+  - jedna migracja `product_status_and_settings`.
+  - Weryfikacja: `pnpm db:migrate`, `db:generate`, `db:seed`; web nadal pokazuje przepisy; `select status, count(*)`.
+- [ ] 2. **Domena:**
+  - `catalog/`: `Product.status` i przejścia `publish()`, `archive()`, `canBeDeleted()` (tylko szkic), `isEditable()`, `isAvailableForNewRecipes()` (tylko opublikowany). Niedozwolone przejście lub edycja → `DomainError`;
+  - niezmienniki: nazwa 1–100 znaków; kcal ≤ 900, każde makro ≤ 100 g, suma makro ≤ 100 g; miary z niepustą, unikalną nazwą i wagą > 0;
+  - `checkKcalConsistency(nutrition, tolerance)`: kcal wyliczone z makro i odchylenie, próg jako parametr;
+  - port `ProductRepository`: `list({ query, status })`, `findById`, `findByName` (bez rozróżniania wielkości liter), `save`, `delete`, `usages(id)` (przepisy ze składnikiem lub zamiennikiem) i `measureUsages(id)`;
+  - `settings/`: `AppSettings` z polem `productKcalTolerance` (0–100%, domyślnie 15%), walidacja zakresu, port `SettingsRepository` (`get`, `save`).
+  - Weryfikacja: skrypt na przykładach (dozwolone i niedozwolone przejścia, edycja opublikowanego/archiwalnego, granice makro, kcal 4/9/4, próg poza zakresem).
+- [ ] 3. **Core:**
+  - `application/catalog/`: `ListProducts`, `GetProduct` (z użyciem w przepisach i ostrzeżeniem kcal wg progu z ustawień), `CreateProduct` (zawsze szkic), `UpdateProduct`, `PublishProduct`, `ArchiveProduct`, `DeleteProduct`; zod na wejściu (liczby z przecinkiem „2,5”), DTO na wyjściu;
+  - `application/settings/`: `GetSettings`, `UpdateSettings`;
+  - `ConflictError` (nazwa zajęta) w `application/errors.ts`;
+  - `PrismaProductRepository.save` w transakcji, miary aktualizowane **po id**, żeby przepisy nie straciły powiązania; `PrismaSettingsRepository` (brak klucza → domyślna z domeny);
+  - rejestracja w `container.ts`, typy w `index.ts`.
+  - Weryfikacja: skrypt na bazie deweloperskiej z pełnym cyklem: utwórz szkic → edytuj (id miar zachowane) → opublikuj → usunięcie odrzucone → archiwizuj (zwraca przepisy) → edycja archiwalnego odrzucona; duplikat nazwy → `ConflictError`; usunięcie nowego szkicu działa; zmiana progu w ustawieniach zmienia ostrzeżenie. Sprzątanie po sobie.
+- [ ] 4. **Admin, nawigacja i lista:** pasek „Przepisy” / „Produkty” / „Ustawienia” w layoucie. `/produkty`: tabela (nazwa, status, kcal, białko, tłuszcze, węglowodany, miary, liczba przepisów), filtr statusu i wyszukiwarka jako formularz GET (`?status=`, `?szukaj=`), przycisk „Dodaj produkt”.
+  - Weryfikacja: curl + zrzut 1280 px.
+- [ ] 5. **Admin, formularz produktu:** `/produkty/nowy` i `/produkty/[id]`. Komponent kliencki z `useActionState`: pola makro, lista miar (dodawanie i usuwanie wierszy), błędy przy polach, ostrzeżenie kcal (po zapisie, z serwera), ostrzeżenie przy usuwaniu używanej miary. Produkt nieedytowalny jako widok tylko do odczytu. Server Actions w `features/products/actions.ts` zwracają `{ ok: true, warnings? } | { ok: false, error, fieldErrors }`.
+  - Weryfikacja: Playwright na `localhost`: dodanie szkicu, błędy walidacji (pusta nazwa, makro > 100 g, zajęta nazwa), ostrzeżenie kcal, edycja miary, a potem przepis w web nadal pokazuje „2 x sztuka (110 g)”.
+- [ ] 6. **Admin, zmiana statusu:** przyciski zależne od statusu: „Opublikuj” i „Usuń” (szkic, usunięcie z potwierdzeniem w `<details>`), „Archiwizuj” (opublikowany; potwierdzenie z listą przepisów, które go używają, i podpowiedzią o zamienniku). Archiwalny bez przycisków.
+  - Weryfikacja: Playwright: szkic → publikacja → archiwizacja, usunięcie szkicu; use case odrzuca usunięcie opublikowanego także wywołany bezpośrednio.
+- [ ] 7. **Admin, ustawienia:** `/ustawienia` z formularzem (próg kcal produktów w %), ten sam wzorzec Server Action co produkty.
+  - Weryfikacja: Playwright: zmiana progu, błąd poza zakresem, ostrzeżenie w produkcie pojawia się lub znika po zmianie progu.
+- [ ] 8. **Dokumentacja i domknięcie:** model `Product` ze statusem i `AppSettings` w `docs/architecture.md`; wzorzec Server Actions w `docs/conventions.md` (dwa „TODO: potwierdzić przy pierwszym formularzu”); w „Kolejnych zadaniach”: status przepisów w CRUD przepisów, wybór produktu tylko z opublikowanych, oznaczenie przepisów z archiwalnym produktem, operacja masowa podmiany archiwalnego produktu, próg zamienników jako kolejne ustawienie; lint, typecheck, `next build` admina bez bazy, `/review`.
+
+## Pliki
+
+- baza: `packages/db/prisma/schema.prisma`, nowa migracja `*_product_status_and_settings`, `prisma/seed.ts`
+- domena: `packages/domain/src/catalog/{product.ts,product-repository.ts,kcal-consistency.ts}`, `packages/domain/src/settings/{app-settings.ts,settings-repository.ts}`, `index.ts`
+- core: `application/catalog/{dto.ts,product-input.ts,list-products.ts,get-product.ts,create-product.ts,update-product.ts,change-product-status.ts,delete-product.ts}`, `application/settings/{get-settings.ts,update-settings.ts}`, `application/errors.ts`, `infrastructure/prisma/{prisma-product-repository.ts,prisma-settings-repository.ts,mappers.ts}`, `container.ts`, `index.ts`
+- admin: `src/app/layout.tsx`, `src/app/produkty/{page.tsx,nowy/page.tsx,[id]/page.tsx}`, `src/app/ustawienia/page.tsx`, `src/features/products/{product-table.tsx,product-form.tsx,product-status-actions.tsx,actions.ts}`, `src/features/settings/{settings-form.tsx,actions.ts}`
+- docs: `docs/architecture.md`, `docs/conventions.md`, `tasks/todo.md`
+
+## Ryzyka
+
+- **Migracja na danych:** nowe pole z domyślnym `DRAFT` zrobiłoby szkice z produktów, które są już w przepisach. Migracja musi jawnie ustawić `PUBLISHED` istniejącym wierszom. Sprawdzić też na pustej bazie (dług techniczny).
+- **Miary a przepisy:** `measureId` ma `onDelete: SetNull`. Zapis „usuń wszystkie miary i dodaj od nowa” po cichu odpiąłby miary od przepisów. Dlatego aktualizacja po id i test na przepisie z seeda.
+- **Brak przywracania archiwalnego:** pomyłkowa archiwizacja jest nieodwracalna z UI (do czasu operacji masowej). Dlatego potwierdzenie z listą przepisów przed archiwizacją.
+- **Klucz–wartość w `AppSetting`:** wartości jako tekst, więc parsowanie i walidacja w domenie; zły wpis w bazie → wartość domyślna i log, nie wyjątek na stronie.
+- **Reguła „tylko opublikowane w przepisach”** zadziała naprawdę dopiero w CRUD przepisów (dziś przepisy powstają tylko w seedzie). Tu tylko `isAvailableForNewRecipes()` w domenie i notatka w tamtym zadaniu.
+- **Server Actions bez autoryzacji** to publiczne endpointy HTTP. Admin jest tylko w VPN, ale reguły statusu i walidacja są w use case'ach, nie tylko w UI.
+- **Formularz kliencki a `@sano/core`:** `"use client"` nie może importować `@sano/core` (`server-only`). Typy przez `import type`, formatery z `@sano/core/format`.
+
+## Weryfikacja
+
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm format:check` czyste; `next build` admina z błędnym `DATABASE_URL` przechodzi
+- [ ] migracja na bazie deweloperskiej: istniejące produkty `PUBLISHED`, web bez zmian
+- [ ] skrypty domeny i use case'ów: przejścia statusów, blokada edycji, niezmienniki, kcal 4/9/4, id miar zachowane po edycji, ustawienia z domyślną wartością
+- [ ] Playwright: pełny przepływ w adminie (szkic → publikacja → archiwizacja, usunięcie szkicu), błędy przy polach, ostrzeżenia, zmiana progu, przepis w web nadal z miarami
+- [ ] zrzuty 1280 px: lista z filtrami, formularz, formularz z błędami, archiwizacja z listą przepisów, ustawienia
+
+## Pytania
+
+1. **Edycja opublikowanego produktu:** napisałeś „do momentu publikacji nadal jest możliwość edycji”. Rozumiem, że po publikacji produkt jest zamrożony (nazwa, makro, miary), a poprawka = nowy produkt + archiwizacja starego + później operacja masowa. Tak?
+
+---
 
 ## Zakończone: wspólny theme (ADR 003)
 
@@ -13,9 +92,9 @@ Ostatnie zakończone: **wspólny theme „Zeszyt w kratkę”** (2026-11-26). Bi
 
 ---
 
-# Następne zadanie: szczegóły przepisu w web
+# Zakończone: szczegóły przepisu w web (2026-11-27)
 
-Status: **w trakcie** (decyzje 2026-11-27: porcje w URL przeliczane na serwerze, adresy po polsku, pogrubienia w krokach później). Komponenty brać z `@sano/ui` (`NotebookHeader`, `MarginList` dla kroków, `buttonStyles` dla licznika porcji), liczby z `@sano/core/format` (`formatServings` do dodania).
+Status: **zakończone** (decyzje 2026-11-27: porcje w URL przeliczane na serwerze, adresy po polsku, pogrubienia w krokach później). Komponenty brać z `@sano/ui` (`NotebookHeader`, `MarginList` dla kroków, `buttonStyles` dla licznika porcji), liczby z `@sano/core/format` (`formatServings` do dodania).
 
 ## Cel
 
@@ -98,7 +177,7 @@ Weryfikacja: lint i typecheck czyste, `next build` bez dostępu do bazy, `docker
 
 ## Kolejne zadania (propozycja kolejności)
 
-- [ ] Web: szczegóły przepisu (porcje +/-, składniki z miarami, zamienniki w podglądzie, kroki, wskazówki)
+- [x] Web: szczegóły przepisu (porcje +/-, składniki z miarami, zamienniki w podglądzie, kroki, wskazówki)
 - [ ] Web: plan dnia jako **ekran startowy** (lista przepisów przenosi się pod osobny adres). Zakres: pasek tygodnia, cel kcal dnia z podsumowaniem, posiłki z porą (godzina / przedział / dowolna), wybór i „Zamień” przepisu, porcje, stany Zjedzony / Pomiń. Referencja: `docs/reference/screens/08-day-plan.png`
 - [ ] Po MVP: lista zakupów z planu (suma składników z wybranych dni, przeliczona na porcje)
 - [ ] Admin: CRUD produktów (makro na 100 g, miary domowe)

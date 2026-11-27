@@ -12,9 +12,18 @@ datasource db {
 
 // ---------- Catalog ----------
 
+/// Cykl życia produktu: szkic → opublikowany → archiwalny (bez powrotów).
+/// Tylko opublikowany trafia do nowych przepisów; archiwalny zostaje w istniejących.
+enum ProductStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
 model Product {
   id             String             @id @default(uuid()) @db.Uuid
   name           String             @unique
+  status         ProductStatus      @default(DRAFT)
   kcalPer100g    Float
   proteinPer100g Float
   fatPer100g     Float
@@ -119,3 +128,12 @@ model MealSlot {
   @@unique([dayPlanId, position])
 }
 
+// ---------- Settings ----------
+
+/// Ustawienie aplikacji edytowane w adminie (klucz–wartość). Wartości domyślne są w kodzie
+/// (`packages/domain`), więc brak wiersza oznacza wartość domyślną.
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

@@ -180,6 +180,8 @@ async function main(): Promise<void> {
     const created = await prisma.product.create({
       data: {
         name: p.name,
+        // Przepisy z seeda używają tych produktów, więc muszą być opublikowane.
+        status: "PUBLISHED",
         kcalPer100g: p.kcal,
         proteinPer100g: p.protein,
         fatPer100g: p.fat,
