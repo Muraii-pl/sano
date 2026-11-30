@@ -21,7 +21,8 @@ export class PrismaSettingsRepository implements SettingsRepository {
     const rows = await this.prisma.appSetting.findMany({ where: { key: { in: KEYS } } });
     let settings = AppSettings.defaults();
     for (const row of rows) {
-      const value = Number(row.value);
+      // Pusty tekst to nie 0: `Number("")` dałoby poprawny próg 0% zamiast wartości domyślnej.
+      const value = row.value.trim() === "" ? Number.NaN : Number(row.value);
       try {
         settings = settings.with({ [row.key]: value });
       } catch {

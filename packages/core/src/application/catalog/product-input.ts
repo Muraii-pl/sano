@@ -11,7 +11,7 @@ function decimal(label: string, max: number) {
     parseDecimal,
     z
       .number({ error: numberError(label, "2,5") })
-      .min(0, `${label}: wartość nie może być ujemna`)
+      // Bez `.min(0)`: `parseDecimal` przyjmuje tylko cyfry, więc „-1” daje już „podaj liczbę”.
       .max(max, `${label}: najwyżej ${max}`),
   );
 }
@@ -35,7 +35,24 @@ export const productDetailsInput = z.object({
   protein: decimal("Białko", 100),
   fat: decimal("Tłuszcze", 100),
   carbs: decimal("Węglowodany", 100),
-  measures: z.array(measureInput).max(20, "Najwyżej 20 miar").default([]),
+  measures: z
+    .array(measureInput)
+    .max(20, "Najwyżej 20 miar")
+    .default([])
+    // Ta sama reguła jest w domenie (`Product`); tutaj tylko po to, żeby błąd trafił do wiersza.
+    .superRefine((measures, ctx) => {
+      const seen = new Set<string>();
+      measures.forEach((measure, index) => {
+        if (seen.has(measure.unitId)) {
+          ctx.addIssue({
+            code: "custom",
+            path: [index, "unitId"],
+            message: "Ta miara jest już wyżej na liście",
+          });
+        }
+        seen.add(measure.unitId);
+      });
+    }),
 });
 export type ProductDetailsInput = z.input<typeof productDetailsInput>;
 

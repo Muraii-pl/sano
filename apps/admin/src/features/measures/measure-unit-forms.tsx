@@ -88,6 +88,9 @@ export function MeasureUnitRow({ unit, maxLength }: { unit: MeasureUnitDto; maxL
               {renaming ? "Zapisywanie…" : "Zapisz nazwę"}
             </Button>
           ) : null}
+          <p role="status" className="pt-2 text-sm font-bold">
+            {renameState.status === "saved" && !changed && !renaming ? renameState.message : ""}
+          </p>
         </form>
       </td>
       <td className="py-2 pt-4 pr-4 text-right tabular-nums">{unit.productCount}</td>

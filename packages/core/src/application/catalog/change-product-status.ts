@@ -16,7 +16,7 @@ export class PublishProduct {
 
   async execute(input: ProductIdInput): Promise<void> {
     const product = await load(this.products, input);
-    await this.products.save(product.publish());
+    await this.products.save(product.publish(), product.status);
   }
 }
 
@@ -29,7 +29,7 @@ export class ArchiveProduct {
 
   async execute(input: ProductIdInput): Promise<void> {
     const product = await load(this.products, input);
-    await this.products.save(product.archive());
+    await this.products.save(product.archive(), product.status);
   }
 }
 
@@ -43,6 +43,6 @@ export class DeleteProduct {
       product.canBeDeleted(),
       `Nie można usunąć produktu „${product.name}”: usunąć można tylko szkic, opublikowany zarchiwizuj`,
     );
-    await this.products.delete(product.id);
+    await this.products.delete(product.id, product.status);
   }
 }

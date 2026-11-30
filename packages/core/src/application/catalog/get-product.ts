@@ -13,13 +13,12 @@ export class GetProduct {
 
   async execute(rawInput: ProductIdInput): Promise<ProductDetailsDto> {
     const id = productIdInput.parse(rawInput).productId as ProductId;
-    const [product, usages, measureUsages, settings] = await Promise.all([
+    const [product, usages, settings] = await Promise.all([
       this.products.findById(id),
       this.products.usages(id),
-      this.products.countMeasureUsages(id),
       this.settings.get(),
     ]);
     if (!product) throw new NotFoundError("Produkt", id);
-    return toProductDetailsDto(product, usages, measureUsages, settings);
+    return toProductDetailsDto(product, usages, settings);
   }
 }

@@ -173,6 +173,8 @@ async function main(): Promise<void> {
     prisma.recipeGroup.deleteMany(),
     prisma.product.deleteMany(),
     prisma.measureUnit.deleteMany(),
+    // Ustawienia też od nowa (wartości domyślne z kodu), żeby ręczna weryfikacja ostrzeżeń była powtarzalna.
+    prisma.appSetting.deleteMany(),
   ]);
 
   const id = (map: Map<string, string>, key: string): string => {

@@ -1,6 +1,7 @@
 "use client";
 
 import type { AppSettingsDto } from "@sano/core";
+import { formatKcal } from "@sano/core/format";
 import { Button } from "@sano/ui";
 import { useActionState, useState } from "react";
 import { fieldError, IDLE } from "@/features/forms/form-state";
@@ -42,7 +43,7 @@ export function SettingsForm({
             <>
               Produkt dostaje ostrzeżenie, gdy wpisane kalorie różnią się od wyliczonych z makro (4
               kcal/g białka i węglowodanów, 9 kcal/g tłuszczu) o więcej niż ten procent. Różnice
-              poniżej {minKcalDifference} kcal pomijamy. Liczba całkowita od 0 do 100.
+              poniżej {formatKcal(minKcalDifference)} pomijamy. Liczba całkowita od 0 do 100.
             </>
           }
           inputClassName="w-24"

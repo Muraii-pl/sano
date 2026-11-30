@@ -4,6 +4,7 @@ import {
   Grams,
   Nutrition,
   Product,
+  type HouseholdMeasure,
   type HouseholdMeasureId,
   type MeasureUnitId,
   type MeasureUnitRepository,
@@ -48,8 +49,8 @@ export class UpdateProduct {
     const product = await this.products.findById(id);
     if (!product) throw new NotFoundError("Produkt", id);
     await assertNameFree(this.products, input.name, id);
-    const existingIds = product.measures.map((m) => m.id);
-    await this.products.save(product.update(await toDetails(input, existingIds, this.units)));
+    const details = await toDetails(input, product.measures, this.units);
+    await this.products.save(product.update(details), product.status);
   }
 }
 
@@ -61,7 +62,7 @@ async function assertNameFree(products: ProductRepository, name: string, exceptI
 
 async function toDetails(
   input: z.output<typeof productDetailsInput>,
-  existingMeasureIds: readonly HouseholdMeasureId[],
+  existingMeasures: readonly HouseholdMeasure[],
   units: MeasureUnitRepository,
 ): Promise<ProductDetails> {
   const found = await units.findByIds([
@@ -81,12 +82,18 @@ async function toDetails(
       if (name === undefined) {
         throw new DomainError("Wybrana miara nie istnieje w słowniku (mogła zostać usunięta)");
       }
+      const existing = m.id ? existingMeasures.find((e) => e.id === m.id) : undefined;
       // Id spoza produktu nadpisałoby miarę innego produktu (zapis jest po id).
-      if (m.id && !existingMeasureIds.includes(m.id as HouseholdMeasureId)) {
+      if (m.id && !existing) {
         throw new DomainError(`Miara „${name}” nie należy do tego produktu`);
       }
+      // Ta sama pozycja słownika = ta sama miara (zachowuje id i powiązania w przepisach).
+      // Inna pozycja = nowa miara z nowym id: przepis z „2 x sztuka” nie może po cichu stać się
+      // „2 x łyżka”, a stary wiersz znika przed wstawieniem nowego, więc zamiana miar między
+      // wierszami nie łamie unikalności (produkt, miara) w trakcie zapisu.
+      const keepId = existing !== undefined && existing.unitId === m.unitId;
       return {
-        id: (m.id ?? randomUUID()) as HouseholdMeasureId,
+        id: (keepId ? existing.id : randomUUID()) as HouseholdMeasureId,
         unitId: m.unitId as MeasureUnitId,
         name,
         grams: Grams.of(m.grams),

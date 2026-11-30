@@ -32,12 +32,9 @@ export async function MeasureUnitsTable() {
           </thead>
           <tbody className="divide-line divide-y">
             {units.map((unit) => (
-              // Klucz z nazwą: po zmianie nazwy (refresh) wiersz startuje od stanu z bazy.
-              <MeasureUnitRow
-                key={`${unit.id}-${unit.name}-${unit.productCount}`}
-                unit={unit}
-                maxLength={MEASURE_NAME_MAX_LENGTH}
-              />
+              // Klucz bez nazwy: po zmianie nazwy wiersz zostaje (z komunikatem „Zapisano nazwę.”),
+              // a pole już pokazuje zapisaną nazwę, więc przycisk znika.
+              <MeasureUnitRow key={unit.id} unit={unit} maxLength={MEASURE_NAME_MAX_LENGTH} />
             ))}
           </tbody>
         </table>

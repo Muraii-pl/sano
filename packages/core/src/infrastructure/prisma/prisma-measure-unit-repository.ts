@@ -1,6 +1,11 @@
-import { MeasureUnit, type MeasureUnitId, type MeasureUnitRepository } from "@sano/domain";
+import {
+  DomainError,
+  MeasureUnit,
+  type MeasureUnitId,
+  type MeasureUnitRepository,
+} from "@sano/domain";
 import { Prisma, type PrismaClient } from "@sano/db";
-import { ConflictError } from "../../application/errors";
+import { ConflictError, NotFoundError } from "../../application/errors";
 import { sortByName } from "./sort";
 
 export class PrismaMeasureUnitRepository implements MeasureUnitRepository {
@@ -49,8 +54,17 @@ export class PrismaMeasureUnitRepository implements MeasureUnitRepository {
   }
 
   async delete(id: MeasureUnitId): Promise<void> {
-    // Używaną miarę blokuje `onDelete: Restrict`; use case sprawdza to wcześniej z czytelnym komunikatem.
-    await this.prisma.measureUnit.delete({ where: { id } });
+    // Use case sprawdza użycia wcześniej; to łapie wyścig (produkt dostał miarę w międzyczasie,
+    // `onDelete: Restrict`) i podwójne usunięcie.
+    const { count } = await this.prisma.measureUnit
+      .deleteMany({ where: { id } })
+      .catch((error: unknown) => {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+          throw new DomainError("Nie można usunąć miary: używa jej produkt. Odśwież stronę.");
+        }
+        throw error;
+      });
+    if (count === 0) throw new NotFoundError("Miara", id);
   }
 
   async countProducts(ids: readonly MeasureUnitId[]): Promise<Map<MeasureUnitId, number>> {

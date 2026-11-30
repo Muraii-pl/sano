@@ -95,7 +95,8 @@ export async function ProductTable({ query, status }: ProductTableProps) {
 
 export function ProductTableSkeleton() {
   return (
-    <div className="flex flex-col gap-2" aria-busy="true" aria-label="Wczytywanie produktów…">
+    <div className="flex flex-col gap-2" role="status" aria-busy="true">
+      <span className="sr-only">Wczytywanie produktów…</span>
       {[0, 1, 2, 3].map((i) => (
         <div key={i} className="bg-ink-soft rounded-control h-8 animate-pulse" />
       ))}

@@ -1,11 +1,12 @@
-import type {
-  HouseholdMeasureId,
-  Product,
-  ProductFilter,
-  ProductId,
-  ProductRepository,
-  ProductUsage,
-  RecipeId,
+import {
+  DomainError,
+  type Product,
+  type ProductFilter,
+  type ProductId,
+  type ProductRepository,
+  type ProductStatus,
+  type ProductUsage,
+  type RecipeId,
 } from "@sano/domain";
 import { Prisma, type PrismaClient } from "@sano/db";
 import { ConflictError } from "../../application/errors";
@@ -51,7 +52,7 @@ export class PrismaProductRepository implements ProductRepository {
     return count > 0;
   }
 
-  async save(product: Product): Promise<void> {
+  async save(product: Product, expectedStatus?: ProductStatus): Promise<void> {
     const data = {
       name: product.name,
       status: product.status,
@@ -62,15 +63,17 @@ export class PrismaProductRepository implements ProductRepository {
     };
     const measureIds = product.measures.map((m) => m.id);
     await this.prisma.$transaction(async (tx) => {
-      await tx.product
-        .upsert({ where: { id: product.id }, create: { id: product.id, ...data }, update: data })
-        .catch((error: unknown) => {
-          // Wyścig z innym zapisem o tej samej nazwie (use case sprawdza ją wcześniej).
-          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-            throw new ConflictError(`Produkt „${product.name}” już istnieje`, "name");
-          }
-          throw error;
-        });
+      const write = expectedStatus
+        ? tx.product.updateMany({ where: { id: product.id, status: expectedStatus }, data })
+        : tx.product.create({ data: { id: product.id, ...data } }).then(() => ({ count: 1 }));
+      const { count } = await write.catch((error: unknown) => {
+        // Wyścig z innym zapisem o tej samej nazwie (use case sprawdza ją wcześniej).
+        if (isPrismaError(error, "P2002")) {
+          throw new ConflictError(`Produkt „${product.name}” już istnieje`, "name");
+        }
+        throw error;
+      });
+      if (count === 0) throw changedMeanwhile();
       // Usunięte miary: przepisy dostają measureId = null (onDelete: SetNull) i pokazują same gramy.
       await tx.householdMeasure.deleteMany({
         where: { productId: product.id, id: { notIn: measureIds } },
@@ -87,9 +90,17 @@ export class PrismaProductRepository implements ProductRepository {
     });
   }
 
-  async delete(id: ProductId): Promise<void> {
-    // Miary usuwa kaskada. Produkt użyty w przepisie blokuje `onDelete: Restrict` (szkic nie powinien być użyty).
-    await this.prisma.product.delete({ where: { id } });
+  async delete(id: ProductId, expectedStatus: ProductStatus): Promise<void> {
+    // Miary usuwa kaskada. Produkt użyty w przepisie blokuje `onDelete: Restrict`.
+    const { count } = await this.prisma.product
+      .deleteMany({ where: { id, status: expectedStatus } })
+      .catch((error: unknown) => {
+        if (isPrismaError(error, "P2003")) {
+          throw new DomainError("Nie można usunąć produktu: występuje w przepisie");
+        }
+        throw error;
+      });
+    if (count === 0) throw changedMeanwhile();
   }
 
   async usages(id: ProductId): Promise<ProductUsage[]> {
@@ -130,26 +141,19 @@ export class PrismaProductRepository implements ProductRepository {
       ...substitutes.map((s) => [s.productId, s.recipeIngredient.recipeId] as const),
     ]) as Map<ProductId, number>;
   }
-
-  async countMeasureUsages(id: ProductId): Promise<Map<HouseholdMeasureId, number>> {
-    const [ingredients, substitutes] = await Promise.all([
-      this.prisma.recipeIngredient.findMany({
-        where: { measure: { productId: id } },
-        select: { measureId: true, recipeId: true },
-      }),
-      this.prisma.ingredientSubstitute.findMany({
-        where: { measure: { productId: id } },
-        select: { measureId: true, recipeIngredient: { select: { recipeId: true } } },
-      }),
-    ]);
-    return countDistinctRecipes([
-      ...ingredients.map((i) => [i.measureId!, i.recipeId] as const),
-      ...substitutes.map((s) => [s.measureId!, s.recipeIngredient.recipeId] as const),
-    ]) as Map<HouseholdMeasureId, number>;
-  }
 }
 
-/** Liczba różnych przepisów na klucz: produkt użyty jako składnik i zamiennik w jednym przepisie liczy się raz. */
+function isPrismaError(error: unknown, code: string): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
+}
+
+function changedMeanwhile(): ConflictError {
+  return new ConflictError(
+    "Produkt zmienił się w międzyczasie (albo został usunięty). Odśwież stronę.",
+  );
+}
+
+/** Liczba różnych przepisów na produkt: produkt użyty jako składnik i zamiennik w jednym przepisie liczy się raz. */
 function countDistinctRecipes(pairs: readonly (readonly [string, string])[]): Map<string, number> {
   const recipesByKey = new Map<string, Set<string>>();
   for (const [key, recipeId] of pairs) {

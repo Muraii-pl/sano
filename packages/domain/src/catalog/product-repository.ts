@@ -1,4 +1,4 @@
-import type { HouseholdMeasureId, ProductId, RecipeId } from "../shared/ids";
+import type { ProductId, RecipeId } from "../shared/ids";
 import type { Product, ProductStatus } from "./product";
 
 export interface ProductFilter {
@@ -23,13 +23,16 @@ export interface ProductRepository {
   findAll(filter?: ProductFilter): Promise<Product[]>;
   /** Czy nazwa jest zajęta (bez rozróżniania wielkości liter), z pominięciem `exceptId`. */
   isNameTaken(name: string, exceptId?: ProductId): Promise<boolean>;
-  /** Tworzy albo nadpisuje produkt. Miary aktualizowane po id, żeby przepisy nie straciły powiązania. */
-  save(product: Product): Promise<void>;
-  delete(id: ProductId): Promise<void>;
+  /**
+   * Zapis produktu. Miary aktualizowane po id, żeby przepisy nie straciły powiązania.
+   * Bez `expectedStatus`: nowy produkt. Z nim: zmiana istniejącego, tylko jeśli w bazie nadal ma
+   * status odczytany przed zmianą (inaczej konflikt), więc równoległy zapis nie cofnie publikacji.
+   */
+  save(product: Product, expectedStatus?: ProductStatus): Promise<void>;
+  /** Usunięcie, tylko jeśli w bazie nadal ma podany status (inaczej konflikt). */
+  delete(id: ProductId, expectedStatus: ProductStatus): Promise<void>;
   /** Przepisy używające produktu, posortowane po nazwie. */
   usages(id: ProductId): Promise<ProductUsage[]>;
   /** Liczba przepisów używających każdego z produktów (brak klucza = 0). */
   countUsages(ids: readonly ProductId[]): Promise<Map<ProductId, number>>;
-  /** Liczba przepisów używających każdej miary produktu (brak klucza = 0). */
-  countMeasureUsages(id: ProductId): Promise<Map<HouseholdMeasureId, number>>;
 }

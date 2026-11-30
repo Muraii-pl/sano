@@ -19,14 +19,14 @@ Wpisuj tylko to, co faktycznie obowiązuje.
 - `apps/*/src/app/`: tylko trasy (page, layout, not-found). Komponenty i ładowanie danych w `apps/*/src/features/<obszar>/`.
 - `packages/core/src/application/<kontekst>/`: use case'y; `infrastructure/prisma/`: repozytoria i mappery.
 - `packages/domain/src/<kontekst>/`: encje, value objects, serwisy, porty.
-- Server Actions: `apps/*/src/features/<obszar>/actions.ts` (TODO: potwierdzić przy pierwszym formularzu).
+- Server Actions: `apps/*/src/features/<obszar>/actions.ts`. Wspólne elementy formularzy (stan, mapowanie błędów, pola) w `apps/admin/src/features/forms/`.
 
 ## UI
 
 - Wygląd tylko z `@sano/ui` (ADR 003): tokeny (`text-ink`, `bg-paper`, `border-line`…), nigdy surowe kolory ani domyślna paleta Tailwinda.
 - Liczby z jednostkami tylko przez `@sano/core/format` (Intl pl-PL, twarda spacja przed jednostką).
 - Struktura zamiast dekoracji: wiersze oddzielone liniami zamiast kart, bez cieni i gradientów, nagłówki bez wersalików. Numeracja tylko dla prawdziwych sekwencji (`MarginList`).
-- Dostępność: `<main id={MAIN_CONTENT_ID}>` na każdej stronie, `aria-labelledby` tylko z id bez spacji (UUID), etykiety ładowania kończą się „…”, cele dotyku min. 44 px.
+- Dostępność: `<main id={MAIN_CONTENT_ID}>` na każdej stronie, `aria-labelledby` tylko z id bez spacji (UUID), etykiety ładowania kończą się „…”, cele dotyku min. 44 px. Wyjątek: admin (desktop-first, mysz) używa też `size: "sm"` i pól `min-h-9` (36 px). Szkielet ładowania: `role="status"` z tekstem `sr-only` („Wczytywanie…”), nie `aria-label` na zwykłym `div`.
 - `suppressHydrationWarning` tylko na `<html>` (atrybuty dopisywane przez rozszerzenia przeglądarki). Nigdzie indziej bez uzasadnienia.
 - Teksty: zdanie zaczyna się wielką literą, reszta małymi (polska konwencja, nie Title Case). Pusty stan mówi, co zrobić dalej.
 - Przegląd UI: skill `web-design-guidelines` + zrzut z headless Chromium.
@@ -34,7 +34,14 @@ Wpisuj tylko to, co faktycznie obowiązuje.
 ## Obsługa błędów
 
 - Use case'y: `NotFoundError` (UI → `notFound()`), `DomainError` (reguła), `ZodError` (złe wejście).
-- Server Actions zwracają wynik `{ ok: true, data } | { ok: false, error }` zamiast rzucać do klienta (TODO: potwierdzić przy pierwszym formularzu).
+- Use case'y dodatkowo: `ConflictError` (np. zajęta nazwa, z polem formularza w `field`).
+- Server Actions (potwierdzone przy formularzu produktu, 2026-11-30):
+  - zwracają `FormState` (`features/forms/form-state.ts`): `idle`, `saved` z komunikatem albo `error` z komunikatem i `fieldErrors` (klucz = ścieżka pola z zod, np. `measures.0.grams`); złych danych nie rzucają do klienta;
+  - błąd use case'a → stan przez `toFormError`: `ZodError` i `ConflictError` do pól, `DomainError` nad formularz, `NotFoundError` → `notFound()`, reszta leci dalej (awaria);
+  - FormData przekazują jako tekst, a liczby z przecinkiem („2,5”) parsuje schemat zod w use case'ie (`form-input.ts`), nie aplikacja;
+  - po zapisie `refresh()` (dane czytane przez `connection()` odświeżają się na tej samej stronie) albo `redirect()` poza `try`;
+  - kilka operacji jednego obiektu (np. publikuj / archiwizuj / usuń) to jedna akcja z polem `op`, żeby `useActionState` miał jeden stan i komunikat był z ostatniej operacji.
+- Formularze w kliencie: `useActionState`, `noValidate` (komunikaty tylko z serwera, po polsku), pola kontrolowane (React 19 czyści niekontrolowane pola po akcji, a po błędzie wpisane wartości muszą zostać). Potwierdzenie nieodwracalnej operacji przez `<details>` z opisem skutków, bez okien dialogowych.
 
 ## Testy
 

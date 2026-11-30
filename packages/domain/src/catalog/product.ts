@@ -42,10 +42,21 @@ export interface ProductProps extends ProductDetails {
 export class Product {
   private constructor(private readonly props: ProductProps) {}
 
-  /** Odtworzenie produktu (np. z bazy) z pełnym sprawdzeniem niezmienników. */
+  /** Produkt z pełnym sprawdzeniem niezmienników (nowe dane: tworzenie i edycja). */
   static create(props: ProductProps): Product {
     invariant(PRODUCT_STATUSES.includes(props.status), `Nieznany status: ${props.status}`);
     return new Product({ ...validDetails(props), id: props.id, status: props.status });
+  }
+
+  /**
+   * Odtworzenie produktu zapisanego wcześniej (z bazy). Sprawdza tylko to, bez czego obiekt nie ma
+   * sensu (znany status; nieujemne wartości pilnuje `Nutrition`, dodatnie wagi `Grams`), a nie
+   * reguły formularza: zaostrzenie reguły albo ręczny wpis w bazie nie może wyłączyć listy
+   * przepisów w web. Pełne reguły zadziałają przy następnej edycji (tylko szkic).
+   */
+  static restore(props: ProductProps): Product {
+    invariant(PRODUCT_STATUSES.includes(props.status), `Nieznany status: ${props.status}`);
+    return new Product(props);
   }
 
   /** Nowy produkt zawsze zaczyna jako szkic. */
@@ -83,6 +94,14 @@ export class Product {
     return this.props.status === "DRAFT";
   }
 
+  canBePublished(): boolean {
+    return this.props.status === "DRAFT";
+  }
+
+  canBeArchived(): boolean {
+    return this.props.status === "PUBLISHED";
+  }
+
   /** Czy produkt można wybrać jako składnik lub zamiennik w nowym (lub edytowanym) przepisie. */
   isAvailableForNewRecipes(): boolean {
     return this.props.status === "PUBLISHED";
@@ -94,13 +113,13 @@ export class Product {
   }
 
   publish(): Product {
-    invariant(this.props.status === "DRAFT", `Opublikować można tylko szkic („${this.name}”)`);
+    invariant(this.canBePublished(), `Opublikować można tylko szkic („${this.name}”)`);
     return new Product({ ...this.props, status: "PUBLISHED" });
   }
 
   archive(): Product {
     invariant(
-      this.props.status === "PUBLISHED",
+      this.canBeArchived(),
       `Zarchiwizować można tylko opublikowany produkt („${this.name}”)`,
     );
     return new Product({ ...this.props, status: "ARCHIVED" });
@@ -153,13 +172,17 @@ function assertPlausiblePer100g(n: Nutrition): void {
   );
 }
 
-/** Każda miara ze słownika najwyżej raz w produkcie, z dodatnią wagą. */
+/** Każda miara ze słownika najwyżej raz w produkcie, z dodatnią wagą i własnym id. */
 function validMeasures(measures: readonly HouseholdMeasure[]): HouseholdMeasure[] {
-  const seen = new Set<MeasureUnitId>();
+  const seenUnits = new Set<MeasureUnitId>();
+  const seenIds = new Set<HouseholdMeasureId>();
   return measures.map((measure) => {
     invariant(measure.grams.value > 0, `Miara „${measure.name}” musi mieć dodatnią wagę`);
-    invariant(!seen.has(measure.unitId), `Miara „${measure.name}” jest podana dwa razy`);
-    seen.add(measure.unitId);
+    invariant(!seenUnits.has(measure.unitId), `Miara „${measure.name}” jest podana dwa razy`);
+    // Dwa wiersze z jednym id trafiłyby przy zapisie w tę samą miarę i jeden by zniknął.
+    invariant(!seenIds.has(measure.id), `Miara „${measure.name}” ma powtórzony identyfikator`);
+    seenUnits.add(measure.unitId);
+    seenIds.add(measure.id);
     return measure;
   });
 }

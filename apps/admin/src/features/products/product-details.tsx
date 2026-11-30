@@ -1,7 +1,8 @@
 import { getCore, type ProductDetailsDto } from "@sano/core";
-import { formatGrams, formatKcal, formatMacroPrecise } from "@sano/core/format";
+import { formatGrams, formatKcal, formatMacroPrecise, formatPercent } from "@sano/core/format";
 import { MAIN_CONTENT_ID, NotebookHeader } from "@sano/ui";
 import Link from "next/link";
+import { connection } from "next/server";
 import { BackToProducts } from "./back-link";
 import { PRODUCT_FORM_LIMITS } from "./form-limits";
 import { loadProduct } from "./load-product";
@@ -17,10 +18,10 @@ interface ProductDetailsProps {
 
 /** Strona produktu: szkic edytowalny w formularzu, opublikowany i archiwalny tylko do odczytu. */
 export async function ProductDetails({ id, justCreated }: ProductDetailsProps) {
-  const [product, units] = await Promise.all([
-    loadProduct(id),
-    getCore().listMeasureUnits.execute(),
-  ]);
+  await connection();
+  const product = await loadProduct(id);
+  // Słownik miar tylko dla formularza (szkic); opublikowany i archiwalny są tylko do odczytu.
+  const units = product.can.edit ? await getCore().listMeasureUnits.execute() : [];
   return (
     <>
       <NotebookHeader
@@ -56,15 +57,14 @@ export async function ProductDetails({ id, justCreated }: ProductDetailsProps) {
 function KcalWarning({ product }: { product: ProductDetailsDto }) {
   const check = product.kcalCheck;
   if (check.consistent) return null;
-  const deviation =
-    check.deviation === null ? "" : ` (różnica ${Math.round(check.deviation * 100)}%)`;
+  const deviation = check.deviation === null ? "" : ` (różnica ${formatPercent(check.deviation)})`;
   return (
     <div className="border-margin border-l-4 py-1 pl-3">
       <p className="font-bold">Sprawdź kalorie: nie zgadzają się z makroskładnikami.</p>
       <p className="text-sm">
         Wpisano {formatKcal(product.nutritionPer100g.kcal)}, a z makro (4 kcal/g białka i
         węglowodanów, 9 kcal/g tłuszczu) wychodzi {formatKcal(check.expectedKcal)}
-        {deviation}. Próg ostrzeżenia: {check.tolerancePercent}%, zmienisz go w{" "}
+        {deviation}. Próg ostrzeżenia: {formatPercent(check.tolerancePercent / 100)}, zmienisz go w{" "}
         <Link href="/ustawienia" className="text-ink font-bold underline underline-offset-4">
           ustawieniach
         </Link>

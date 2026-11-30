@@ -44,6 +44,6 @@ export function checkKcalConsistency(
     expectedKcal,
     difference,
     deviation,
-    consistent: absolute <= MIN_KCAL_DIFFERENCE || deviation <= tolerance,
+    consistent: absolute < MIN_KCAL_DIFFERENCE || deviation <= tolerance,
   };
 }

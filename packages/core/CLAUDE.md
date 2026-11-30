@@ -9,3 +9,4 @@ Zasady ogólne: ../../CLAUDE.md. Tu tylko to, co dotyczy warstwy aplikacji i inf
 - Błędy: `NotFoundError` (aplikacja mapuje na `notFound()`), `DomainError` (naruszenie reguły), `ZodError` (złe wejście).
 - Reguł biznesowych nie piszesz tutaj, tylko w `@sano/domain`. Core tylko orkiestruje.
 - Szybka weryfikacja use case'a bez Next.js: skrypt `.mts` w scratchpadzie, importujący `src/container.ts` bezpośrednio (omija `server-only`), uruchomiony przez `packages/db/node_modules/.bin/tsx --env-file=../../.env`.
+- Komunikaty błędów w use case'ach mogą używać formaterów z `presentation/format` (np. `formatCount` z odmianą liczebników). To jedyny dozwolony import application → presentation: komunikat to tekst dla użytkownika.

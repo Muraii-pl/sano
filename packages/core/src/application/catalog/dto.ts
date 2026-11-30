@@ -20,8 +20,6 @@ export interface ProductMeasureDto {
   unitId: string;
   name: string;
   grams: number;
-  /** W ilu przepisach użyto tej miary (usunięcie zostawi tam same gramy). */
-  usageCount: number;
 }
 
 export interface ProductUsageDto {

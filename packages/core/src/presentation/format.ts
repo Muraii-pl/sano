@@ -31,6 +31,13 @@ export function formatMacroPrecise(grams: number): string {
   return withUnit(plDecimal.format(grams), "g");
 }
 
+const plPercent = new Intl.NumberFormat("pl-PL", { style: "percent", maximumFractionDigits: 0 });
+
+/** Ułamek jako procent, zaokrąglony do całości: 0,163 → „16%” (pl-PL: z twardą spacją, „16 %”). */
+export function formatPercent(fraction: number): string {
+  return plPercent.format(fraction).replace(/\s/g, NBSP);
+}
+
 export function formatMinutes(minutes: number): string {
   return withUnit(plInteger.format(minutes), "min");
 }

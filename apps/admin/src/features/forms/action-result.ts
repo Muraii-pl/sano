@@ -5,7 +5,7 @@ import type { FormState } from "./form-state";
 
 /**
  * Błąd use case'a → stan formularza. Błędy zod i konflikty trafiają do pól (po ścieżce, np.
- * `measures.0.name`), reguły domeny do komunikatu nad formularzem. Inne błędy lecą dalej
+ * `measures.0.unitId`), reguły domeny do komunikatu nad formularzem. Inne błędy lecą dalej
  * (error boundary), bo to awaria, nie zła dana.
  */
 export function toFormError(error: unknown): FormState {

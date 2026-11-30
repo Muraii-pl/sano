@@ -13,13 +13,24 @@ CREATE TABLE "MeasureUnit" (
 -- CreateIndex
 CREATE UNIQUE INDEX "MeasureUnit_name_key" ON "MeasureUnit"("name");
 
--- Dane: różne nazwy istniejących miar → słownik.
+-- Dane: różne nazwy istniejących miar → słownik. Nazwy przycięte i bez rozróżniania wielkości
+-- liter („Łyżka”, „łyżka ” → jedna pozycja), jak reguła unikalności słownika w aplikacji.
+-- Zostaje forma małymi literami, jeśli taka jest (np. „łyżka”), inaczej pierwsza alfabetycznie.
+-- Jeśli jeden produkt miał obie formy, migracja przerwie się na unikalności (produkt, miara):
+-- takie dane trzeba najpierw poprawić ręcznie.
 INSERT INTO "MeasureUnit" ("id", "name")
-SELECT gen_random_uuid(), "name" FROM (SELECT DISTINCT "name" FROM "HouseholdMeasure") AS names;
+SELECT gen_random_uuid(), "name"
+FROM (
+  SELECT DISTINCT ON (lower(btrim("name"))) btrim("name") AS "name"
+  FROM "HouseholdMeasure"
+  ORDER BY lower(btrim("name")), btrim("name") <> lower(btrim("name")), btrim("name")
+) AS names;
 
 -- AlterTable: najpierw kolumna z wartościami, potem NOT NULL.
 ALTER TABLE "HouseholdMeasure" ADD COLUMN "unitId" UUID;
-UPDATE "HouseholdMeasure" AS m SET "unitId" = u."id" FROM "MeasureUnit" AS u WHERE u."name" = m."name";
+UPDATE "HouseholdMeasure" AS m SET "unitId" = u."id"
+FROM "MeasureUnit" AS u
+WHERE lower(u."name") = lower(btrim(m."name"));
 ALTER TABLE "HouseholdMeasure" ALTER COLUMN "unitId" SET NOT NULL;
 
 -- DropIndex

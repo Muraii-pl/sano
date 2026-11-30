@@ -23,7 +23,8 @@ export const productInclude = {
 type ProductRecord = Prisma.ProductGetPayload<{ include: typeof productInclude }>;
 
 export function toProduct(record: ProductRecord): Product {
-  return Product.create({
+  // `restore`, nie `create`: dane z bazy nie przechodzą reguł formularza (patrz Product.restore).
+  return Product.restore({
     id: record.id as ProductId,
     name: record.name,
     status: record.status,
