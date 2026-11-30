@@ -20,10 +20,8 @@ import { ListRecipes } from "./application/recipes/list-recipes";
 import { PrismaMeasureUnitRepository } from "./infrastructure/prisma/prisma-measure-unit-repository";
 import { PrismaProductRepository } from "./infrastructure/prisma/prisma-product-repository";
 import { PrismaSettingsRepository } from "./infrastructure/prisma/prisma-settings-repository";
-import {
-  PrismaRecipeGroupRepository,
-  PrismaRecipeRepository,
-} from "./infrastructure/prisma/prisma-recipe-repository";
+import { PrismaRecipeGroupRepository } from "./infrastructure/prisma/prisma-recipe-group-repository";
+import { PrismaRecipeRepository } from "./infrastructure/prisma/prisma-recipe-repository";
 
 /**
  * Composition root: łączy use case'y z implementacjami repozytoriów.
