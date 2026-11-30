@@ -5,6 +5,7 @@ import { BackToProducts } from "./back-link";
 import { PRODUCT_FORM_LIMITS } from "./form-limits";
 import { loadProduct } from "./load-product";
 import { ProductForm } from "./product-form";
+import { ProductStatusActions } from "./product-status-actions";
 import { StatusBadge } from "./status-badge";
 
 interface ProductDetailsProps {
@@ -42,6 +43,8 @@ export async function ProductDetails({ id, justCreated }: ProductDetailsProps) {
         ) : (
           <ProductReadOnly product={product} />
         )}
+        {/* Pod formularzem: szkic najpierw się zapisuje, potem publikuje. */}
+        <ProductStatusActions product={product} />
         <ProductUsages product={product} />
       </main>
     </>

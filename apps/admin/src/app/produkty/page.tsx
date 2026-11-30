@@ -32,6 +32,11 @@ export default function ProductsPage({ searchParams }: PageProps<"/produkty">) {
             const status = parseStatusParam(params.status);
             return (
               <>
+                {params.usunieto === "1" ? (
+                  <p role="status" className="border-ink border-l-4 py-1 pl-3 font-bold">
+                    Usunięto szkic produktu.
+                  </p>
+                ) : null}
                 <ProductFilters query={query} status={status} />
                 <ProductTable query={query} status={status} />
               </>

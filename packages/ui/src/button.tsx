@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes } from "react";
 
-export type ButtonVariant = "primary" | "secondary" | "quiet";
+export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
 export type ButtonSize = "md" | "sm" | "icon";
 
 const base =
@@ -12,6 +12,8 @@ const variants: Record<ButtonVariant, string> = {
   primary: "bg-ink text-paper hover:bg-ink-strong",
   secondary: "border border-ink bg-sheet text-ink hover:bg-ink-soft",
   quiet: "text-ink hover:bg-ink-soft",
+  // Nieodwracalne usunięcie. Czerwień marginesu (kontrast z `paper` ≥ 4,5:1), hover ciemniejszy grafitem.
+  danger: "bg-margin text-paper hover:bg-graphite",
 };
 
 const sizes: Record<ButtonSize, string> = {

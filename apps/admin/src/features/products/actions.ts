@@ -59,3 +59,28 @@ function readProductForm(formData: FormData): ProductDetailsInput {
     })),
   };
 }
+
+/**
+ * Zmiana statusu produktu: jedna akcja z polem `op`, żeby formularze statusu miały jeden wspólny
+ * stan (komunikat zawsze z ostatniej operacji). Reguły przejść są w domenie.
+ */
+export async function changeProductStatusAction(
+  productId: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const op = String(formData.get("op") ?? "");
+  const core = getCore();
+  try {
+    if (op === "publish") await core.publishProduct.execute({ productId });
+    else if (op === "archive") await core.archiveProduct.execute({ productId });
+    else if (op === "delete") await core.deleteProduct.execute({ productId });
+    else return { status: "error", error: "Nieznana operacja.", fieldErrors: {} };
+  } catch (error) {
+    return toFormError(error);
+  }
+  if (op === "delete") redirect("/produkty?usunieto=1");
+  refresh();
+  const message = op === "publish" ? "Opublikowano produkt." : "Zarchiwizowano produkt.";
+  return { status: "saved", message, at: Date.now() };
+}
