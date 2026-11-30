@@ -8,6 +8,7 @@ import type {
 } from "@sano/domain";
 import type { PrismaClient } from "@sano/db";
 import { recipeInclude, toRecipe } from "./mappers";
+import { sortByName } from "./sort";
 
 export class PrismaRecipeRepository implements RecipeRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -21,9 +22,8 @@ export class PrismaRecipeRepository implements RecipeRepository {
     const records = await this.prisma.recipe.findMany({
       where: { groupId: filter.groupId },
       include: recipeInclude,
-      orderBy: { name: "asc" },
     });
-    return records.map(toRecipe);
+    return sortByName(records.map(toRecipe), (r) => r.name);
   }
 }
 
@@ -31,7 +31,10 @@ export class PrismaRecipeGroupRepository implements RecipeGroupRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findAll(): Promise<RecipeGroup[]> {
-    const records = await this.prisma.recipeGroup.findMany({ orderBy: { name: "asc" } });
-    return records.map((g) => ({ id: g.id as RecipeGroupId, name: g.name }));
+    const records = await this.prisma.recipeGroup.findMany();
+    return sortByName(
+      records.map((g) => ({ id: g.id as RecipeGroupId, name: g.name })),
+      (g) => g.name,
+    );
   }
 }

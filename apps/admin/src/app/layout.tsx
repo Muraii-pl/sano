@@ -1,10 +1,11 @@
 import { SkipLink, THEME_COLOR } from "@sano/ui";
 import { fontVariables } from "@sano/ui/fonts";
 import type { Metadata, Viewport } from "next";
+import { AdminNav } from "@/features/navigation/admin-nav";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Sano · Admin",
+  title: { default: "Sano · Admin", template: "%s · Sano Admin" },
   description: "Panel do zarządzania przepisami",
 };
 
@@ -20,9 +21,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <SkipLink />
         <div className="bg-ink text-paper">
-          <p className="mx-auto max-w-5xl px-4 py-2 text-sm font-bold">
-            <span translate="no">Sano</span>, panel admina
-          </p>
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 py-1.5">
+            <p className="text-sm font-bold">
+              <span translate="no">Sano</span>, panel admina
+            </p>
+            <AdminNav />
+          </div>
         </div>
         {children}
       </body>

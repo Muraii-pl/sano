@@ -10,6 +10,7 @@ import type {
 import { Prisma, type PrismaClient } from "@sano/db";
 import { ConflictError } from "../../application/errors";
 import { productInclude, toProduct } from "./mappers";
+import { sortByName } from "./sort";
 
 export class PrismaProductRepository implements ProductRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -36,9 +37,8 @@ export class PrismaProductRepository implements ProductRepository {
         name: query ? { contains: query, mode: "insensitive" } : undefined,
       },
       include: productInclude,
-      orderBy: { name: "asc" },
     });
-    return records.map(toProduct);
+    return sortByName(records.map(toProduct), (p) => p.name);
   }
 
   async isNameTaken(name: string, exceptId?: ProductId): Promise<boolean> {
@@ -104,9 +104,8 @@ export class PrismaProductRepository implements ProductRepository {
         name: true,
         ingredients: { select: { productId: true, substitutes: { select: { productId: true } } } },
       },
-      orderBy: { name: "asc" },
     });
-    return recipes.map((recipe) => ({
+    return sortByName(recipes, (r) => r.name).map((recipe) => ({
       recipeId: recipe.id as RecipeId,
       recipeName: recipe.name,
       asIngredient: recipe.ingredients.some((i) => i.productId === id),

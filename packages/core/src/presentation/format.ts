@@ -26,6 +26,11 @@ export function formatMacro(grams: number): string {
   return withUnit(plInteger.format(grams), "g");
 }
 
+/** Makro z dokładnością do 0,1 g, np. „0,3 g” (słownik produktów w adminie, wartości na 100 g). */
+export function formatMacroPrecise(grams: number): string {
+  return withUnit(plDecimal.format(grams), "g");
+}
+
 export function formatMinutes(minutes: number): string {
   return withUnit(plInteger.format(minutes), "min");
 }
