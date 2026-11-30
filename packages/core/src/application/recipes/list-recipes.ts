@@ -14,7 +14,7 @@ export const listRecipesInput = z.object({
 });
 export type ListRecipesInput = z.input<typeof listRecipesInput>;
 
-/** Use case: lista przepisów (opcjonalnie z jednej grupy) z makro na porcję. */
+/** Use case: przepisy (wszystkie albo z jednej grupy, np. do „Zmień przepis”) z makro na porcję, po nazwie. */
 export class ListRecipes {
   constructor(
     private readonly recipes: RecipeRepository,
@@ -29,21 +29,15 @@ export class ListRecipes {
       this.groups.findAll(),
     ]);
     const products = await loadProductsFor(recipes, this.products);
-    const groupNames = new Map(groups.map((g) => [g.id, g.name]));
-    // Kolejność grup z admina (`findAll` zwraca je w kolejności wyświetlania); w grupie po nazwie
-    // (repozytorium sortuje przepisy po nazwie, a sort jest stabilny).
-    const groupOrder = new Map(groups.map((g, index) => [g.id, index]));
-    const ordered = [...recipes].sort(
-      (a, b) => (groupOrder.get(a.groupId) ?? Infinity) - (groupOrder.get(b.groupId) ?? Infinity),
-    );
-
-    return ordered.map((recipe) => {
+    return recipes.map((recipe) => {
       const scaled = scaleRecipe(recipe, recipe.baseServings, products);
       return {
         id: recipe.id,
         name: recipe.name,
-        groupId: recipe.groupId,
-        groupName: groupNames.get(recipe.groupId) ?? "",
+        // `findAll` zwraca grupy po nazwie, więc filtr zachowuje tę kolejność.
+        groups: groups
+          .filter((g) => recipe.groupIds.includes(g.id))
+          .map((g) => ({ id: g.id, name: g.name })),
         imageUrl: recipe.imageUrl,
         totalTimeMinutes: recipe.totalTimeMinutes,
         nutritionPerServing: { ...scaled.nutritionPerServing },

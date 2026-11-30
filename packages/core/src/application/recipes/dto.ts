@@ -5,8 +5,8 @@ import type { NutritionValues } from "@sano/domain";
 export interface RecipeSummaryDto {
   id: string;
   name: string;
-  groupId: string;
-  groupName: string;
+  /** Grupy przepisu po nazwie (co najmniej jedna). */
+  groups: { id: string; name: string }[];
   imageUrl?: string;
   totalTimeMinutes: number;
   nutritionPerServing: NutritionValues;
@@ -31,7 +31,8 @@ export interface RecipeIngredientDto extends AmountDto {
 export interface RecipeDetailsDto {
   id: string;
   name: string;
-  groupName: string;
+  /** Nazwy grup przepisu, po nazwie. */
+  groupNames: string[];
   imageUrl?: string;
   prepTimeMinutes: number;
   totalTimeMinutes: number;

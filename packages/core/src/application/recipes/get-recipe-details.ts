@@ -43,7 +43,8 @@ export class GetRecipeDetails {
     return {
       id: recipe.id,
       name: recipe.name,
-      groupName: groups.find((g) => g.id === recipe.groupId)?.name ?? "",
+      // `findAll` zwraca grupy po nazwie, więc filtr zachowuje tę kolejność.
+      groupNames: groups.filter((g) => recipe.groupIds.includes(g.id)).map((g) => g.name),
       imageUrl: recipe.imageUrl,
       prepTimeMinutes: recipe.prepTimeMinutes,
       totalTimeMinutes: recipe.totalTimeMinutes,

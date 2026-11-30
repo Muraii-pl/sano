@@ -47,6 +47,7 @@ export function toProduct(record: ProductRecord): Product {
 }
 
 export const recipeInclude = {
+  groups: { select: { groupId: true } },
   ingredients: { orderBy: { position: "asc" }, include: { substitutes: true } },
 } satisfies Prisma.RecipeInclude;
 type RecipeRecord = Prisma.RecipeGetPayload<{ include: typeof recipeInclude }>;
@@ -55,7 +56,7 @@ export function toRecipe(record: RecipeRecord): Recipe {
   return Recipe.create({
     id: record.id as RecipeId,
     name: record.name,
-    groupId: record.groupId as RecipeGroupId,
+    groupIds: record.groups.map((g) => g.groupId as RecipeGroupId),
     imageUrl: record.imageUrl ?? undefined,
     prepTimeMinutes: record.prepTimeMinutes,
     totalTimeMinutes: record.totalTimeMinutes,

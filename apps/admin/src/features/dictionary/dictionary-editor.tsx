@@ -1,14 +1,14 @@
 "use client";
 
-import { Button } from "@sano/ui";
+import { Button, buttonStyles, TrashIcon } from "@sano/ui";
 import { useActionState, useState } from "react";
 import { fieldError, IDLE, type FormState } from "@/features/forms/form-state";
 import { TextField } from "@/features/forms/text-field";
 
 /**
  * Wspólny edytor słownika (miary, grupy przepisów): dodawanie, tabela z nazwą do edycji,
- * licznikiem użyć i „Usuń” tylko przy nieużywanych; opcjonalnie kolejność (↑/↓).
- * Reguły (unikalna nazwa, usuwanie tylko nieużywanej, krawędzie listy) są w use case'ach.
+ * licznikiem użyć i koszem (przy używanych tylko z `confirmDeleteUsed`).
+ * Reguły (unikalna nazwa, kiedy wolno usunąć) są w use case'ach.
  * Etykiety to funkcje, więc konfigurację tworzy komponent kliencki danego słownika.
  */
 
@@ -28,21 +28,22 @@ export interface DictionaryLabels {
   /** Podpis tabeli z liczbą pozycji. */
   caption: (count: number) => string;
   empty: string;
-  /** Zamiast „Usuń” przy używanej pozycji, np. „używana”. */
+  /** Zamiast kosza przy używanej pozycji, np. „używana” (gdy brak `confirmDeleteUsed`). */
   inUse: string;
+  /**
+   * Jeśli podane, używaną pozycję też można usunąć: kosz rozwija ten opis skutków
+   * i przycisk „Tak, usuń” (np. grupa odpinana od przepisów). Brak = używanej nie da się usunąć.
+   */
+  confirmDeleteUsed?: (name: string, usageCount: number) => string;
   /** Etykieta pola nazwy w wierszu (dla czytników), np. „Nazwa miary „łyżka””. */
   itemName: (name: string) => string;
   deleteItem: (name: string) => string;
-  moveUp?: (name: string) => string;
-  moveDown?: (name: string) => string;
 }
 
 export interface DictionaryActions {
   create: (prev: FormState, formData: FormData) => Promise<FormState>;
   rename: (id: string, prev: FormState, formData: FormData) => Promise<FormState>;
   remove: (id: string) => Promise<FormState>;
-  /** Brak = słownik bez kolejności (np. miary sortowane po nazwie). */
-  move?: (id: string, direction: "up" | "down") => Promise<FormState>;
 }
 
 interface DictionaryEditorProps {
@@ -88,7 +89,7 @@ export function DictionaryEditor({
             </tr>
           </thead>
           <tbody className="divide-line divide-y">
-            {items.map((item, index) => (
+            {items.map((item) => (
               // Klucz bez nazwy: po zmianie nazwy wiersz zostaje (z komunikatem „Zapisano nazwę.”),
               // a pole już pokazuje zapisaną nazwę, więc przycisk znika.
               <ItemRow
@@ -98,8 +99,6 @@ export function DictionaryEditor({
                 labels={labels}
                 actions={actions}
                 idPrefix={idPrefix}
-                isFirst={index === 0}
-                isLast={index === items.length - 1}
               />
             ))}
           </tbody>
@@ -163,16 +162,12 @@ function ItemRow({
   labels,
   actions,
   idPrefix,
-  isFirst,
-  isLast,
 }: {
   item: DictionaryItem;
   maxLength: number;
   labels: DictionaryLabels;
   actions: DictionaryActions;
   idPrefix: string;
-  isFirst: boolean;
-  isLast: boolean;
 }) {
   const [name, setName] = useState(item.name);
   const [renameState, renameAction, renaming] = useActionState(
@@ -220,77 +215,49 @@ function ItemRow({
       <td className="py-2 pt-4 pr-4 text-right tabular-nums">{item.usageCount}</td>
       <td className="py-2 text-right">
         <div className="flex items-start justify-end gap-1">
-          {actions.move ? (
-            <MoveButtons
-              item={item}
-              move={actions.move}
-              labels={labels}
-              isFirst={isFirst}
-              isLast={isLast}
-            />
-          ) : null}
-          {item.usageCount === 0 ? (
-            <form action={deleteAction}>
-              <Button
-                type="submit"
-                variant="quiet"
-                size="sm"
-                disabled={deleting}
-                aria-label={labels.deleteItem(item.name)}
-              >
-                Usuń
-              </Button>
-            </form>
-          ) : (
-            <span className="text-muted inline-block min-w-14 pt-2 text-sm">{labels.inUse}</span>
-          )}
+          {/* Stała szerokość: kosz i napis o użyciu zajmują tyle samo miejsca. */}
+          <div className="w-28 text-right">
+            {item.usageCount > 0 && labels.confirmDeleteUsed ? (
+              <details className="relative inline-block text-left">
+                <summary
+                  className={buttonStyles({
+                    variant: "quiet",
+                    size: "sm",
+                    className: "cursor-pointer list-none [&::-webkit-details-marker]:hidden",
+                  })}
+                  aria-label={labels.deleteItem(item.name)}
+                  title={labels.deleteItem(item.name)}
+                >
+                  <TrashIcon className="text-base" />
+                </summary>
+                <div className="border-line bg-sheet rounded-control absolute right-0 z-10 mt-1 flex w-72 flex-col gap-3 border p-3 text-sm">
+                  <p>{labels.confirmDeleteUsed(item.name, item.usageCount)}</p>
+                  <form action={deleteAction}>
+                    <Button type="submit" variant="danger" size="sm" disabled={deleting}>
+                      {deleting ? "Usuwanie…" : "Tak, usuń"}
+                    </Button>
+                  </form>
+                </div>
+              </details>
+            ) : item.usageCount === 0 ? (
+              <form action={deleteAction}>
+                <Button
+                  type="submit"
+                  variant="quiet"
+                  size="sm"
+                  disabled={deleting}
+                  aria-label={labels.deleteItem(item.name)}
+                  title={labels.deleteItem(item.name)}
+                >
+                  <TrashIcon className="text-base" />
+                </Button>
+              </form>
+            ) : (
+              <span className="text-muted inline-block pt-2 text-sm">{labels.inUse}</span>
+            )}
+          </div>
         </div>
       </td>
     </tr>
-  );
-}
-
-/** ↑/↓: na krawędzi listy przycisk wyłączony (`disabled`), bo dalej przesunąć się nie da. */
-function MoveButtons({
-  item,
-  move,
-  labels,
-  isFirst,
-  isLast,
-}: {
-  item: DictionaryItem;
-  move: NonNullable<DictionaryActions["move"]>;
-  labels: DictionaryLabels;
-  isFirst: boolean;
-  isLast: boolean;
-}) {
-  const [, moveUp, movingUp] = useActionState(() => move(item.id, "up"), IDLE);
-  const [, moveDown, movingDown] = useActionState(() => move(item.id, "down"), IDLE);
-  const pending = movingUp || movingDown;
-  return (
-    <>
-      <form action={moveUp}>
-        <Button
-          type="submit"
-          variant="quiet"
-          size="sm"
-          disabled={isFirst || pending}
-          aria-label={labels.moveUp?.(item.name) ?? "W górę"}
-        >
-          <span aria-hidden="true">↑</span>
-        </Button>
-      </form>
-      <form action={moveDown}>
-        <Button
-          type="submit"
-          variant="quiet"
-          size="sm"
-          disabled={isLast || pending}
-          aria-label={labels.moveDown?.(item.name) ?? "W dół"}
-        >
-          <span aria-hidden="true">↓</span>
-        </Button>
-      </form>
-    </>
   );
 }

@@ -1,55 +1,65 @@
 # Bieżące zadanie: CRUD grup przepisów
 
-Status: **w realizacji** (plan zaakceptowany 2026-11-30). Ostatnie zakończone: CRUD produktów w adminie.
+Status: **w realizacji, wersja 2** (zaakceptowana 2026-11-30). Ostatnie zakończone: CRUD produktów w adminie.
 
 ## Cel
 
-Admin zarządza słownikiem grup przepisów (np. „Śniadania”, „Obiady”, „Desery i przekąski”) na stronie `/grupy`: dodaje, zmienia nazwę, ustawia kolejność, usuwa pustą grupę. Grupy są potrzebne przed CRUD przepisów (wybór grupy w formularzu przepisu). Web grupuje listę przepisów po grupie, więc nazwy i kolejność widać tam od razu.
+Admin zarządza słownikiem grup przepisów na stronie `/grupy`: dodaje, zmienia nazwę, usuwa pustą grupę. Grupy to **etykiety**: przepis może mieć kilka grup (np. „Śniadania” i „Do 400 kcal”). Grupy są potrzebne przed CRUD przepisów (wybór grup w formularzu przepisu). Web grupuje listę przepisów po grupach.
 
-## Decyzje (2026-11-30)
+## Decyzje
 
-- Grupa to słownik jak miary: nazwa i kolejność, **bez statusu** publikacji. Pusta grupa nie pojawia się w web.
-- **Kolejność ustawiana** w adminie (↑/↓), web pokazuje grupy w tej kolejności (zmiana schematu: `RecipeGroup.position`).
-- Przepis należy do **jednej** grupy.
-- Usunąć można tylko grupę bez przepisów. Nazwa unikalna bez rozróżniania wielkości liter, 1–50 znaków, przycięta.
-- `/miary` i `/grupy` na **wspólnym komponencie słownika** (refaktor teraz).
+- 2026-11-30, wersja 1 (cofnięte): jedna grupa na przepis, kolejność ↑/↓.
+- **2026-11-30, wersja 2:** przepis może mieć **wiele grup**; grupy **bez ustawianej kolejności** (po nazwie, po polsku). Słownik bez statusu; nazwa unikalna bez rozróżniania wielkości liter, 1–50 znaków. `/miary` i `/grupy` na wspólnym komponencie słownika.
 
-## Plan
+## Zrobione (wersja 1)
 
-- [x] 1. **Baza (zmiana schematu, zaakceptowana):** (migracja `20261130150000_recipe_group_position` ręcznie, bez dryfu; istniejące grupy alfabetycznie, seed: Śniadania 0, Obiady 1) `RecipeGroup.position Int` z indeksem (bez unikalności, żeby zamiana dwóch pozycji nie kolidowała w trakcie zapisu). Migracja `recipe_group_position`: kolumna z wartościami po nazwie (`row_number()`), potem `NOT NULL`. Seed ustawia kolejność z tablicy (Śniadania, Obiady).
-  - Weryfikacja: migracja, generate, seed, restart dev; pozycje w bazie; web działa.
-- [x] 2. **Domena** (+ `PrismaRecipeGroupRepository` w osobnym pliku, `RecipeGroup.restore` do odczytu z bazy jak przy produktach; skrypt 25/25): `RecipeGroup` z interfejsu → klasa (`create`, `rename`, `position`), funkcja zamiany kolejności z sąsiadem; port `RecipeGroupRepository`: `findAll` (po kolejności), `findById`, `isNameTaken`, `save`, `saveOrder`, `delete`, `countRecipes(ids)`.
-  - Weryfikacja: skrypt (nazwy, przesunięcie na granicy listy).
-- [x] 3. **Core** (skrypt 18/18, wcześniejsze use case'y 53/53; `list-recipe-groups.ts` zastąpiony przez `recipe-groups.ts`): `ListRecipeGroups` z liczbą przepisów, `CreateRecipeGroup` (na końcu listy), `RenameRecipeGroup`, `MoveRecipeGroup` (góra / dół), `DeleteRecipeGroup` (tylko pusta, komunikat z `formatCount`); `ConflictError` dla zajętej nazwy; wyścigi przy usuwaniu jak w miarach. `ListRecipes` sortuje przepisy po kolejności grupy, potem po nazwie, więc web pokazuje grupy w ustawionej kolejności.
-  - Weryfikacja: skrypt na bazie: lista z licznikami, dodanie, duplikat, rename i przesunięcie widoczne w `listRecipes`, usunięcie niepustej odrzucone, pustej działa; sprzątanie.
-- [x] 4. **Admin: wspólny komponent słownika** (`DictionaryEditor`; etykiety to funkcje, więc każdy słownik ma mały komponent kliencki z konfiguracją, np. `MeasureUnitsEditor`; `r5a` 12/12 bez zmian w teście) wydzielony z `features/measures/` do `features/dictionary/`; `/miary` przepięte bez zmiany zachowania (opcjonalne przyciski ↑/↓ tylko dla grup).
-  - Weryfikacja: test Playwright słownika miar (`r5a`) bez zmian.
-- [ ] 5. **Admin: strona `/grupy`** + link „Grupy” w nawigacji (po „Przepisy”), Server Actions w `features/recipe-groups/actions.ts`.
-  - Weryfikacja: Playwright: dodanie, duplikat, zmiana nazwy i kolejności widoczne w web, usunięcie pustej, brak „Usuń” przy niepustej, ↑ wyłączone na pierwszej i ↓ na ostatniej; zrzut 1280 px.
-- [ ] 6. **Dokumentacja i domknięcie:** RecipeGroup w docs/architecture.md (zamyka TODO „czy może do kilku?”), notatka w zadaniu CRUD przepisów (wybór grupy z listy), lint, typecheck, build bez bazy, `/review`.
+- [x] 1. Baza: `RecipeGroup.position` (commit `70c4495`) → do usunięcia w kroku 6.
+- [x] 2. Domena: `RecipeGroup` jako klasa, repozytorium (`eb0072b`) → usunąć kolejność i `moveRecipeGroup`.
+- [x] 3. Core: use case'y grup (`359d4c4`) → usunąć `MoveRecipeGroup`, liczniki z tabeli łączącej.
+- [x] 4. Wspólny komponent słownika (`3764156`) → bez zmian (strzałki są opcjonalne).
+- [x] 5. Strona `/grupy` (niezacommitowana) → bez strzałek; poprawka w web (`recipe-list.tsx` nie sortuje sam) zostaje.
+
+## Plan (wersja 2)
+
+- [x] 6. **Baza (zmiana schematu, do akceptacji):** (migracja `20261130180000_recipe_group_membership` ręcznie: 3 przypisania przeniesione 1:1, bez dryfu; seed z grupą „Do 450 kcal”; kroki 6–8 razem) nowa migracja `recipe_group_membership` (bez resetu bazy):
+  - tabela łącząca `RecipeGroupMember { recipeId, groupId }` z kluczem na parze; usunięcie przepisu usuwa jego przypisania (`Cascade`), usunięcie grupy usuwa jej przypisania (`Cascade`; regułę „przepis zachowa inną grupę” pilnuje use case);
+  - przeniesienie obecnych `Recipe.groupId` do tabeli, potem usunięcie `Recipe.groupId` i `RecipeGroup.position`;
+  - seed: przepisy z listą grup.
+  - Weryfikacja: migracja, generate, seed, restart dev; liczba przypisań = liczba przepisów sprzed migracji.
+- [x] 7. **Domena:** (skrypt `verify-groups` 18/18) `Recipe.groupIds` (patrz pytanie 1), filtr `findAll({ groupId })` po przypisaniu; `RecipeGroup` bez `position`, bez `moveRecipeGroup` i `at()`; sortowanie grup po nazwie.
+  - Weryfikacja: skrypt (przepis z 2 grupami, bez grup, powtórzona grupa).
+- [x] 8. **Core:** (use case'y 53/53, domena 67/67) `RecipeSummaryDto.groups: { id, name }[]` zamiast `groupId` / `groupName`, `RecipeDetailsDto.groupNames: string[]`; `ListRecipes`, `GetRecipeDetails`; use case'y grup bez `MoveRecipeGroup`; `countRecipes` z tabeli łączącej.
+  - Weryfikacja: skrypty use case'ów (grupy, przepisy).
+- [x] 9. **Web:** (Playwright: przepis w każdej swojej sekcji, grupy po przecinku na ekranie przepisu) lista: przepis w sekcji każdej swojej grupy (grupy po nazwie, patrz pytanie 3); ekran przepisu: grupy po przecinku pod tytułem.
+  - Weryfikacja: curl + Playwright (przepis z 2 grupami widoczny w obu sekcjach), zrzut 390 px.
+- [x] 10. **Admin:** (Playwright `/grupy` 12/12, `r5a` 12/12; usuwanie używanej grupy z potwierdzeniem, kosz jako ikona `TrashIcon` w `@sano/ui`, strzałki usunięte ze wspólnego edytora) `/grupy` bez strzałek; tabela przepisów: kolumna „Grupy” (po przecinku).
+  - Weryfikacja: Playwright `/grupy` (dodanie, duplikat, zmiana nazwy widoczna w web, usunięcie pustej), `r5a` bez zmian.
+- [ ] 11. **Dokumentacja i domknięcie:** RecipeGroup w docs/architecture.md (etykiety, wiele na przepis), notatka w zadaniu CRUD przepisów (wybór wielu grup), lint, typecheck, build bez bazy, `/review`.
 
 ## Pliki
 
-- baza: `packages/db/prisma/schema.prisma`, migracja `*_recipe_group_position`, `prisma/seed.ts`
-- domena: `packages/domain/src/recipes/{recipe-group.ts,recipe-repository.ts}`, `index.ts`
-- core: `application/recipes/{list-recipe-groups.ts,recipe-groups.ts,list-recipes.ts,dto.ts}`, `infrastructure/prisma/prisma-recipe-repository.ts`, `container.ts`, `index.ts`
-- admin: `src/features/dictionary/*` (nowe), `src/features/measures/*`, `src/features/recipe-groups/*`, `src/app/grupy/page.tsx`, `src/features/navigation/admin-nav.tsx`
+- baza: `schema.prisma`, migracja `*_recipe_group_membership`, `seed.ts`
+- domena: `recipes/{recipe.ts,recipe-group.ts,recipe-repository.ts}`, `index.ts`
+- core: `application/recipes/{dto.ts,list-recipes.ts,get-recipe-details.ts,recipe-groups.ts}`, `infrastructure/prisma/{mappers.ts,prisma-recipe-repository.ts,prisma-recipe-group-repository.ts}`, `container.ts`, `index.ts`
+- web: `features/recipes/{recipe-list.tsx,recipe-details.tsx}`
+- admin: `features/recipe-groups/*`, `features/recipes/recipe-table.tsx`
 - docs: `docs/architecture.md`, `tasks/todo.md`
 
 ## Ryzyka
 
-- **Refaktor `/miary`** może zepsuć działający słownik: osobny krok i test `r5a` przed dodaniem grup.
-- **Zmiana nazwy i kolejności działa od razu w web**: zamierzone, ale literówka też jest od razu widoczna.
-- **Kolejność bez unikalności w bazie:** dwa równoległe przesunięcia mogą dać dwie grupy z tą samą pozycją. Przy jednym adminie akceptowalne; odczyt sortuje po pozycji, potem po nazwie, więc wynik jest stabilny, a kolejne przesunięcie to naprawia.
-- **Wyścig nazwy:** `name @unique` w bazie rozróżnia wielkość liter (jak przy produktach i miarach).
+- **Migracja na danych:** przypisania trzeba przenieść przed usunięciem `Recipe.groupId`; sprawdzić liczbę przed i po.
+- **Przepis w kilku sekcjach listy w web:** ten sam przepis pojawi się kilka razy (zamierzone przy grupowaniu po etykietach). Klucze React i `aria-labelledby` muszą być unikalne w obrębie sekcji.
+- **Kolejność sekcji po nazwie:** „Do 400 kcal” stanie przed „Śniadaniami”. Jeśli to będzie przeszkadzać, wróci temat kolejności (świadomie odrzucony 2026-11-30).
+- **Commity wersji 1 zostają w historii** (pozycja grup dodana i usunięta) — bez przepisywania historii.
 
-## Weryfikacja
+## Odpowiedzi (2026-11-30)
 
-- [ ] lint, typecheck, format; `next build` admina i web bez bazy
-- [ ] migracja na bazie deweloperskiej, web bez zmian poza kolejnością
-- [ ] skrypty domeny i use case'ów (scratchpad)
-- [ ] Playwright: słownik miar bez zmian (`r5a`), test grup, nazwa i kolejność widoczne w web
-- [ ] zrzut `/grupy` 1280 px
+1. Przepis ma **co najmniej jedną** grupę.
+2. Grupę z przepisami **można usunąć**, o ile każdy przepis zachowa inną grupę; inaczej błąd z listą przepisów, które zostałyby bez grupy.
+3. **Web nie ma ogólnej listy przepisów.** Docelowo: menu dnia użytkownika z posiłkami; każdy posiłek ma (konfigurowalnie, per użytkownik) grupę, z której „Zmień przepis” pokazuje przepisy. Obecna lista w web jest tymczasowa (do planu dnia).
+4. Kolejność grup po nazwie jest OK.
+
+Kroki 6–8 robione razem: po zmianie schematu wygenerowany klient nie ma `Recipe.groupId`, więc core nie przejdzie typechecku bez domeny i use case'ów.
 
 ---
 
@@ -200,7 +210,7 @@ Weryfikacja: lint i typecheck czyste, `next build` bez dostępu do bazy, `docker
 ## Kolejne zadania (propozycja kolejności)
 
 - [x] Web: szczegóły przepisu (porcje +/-, składniki z miarami, zamienniki w podglądzie, kroki, wskazówki)
-- [ ] Web: plan dnia jako **ekran startowy** (lista przepisów przenosi się pod osobny adres). Zakres: pasek tygodnia, cel kcal dnia z podsumowaniem, posiłki z porą (godzina / przedział / dowolna), wybór i „Zamień” przepisu, porcje, stany Zjedzony / Pomiń. Referencja: `docs/reference/screens/08-day-plan.png`. Do tego **menu w web** (decyzja 2026-11-30): dolny pasek zakładek (Plan dnia, Przepisy), bo dziś web ma tylko link „← Przepisy” na ekranie przepisu
+- [ ] Web: plan dnia jako **ekran startowy** (lista przepisów przenosi się pod osobny adres). Zakres: pasek tygodnia, cel kcal dnia z podsumowaniem, posiłki z porą (godzina / przedział / dowolna), wybór i „Zamień” przepisu, porcje, stany Zjedzony / Pomiń. Referencja: `docs/reference/screens/08-day-plan.png`. Do tego **menu w web** (decyzja 2026-11-30): dolny pasek zakładek, bo dziś web ma tylko link „← Przepisy” na ekranie przepisu. **Przepływ (2026-11-30):** web nie ma ogólnej listy przepisów; ekran główny to menu dnia **danego użytkownika** z podziałem na posiłki; każdy posiłek ma (konfigurowalne per użytkownik) grupę przepisów, a „Zmień przepis” pokazuje przepisy z tej grupy (`listRecipes({ groupId })`). Wymaga pojęcia użytkownika w web (dziś brak) — do ustalenia przy planowaniu
 - [ ] Po MVP: lista zakupów z planu (suma składników z wybranych dni, przeliczona na porcje)
 - [x] Admin: CRUD produktów (makro na 100 g, miary domowe ze słownika, cykl życia, ustawienia) — 2026-11-30
 - [ ] Admin: CRUD grup przepisów (lista grup do zdefiniowania)

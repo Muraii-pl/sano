@@ -2,7 +2,7 @@
 
 Zasady ogólne: ../../CLAUDE.md. Decyzje i paleta: docs/decisions/003-ui-theme.md.
 
-- Wejścia: `@sano/ui/theme.css` (tokeny Tailwind 4, warstwa base), `@sano/ui/fonts` (`fontVariables` na `<html>`), `@sano/ui` (komponenty: `NotebookHeader`, `MarginList`, `Button`/`buttonStyles`, `SkipLink`, stałe `MAIN_CONTENT_ID`, `THEME_COLOR`).
+- Wejścia: `@sano/ui/theme.css` (tokeny Tailwind 4, warstwa base), `@sano/ui/fonts` (`fontVariables` na `<html>`), `@sano/ui` (komponenty: `NotebookHeader`, `MarginList`, `Button`/`buttonStyles`, `SkipLink`, ikony `TrashIcon`, stałe `MAIN_CONTENT_ID`, `THEME_COLOR`).
 - Tylko tokeny z `theme.css`. Domyślna paleta Tailwinda jest wyłączona, więc `stone-500` czy `white` po cichu nie zadziałają.
 - Nowy kolor: dodaj token w `theme.css` i w ADR 003, policz kontrast na `paper` (tekst ≥ 4,5:1).
 - Własne `@utility` z prefiksem (`notebook-*`, `margin-*`), nigdy w kształcie `bg-<token>` / `text-<token>`.
@@ -11,3 +11,4 @@ Zasady ogólne: ../../CLAUDE.md. Decyzje i paleta: docs/decisions/003-ui-theme.m
 - Kratka (`notebook-grid`) tylko w nagłówkach. `MarginList` tylko dla prawdziwych sekwencji (kroki, posiłki w dniu).
 - Dodając komponent: sprawdź go zrzutem (headless Chromium z `~/.cache/ms-playwright`) i skillem `web-design-guidelines`.
 - Po zmianie `globals.css` lub `theme.css` dev potrafi serwować stary CSS: usuń `apps/<app>/.next/dev` (patrz tasks/lessons.md).
+- Ikony (`icons.tsx`): SVG liniowe w `currentColor`, rozmiar 1em, `aria-hidden`. Przycisk z samą ikoną ma `aria-label` (nazwa dla czytnika) i `title` (podpowiedź dla myszy).

@@ -21,9 +21,9 @@ enum ProductStatus {
 }
 
 model Product {
-  id             String             @id @default(uuid()) @db.Uuid
-  name           String             @unique
-  status         ProductStatus      @default(DRAFT)
+  id             String                 @id @default(uuid()) @db.Uuid
+  name           String                 @unique
+  status         ProductStatus          @default(DRAFT)
   kcalPer100g    Float
   proteinPer100g Float
   fatPer100g     Float
@@ -31,8 +31,8 @@ model Product {
   measures       HouseholdMeasure[]
   ingredients    RecipeIngredient[]
   substitutes    IngredientSubstitute[]
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
 }
 
 /// Słownik nazw miar domowych (sztuka, łyżka, szklanka). Wagę ma miara produktu, bo zależy od produktu.
@@ -44,11 +44,11 @@ model MeasureUnit {
 
 /// Miara domowa produktu: pozycja ze słownika z wagą dla tego produktu, np. "sztuka" = 160 g.
 model HouseholdMeasure {
-  id          String             @id @default(uuid()) @db.Uuid
-  productId   String             @db.Uuid
-  product     Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
-  unitId      String             @db.Uuid
-  unit        MeasureUnit        @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  id          String                 @id @default(uuid()) @db.Uuid
+  productId   String                 @db.Uuid
+  product     Product                @relation(fields: [productId], references: [id], onDelete: Cascade)
+  unitId      String                 @db.Uuid
+  unit        MeasureUnit            @relation(fields: [unitId], references: [id], onDelete: Restrict)
   grams       Float
   ingredients RecipeIngredient[]
   substitutes IngredientSubstitute[]
@@ -59,22 +59,29 @@ model HouseholdMeasure {
 
 // ---------- Recipes ----------
 
-/// Grupa przepisów (słownik). `position` ustala kolejność w web i adminie (rosnąco).
-/// Bez unikalności: zamiana pozycji dwóch grup nie koliduje w trakcie zapisu.
+/// Grupa przepisów (słownik etykiet, np. „Śniadania”, „Do 400 kcal”). Przepis ma co najmniej jedną.
 model RecipeGroup {
-  id       String   @id @default(uuid()) @db.Uuid
-  name     String   @unique
-  position Int
-  recipes  Recipe[]
+  id      String              @id @default(uuid()) @db.Uuid
+  name    String              @unique
+  members RecipeGroupMember[]
+}
 
-  @@index([position])
+/// Przypisanie przepisu do grupy (wiele do wielu). Usunięcie przepisu albo grupy usuwa przypisanie;
+/// regułę „przepis zachowuje co najmniej jedną grupę” pilnuje domena.
+model RecipeGroupMember {
+  recipeId String      @db.Uuid
+  recipe   Recipe      @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  groupId  String      @db.Uuid
+  group    RecipeGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([recipeId, groupId])
+  @@index([groupId])
 }
 
 model Recipe {
-  id               String             @id @default(uuid()) @db.Uuid
+  id               String              @id @default(uuid()) @db.Uuid
   name             String
-  groupId          String             @db.Uuid
-  group            RecipeGroup        @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  groups           RecipeGroupMember[]
   imageUrl         String?
   prepTimeMinutes  Int
   totalTimeMinutes Int
@@ -83,24 +90,22 @@ model Recipe {
   tips             String[]
   ingredients      RecipeIngredient[]
   mealSlots        MealSlot[]
-  createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @updatedAt
-
-  @@index([groupId])
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
 }
 
 /// Składnik przepisu; gramatura dla bazowej liczby porcji przepisu.
 model RecipeIngredient {
-  id                String                 @id @default(uuid()) @db.Uuid
-  recipeId          String                 @db.Uuid
-  recipe            Recipe                 @relation(fields: [recipeId], references: [id], onDelete: Cascade)
-  productId         String                 @db.Uuid
-  product           Product                @relation(fields: [productId], references: [id], onDelete: Restrict)
-  position          Int
-  grams             Float
-  measureId         String?                @db.Uuid
-  measure           HouseholdMeasure?      @relation(fields: [measureId], references: [id], onDelete: SetNull)
-  substitutes       IngredientSubstitute[]
+  id          String                 @id @default(uuid()) @db.Uuid
+  recipeId    String                 @db.Uuid
+  recipe      Recipe                 @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  productId   String                 @db.Uuid
+  product     Product                @relation(fields: [productId], references: [id], onDelete: Restrict)
+  position    Int
+  grams       Float
+  measureId   String?                @db.Uuid
+  measure     HouseholdMeasure?      @relation(fields: [measureId], references: [id], onDelete: SetNull)
+  substitutes IngredientSubstitute[]
 
   @@unique([recipeId, productId])
   @@index([recipeId])
@@ -131,13 +136,13 @@ model DayPlan {
 }
 
 model MealSlot {
-  id            String             @id @default(uuid()) @db.Uuid
-  dayPlanId     String             @db.Uuid
-  dayPlan       DayPlan            @relation(fields: [dayPlanId], references: [id], onDelete: Cascade)
-  position      Int
-  recipeId      String?            @db.Uuid
-  recipe        Recipe?            @relation(fields: [recipeId], references: [id], onDelete: SetNull)
-  servings      Int                @default(1)
+  id        String  @id @default(uuid()) @db.Uuid
+  dayPlanId String  @db.Uuid
+  dayPlan   DayPlan @relation(fields: [dayPlanId], references: [id], onDelete: Cascade)
+  position  Int
+  recipeId  String? @db.Uuid
+  recipe    Recipe? @relation(fields: [recipeId], references: [id], onDelete: SetNull)
+  servings  Int     @default(1)
 
   @@unique([dayPlanId, position])
 }

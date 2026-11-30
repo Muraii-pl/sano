@@ -13,7 +13,7 @@ export class PrismaRecipeRepository implements RecipeRepository {
 
   async findAll(filter: { groupId?: RecipeGroupId } = {}): Promise<Recipe[]> {
     const records = await this.prisma.recipe.findMany({
-      where: { groupId: filter.groupId },
+      where: filter.groupId ? { groups: { some: { groupId: filter.groupId } } } : undefined,
       include: recipeInclude,
     });
     return sortByName(records.map(toRecipe), (r) => r.name);

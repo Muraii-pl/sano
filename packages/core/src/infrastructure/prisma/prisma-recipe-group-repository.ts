@@ -1,5 +1,4 @@
 import {
-  DomainError,
   RecipeGroup,
   sortRecipeGroups,
   type RecipeGroupId,
@@ -32,7 +31,7 @@ export class PrismaRecipeGroupRepository implements RecipeGroupRepository {
   }
 
   async save(group: RecipeGroup): Promise<void> {
-    const data = { name: group.name, position: group.position };
+    const data = { name: group.name };
     try {
       await this.prisma.recipeGroup.upsert({
         where: { id: group.id },
@@ -48,31 +47,15 @@ export class PrismaRecipeGroupRepository implements RecipeGroupRepository {
     }
   }
 
-  async saveOrder(groups: readonly RecipeGroup[]): Promise<void> {
-    await this.prisma.$transaction(
-      groups.map((g) =>
-        this.prisma.recipeGroup.updateMany({ where: { id: g.id }, data: { position: g.position } }),
-      ),
-    );
-  }
-
   async delete(id: RecipeGroupId): Promise<void> {
-    // Use case sprawdza przepisy wcześniej; to łapie wyścig (przepis trafił do grupy w międzyczasie,
-    // `onDelete: Restrict`) i podwójne usunięcie.
-    const { count } = await this.prisma.recipeGroup
-      .deleteMany({ where: { id } })
-      .catch((error: unknown) => {
-        if (isPrismaError(error, "P2003")) {
-          throw new DomainError("Nie można usunąć grupy: są w niej przepisy. Odśwież stronę.");
-        }
-        throw error;
-      });
+    // Przypisania usuwa kaskada (`RecipeGroupMember`). Regułę „przepis zachowa inną grupę” sprawdza use case.
+    const { count } = await this.prisma.recipeGroup.deleteMany({ where: { id } });
     if (count === 0) throw new NotFoundError("Grupa", id);
   }
 
   async countRecipes(ids: readonly RecipeGroupId[]): Promise<Map<RecipeGroupId, number>> {
     if (ids.length === 0) return new Map();
-    const groups = await this.prisma.recipe.groupBy({
+    const groups = await this.prisma.recipeGroupMember.groupBy({
       by: ["groupId"],
       where: { groupId: { in: [...ids] } },
       _count: { _all: true },
@@ -81,12 +64,8 @@ export class PrismaRecipeGroupRepository implements RecipeGroupRepository {
   }
 }
 
-function toGroup(record: { id: string; name: string; position: number }): RecipeGroup {
-  return RecipeGroup.restore({
-    id: record.id as RecipeGroupId,
-    name: record.name,
-    position: record.position,
-  });
+function toGroup(record: { id: string; name: string }): RecipeGroup {
+  return RecipeGroup.restore({ id: record.id as RecipeGroupId, name: record.name });
 }
 
 function isPrismaError(error: unknown, code: string): boolean {

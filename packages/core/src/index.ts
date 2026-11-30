@@ -30,7 +30,6 @@ export type {
 export type { UpdateSettingsInput } from "./application/settings/settings-use-cases";
 export type {
   CreateRecipeGroupInput,
-  MoveRecipeGroupInput,
   RecipeGroupIdInput,
   RenameRecipeGroupInput,
 } from "./application/recipes/recipe-groups";

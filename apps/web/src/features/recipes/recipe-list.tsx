@@ -81,16 +81,22 @@ interface RecipeGroupSection {
   items: RecipeSummaryDto[];
 }
 
+/**
+ * Sekcja dla każdej grupy; przepis z kilkoma grupami pojawia się w każdej z nich.
+ * Lista tymczasowa: docelowo web pokazuje przepisy jednej grupy przy posiłku („Zmień przepis”).
+ */
 function groupByGroup(recipes: RecipeSummaryDto[]): RecipeGroupSection[] {
-  const groups = new Map<string, RecipeGroupSection>();
+  const sections = new Map<string, RecipeGroupSection>();
   for (const recipe of recipes) {
-    const section = groups.get(recipe.groupId) ?? {
-      groupId: recipe.groupId,
-      groupName: recipe.groupName,
-      items: [],
-    };
-    section.items.push(recipe);
-    groups.set(recipe.groupId, section);
+    for (const group of recipe.groups) {
+      const section = sections.get(group.id) ?? {
+        groupId: group.id,
+        groupName: group.name,
+        items: [],
+      };
+      section.items.push(recipe);
+      sections.set(group.id, section);
+    }
   }
-  return [...groups.values()].sort((a, b) => a.groupName.localeCompare(b.groupName, "pl"));
+  return [...sections.values()].sort((a, b) => a.groupName.localeCompare(b.groupName, "pl"));
 }

@@ -20,7 +20,7 @@ export async function RecipeTable() {
             Nazwa
           </th>
           <th scope="col" className="py-2 pr-4 font-bold">
-            Grupa
+            Grupy
           </th>
           <th scope="col" className="py-2 pr-4 text-right font-bold">
             Czas
@@ -39,7 +39,7 @@ export async function RecipeTable() {
           return (
             <tr key={recipe.id}>
               <td className="py-2 pr-4 font-bold">{recipe.name}</td>
-              <td className="py-2 pr-4">{recipe.groupName}</td>
+              <td className="py-2 pr-4">{recipe.groups.map((g) => g.name).join(", ")}</td>
               <td className="py-2 pr-4 text-right">{formatMinutes(recipe.totalTimeMinutes)}</td>
               <td className="py-2 pr-4 text-right">{formatKcal(n.kcal)}</td>
               <td className="py-2 text-right">

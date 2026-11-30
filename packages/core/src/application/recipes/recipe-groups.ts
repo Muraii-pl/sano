@@ -1,20 +1,17 @@
 import { randomUUID } from "node:crypto";
 import {
   invariant,
-  moveRecipeGroup,
   RECIPE_GROUP_NAME_MAX_LENGTH,
   RecipeGroup,
   type RecipeGroupId,
   type RecipeGroupRepository,
+  type RecipeRepository,
 } from "@sano/domain";
 import { z } from "zod";
 import { ConflictError, NotFoundError } from "../errors";
-import { formatCount } from "../../presentation/format";
 import type { RecipeGroupDto } from "./dto";
 
-/** Use case'y słownika grup przepisów (nazwa i kolejność, bez statusu). */
-
-const RECIPES = { one: "przepis", few: "przepisy", many: "przepisów" };
+/** Use case'y słownika grup przepisów (etykiety: nazwa, bez kolejności i statusu). */
 
 const groupName = z
   .string()
@@ -31,16 +28,10 @@ export type CreateRecipeGroupInput = z.input<typeof createRecipeGroupInput>;
 export const renameRecipeGroupInput = z.object({ groupId: z.uuid(), name: groupName });
 export type RenameRecipeGroupInput = z.input<typeof renameRecipeGroupInput>;
 
-export const moveRecipeGroupInput = z.object({
-  groupId: z.uuid(),
-  direction: z.enum(["up", "down"]),
-});
-export type MoveRecipeGroupInput = z.input<typeof moveRecipeGroupInput>;
-
 export const recipeGroupIdInput = z.object({ groupId: z.uuid() });
 export type RecipeGroupIdInput = z.input<typeof recipeGroupIdInput>;
 
-/** Grupy w kolejności wyświetlania, z liczbą przepisów. */
+/** Grupy po nazwie, z liczbą przepisów. */
 export class ListRecipeGroups {
   constructor(private readonly groups: RecipeGroupRepository) {}
 
@@ -51,16 +42,13 @@ export class ListRecipeGroups {
   }
 }
 
-/** Nowa grupa trafia na koniec listy. */
 export class CreateRecipeGroup {
   constructor(private readonly groups: RecipeGroupRepository) {}
 
   async execute(rawInput: CreateRecipeGroupInput): Promise<{ id: string }> {
     const { name } = createRecipeGroupInput.parse(rawInput);
     await assertNameFree(this.groups, name);
-    const existing = await this.groups.findAll();
-    const position = existing.reduce((max, g) => Math.max(max, g.position + 1), 0);
-    const group = RecipeGroup.create({ id: randomUUID() as RecipeGroupId, name, position });
+    const group = RecipeGroup.create({ id: randomUUID() as RecipeGroupId, name });
     await this.groups.save(group);
     return { id: group.id };
   }
@@ -78,29 +66,26 @@ export class RenameRecipeGroup {
   }
 }
 
-/** Przesunięcie o jedno miejsce; reguły (krawędź listy, numeracja od nowa) są w domenie. */
-export class MoveRecipeGroup {
-  constructor(private readonly groups: RecipeGroupRepository) {}
-
-  async execute(rawInput: MoveRecipeGroupInput): Promise<void> {
-    const input = moveRecipeGroupInput.parse(rawInput);
-    const all = await this.groups.findAll();
-    if (!all.some((g) => g.id === input.groupId)) throw new NotFoundError("Grupa", input.groupId);
-    const changed = moveRecipeGroup(all, input.groupId as RecipeGroupId, input.direction);
-    await this.groups.saveOrder(changed);
-  }
-}
-
-/** Usunąć można tylko grupę bez przepisów. */
+/**
+ * Usunięcie grupy odpina ją od przepisów. Zablokowane, jeśli któryś przepis zostałby bez grupy
+ * (reguła: co najmniej jedna); komunikat wymienia te przepisy.
+ */
 export class DeleteRecipeGroup {
-  constructor(private readonly groups: RecipeGroupRepository) {}
+  constructor(
+    private readonly groups: RecipeGroupRepository,
+    private readonly recipes: RecipeRepository,
+  ) {}
 
   async execute(rawInput: RecipeGroupIdInput): Promise<void> {
     const group = await load(this.groups, recipeGroupIdInput.parse(rawInput).groupId);
-    const count = (await this.groups.countRecipes([group.id])).get(group.id) ?? 0;
+    const members = await this.recipes.findAll({ groupId: group.id });
+    const orphans = members.filter((recipe) => !recipe.hasOtherGroupThan(group.id));
+    const names = orphans.map((r) => `„${r.name}”`).join(", ");
     invariant(
-      count === 0,
-      `Nie można usunąć grupy „${group.name}”: ma ${formatCount(count, RECIPES)}`,
+      orphans.length === 0,
+      orphans.length === 1
+        ? `Nie można usunąć grupy „${group.name}”: to jedyna grupa przepisu ${names}. Dodaj mu najpierw inną grupę.`
+        : `Nie można usunąć grupy „${group.name}”: to jedyna grupa przepisów ${names}. Dodaj im najpierw inną grupę.`,
     );
     await this.groups.delete(group.id);
   }

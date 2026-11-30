@@ -35,7 +35,8 @@ export interface RecipeIngredient {
 export interface RecipeProps {
   readonly id: RecipeId;
   readonly name: string;
-  readonly groupId: RecipeGroupId;
+  /** Co najmniej jedna grupa (etykiety, bez kolejności). */
+  readonly groupIds: readonly RecipeGroupId[];
   readonly imageUrl?: string;
   readonly prepTimeMinutes: number;
   readonly totalTimeMinutes: number;
@@ -51,6 +52,11 @@ export class Recipe {
 
   static create(props: RecipeProps): Recipe {
     invariant(props.name.trim().length > 0, "Nazwa przepisu nie może być pusta");
+    invariant(props.groupIds.length > 0, "Przepis musi należeć do co najmniej jednej grupy");
+    invariant(
+      new Set(props.groupIds).size === props.groupIds.length,
+      "Ta sama grupa nie może być przypisana dwa razy",
+    );
     invariant(props.prepTimeMinutes >= 0, "Czas przygotowania nie może być ujemny");
     invariant(
       props.totalTimeMinutes >= props.prepTimeMinutes,
@@ -76,8 +82,13 @@ export class Recipe {
   get name(): string {
     return this.props.name;
   }
-  get groupId(): RecipeGroupId {
-    return this.props.groupId;
+  get groupIds(): readonly RecipeGroupId[] {
+    return this.props.groupIds;
+  }
+
+  /** Czy po odpięciu tej grupy przepis nadal ma jakąś grupę (reguła: co najmniej jedna). */
+  hasOtherGroupThan(groupId: RecipeGroupId): boolean {
+    return this.props.groupIds.some((id) => id !== groupId);
   }
   get imageUrl(): string | undefined {
     return this.props.imageUrl;

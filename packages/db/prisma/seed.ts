@@ -75,7 +75,8 @@ type IngredientSeed = {
 
 type RecipeSeed = {
   name: string;
-  group: string;
+  /** Co najmniej jedna grupa (etykiety, np. posiłek i przedział kalorii). */
+  groups: string[];
   prep: number;
   total: number;
   servings: number;
@@ -84,13 +85,13 @@ type RecipeSeed = {
   tips?: string[];
 };
 
-// Kolejność jak w ciągu dnia (pozycja grupy = indeks w tablicy).
-const groups = ["Śniadania", "Obiady"];
+// Grupy to etykiety: przepis może mieć kilka (np. posiłek i przedział kalorii).
+const groups = ["Śniadania", "Obiady", "Do 450 kcal"];
 
 const recipes: RecipeSeed[] = [
   {
     name: "Owsianka bananowa z masłem orzechowym",
-    group: "Śniadania",
+    groups: ["Śniadania"],
     prep: 5,
     total: 10,
     servings: 1,
@@ -114,7 +115,7 @@ const recipes: RecipeSeed[] = [
   },
   {
     name: "Jajecznica ze szpinakiem i pomidorem",
-    group: "Śniadania",
+    groups: ["Śniadania", "Do 450 kcal"],
     prep: 5,
     total: 10,
     servings: 1,
@@ -143,7 +144,7 @@ const recipes: RecipeSeed[] = [
   },
   {
     name: "Bulgur z indykiem i cukinią",
-    group: "Obiady",
+    groups: ["Obiady", "Do 450 kcal"],
     prep: 15,
     total: 30,
     servings: 2,
@@ -218,8 +219,8 @@ async function main(): Promise<void> {
   }
 
   const groupIds = new Map<string, string>();
-  for (const [position, name] of groups.entries()) {
-    const created = await prisma.recipeGroup.create({ data: { name, position } });
+  for (const name of groups) {
+    const created = await prisma.recipeGroup.create({ data: { name } });
     groupIds.set(name, created.id);
   }
 
@@ -227,7 +228,7 @@ async function main(): Promise<void> {
     await prisma.recipe.create({
       data: {
         name: r.name,
-        groupId: id(groupIds, r.group),
+        groups: { create: r.groups.map((name) => ({ groupId: id(groupIds, name) })) },
         prepTimeMinutes: r.prep,
         totalTimeMinutes: r.total,
         baseServings: r.servings,

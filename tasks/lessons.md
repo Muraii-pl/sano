@@ -21,6 +21,7 @@ krytyczne zamieniaj w hook/test/regułę lintera; nieaktualne usuwaj.
 ## Model danych
 
 - **Wartości, które admin wybiera wielokrotnie (np. nazwy miar: sztuka, łyżka, szklanka), trzymaj w słowniku w bazie, nie jako wolny tekst w formularzu.** Dlaczego: wolny tekst daje „łyżka” / „Łyżka” / „lyzka” jako trzy różne miary (uwaga użytkownika do formularza produktu, 2026-11-30). Wagę miary trzymamy przy produkcie, bo zależy od produktu (łyżka mąki ≠ łyżka oleju).
+- **Grupy przepisów to etykiety: przepis może mieć kilka grup (np. ten sam przedział kalorii), a grupy nie mają ustawianej kolejności.** Nie zakładaj „jednej kategorii jak w menu”, kiedy model jest niejasny: zapytaj o przykład grupy, zanim zaprojektujesz schemat. Dlaczego: zrobiłem kolejność ↑/↓ i jedną grupę na przepis, a użytkownik po zobaczeniu `/grupy` cofnął obie decyzje (2026-11-30).
 
 ## UI
 

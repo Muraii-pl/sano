@@ -17,7 +17,11 @@ export async function RecipeDetails({ id, servingsParam }: RecipeDetailsProps) {
   const recipe = await loadRecipe(id, servingsParam);
   return (
     <>
-      <NotebookHeader title={recipe.name} description={recipe.groupName} before={<BackLink />} />
+      <NotebookHeader
+        title={recipe.name}
+        description={recipe.groupNames.join(", ")}
+        before={<BackLink />}
+      />
       <main
         id={MAIN_CONTENT_ID}
         className="mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-4 py-6"
