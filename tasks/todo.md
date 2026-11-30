@@ -51,7 +51,7 @@ W `apps/admin` admin przegląda, dodaje i edytuje produkty (składniki bazowe): 
   - weryfikacja: migracja na bazie deweloperskiej (te same id miar, przepisy w web nadal „2 x sztuka (110 g)”), skrypt use case'ów, Playwright: dodanie miary w słowniku, wybór w produkcie, zmiana nazwy widoczna w web, usunięcie używanej odrzucone.
 - [x] 6. **Admin, zmiana statusu** (Playwright 14/14; jedna Server Action z polem `op`, żeby komunikat był zawsze z ostatniej operacji; wariant przycisku `danger` w `@sano/ui`; sekcja Status pod formularzem, bo szkic najpierw się zapisuje): przyciski zależne od statusu: „Opublikuj” i „Usuń” (szkic, usunięcie z potwierdzeniem w `<details>`), „Archiwizuj” (opublikowany; potwierdzenie z listą przepisów, które go używają, i podpowiedzią o zamienniku). Archiwalny bez przycisków.
   - Weryfikacja: Playwright: szkic → publikacja → archiwizacja, usunięcie szkicu; use case odrzuca usunięcie opublikowanego także wywołany bezpośrednio.
-- [ ] 7. **Admin, ustawienia:** `/ustawienia` z formularzem (próg kcal produktów w %), ten sam wzorzec Server Action co produkty.
+- [x] 7. **Admin, ustawienia** (Playwright 11/11; link „ustawieniach” w ostrzeżeniu kcal produktu; `TextField` dostał `hint` i `inputClassName`; minimalna różnica 10 kcal w podpowiedzi brana ze stałej domeny): `/ustawienia` z formularzem (próg kcal produktów w %), ten sam wzorzec Server Action co produkty.
   - Weryfikacja: Playwright: zmiana progu, błąd poza zakresem, ostrzeżenie w produkcie pojawia się lub znika po zmianie progu.
 - [ ] 8. **Dokumentacja i domknięcie:** model `Product` ze statusem i `AppSettings` w `docs/architecture.md`; wzorzec Server Actions w `docs/conventions.md` (dwa „TODO: potwierdzić przy pierwszym formularzu”); w „Kolejnych zadaniach”: status przepisów w CRUD przepisów, wybór produktu tylko z opublikowanych, oznaczenie przepisów z archiwalnym produktem, operacja masowa podmiany archiwalnego produktu, próg zamienników jako kolejne ustawienie; lint, typecheck, `next build` admina bez bazy, `/review`.
 
@@ -184,7 +184,7 @@ Weryfikacja: lint i typecheck czyste, `next build` bez dostępu do bazy, `docker
 ## Kolejne zadania (propozycja kolejności)
 
 - [x] Web: szczegóły przepisu (porcje +/-, składniki z miarami, zamienniki w podglądzie, kroki, wskazówki)
-- [ ] Web: plan dnia jako **ekran startowy** (lista przepisów przenosi się pod osobny adres). Zakres: pasek tygodnia, cel kcal dnia z podsumowaniem, posiłki z porą (godzina / przedział / dowolna), wybór i „Zamień” przepisu, porcje, stany Zjedzony / Pomiń. Referencja: `docs/reference/screens/08-day-plan.png`
+- [ ] Web: plan dnia jako **ekran startowy** (lista przepisów przenosi się pod osobny adres). Zakres: pasek tygodnia, cel kcal dnia z podsumowaniem, posiłki z porą (godzina / przedział / dowolna), wybór i „Zamień” przepisu, porcje, stany Zjedzony / Pomiń. Referencja: `docs/reference/screens/08-day-plan.png`. Do tego **menu w web** (decyzja 2026-11-30): dolny pasek zakładek (Plan dnia, Przepisy), bo dziś web ma tylko link „← Przepisy” na ekranie przepisu
 - [ ] Po MVP: lista zakupów z planu (suma składników z wybranych dni, przeliczona na porcje)
 - [ ] Admin: CRUD produktów (makro na 100 g, miary domowe)
 - [ ] Admin: CRUD grup przepisów (lista grup do zdefiniowania)

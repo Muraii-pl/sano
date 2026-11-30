@@ -11,6 +11,7 @@ export {
   PRODUCT_NAME_MAX_LENGTH,
   MEASURE_NAME_MAX_LENGTH,
   MAX_KCAL_PER_100G,
+  MIN_KCAL_DIFFERENCE,
 } from "@sano/domain";
 export type * from "./application/recipes/dto";
 export type { ListRecipesInput } from "./application/recipes/list-recipes";

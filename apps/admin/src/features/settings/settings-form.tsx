@@ -1,0 +1,62 @@
+"use client";
+
+import type { AppSettingsDto } from "@sano/core";
+import { Button } from "@sano/ui";
+import { useActionState, useState } from "react";
+import { fieldError, IDLE } from "@/features/forms/form-state";
+import { TextField } from "@/features/forms/text-field";
+import { updateSettingsAction } from "./actions";
+
+/** Formularz ustawień aplikacji. Pola kontrolowane, żeby po błędzie wpisana wartość została. */
+export function SettingsForm({
+  settings,
+  minKcalDifference,
+}: {
+  settings: AppSettingsDto;
+  /** Stała z domeny: różnice poniżej niej nie dają ostrzeżenia. */
+  minKcalDifference: number;
+}) {
+  const [state, formAction, pending] = useActionState(updateSettingsAction, IDLE);
+  const [tolerance, setTolerance] = useState(String(settings.productKcalTolerancePercent));
+
+  return (
+    <form action={formAction} noValidate className="flex max-w-xl flex-col gap-6">
+      {state.status === "error" ? (
+        <p role="alert" className="border-margin text-margin border-l-4 py-1 pl-3 font-bold">
+          {state.error}
+        </p>
+      ) : null}
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-lg font-bold">Produkty</legend>
+        <TextField
+          id="product-kcal-tolerance"
+          name="productKcalTolerancePercent"
+          label="Próg ostrzeżenia o kaloriach"
+          suffix="%"
+          inputMode="numeric"
+          autoComplete="off"
+          value={tolerance}
+          onChange={(e) => setTolerance(e.target.value)}
+          error={fieldError(state, "productKcalTolerancePercent")}
+          hint={
+            <>
+              Produkt dostaje ostrzeżenie, gdy wpisane kalorie różnią się od wyliczonych z makro (4
+              kcal/g białka i węglowodanów, 9 kcal/g tłuszczu) o więcej niż ten procent. Różnice
+              poniżej {minKcalDifference} kcal pomijamy. Liczba całkowita od 0 do 100.
+            </>
+          }
+          inputClassName="w-24"
+          className="max-w-xl"
+        />
+      </fieldset>
+      <div className="flex items-center gap-4">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Zapisywanie…" : "Zapisz ustawienia"}
+        </Button>
+        <p role="status" className="text-sm font-bold">
+          {state.status === "saved" && !pending ? state.message : ""}
+        </p>
+      </div>
+    </form>
+  );
+}

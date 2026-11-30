@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/", label: "Przepisy" },
   { href: "/produkty", label: "Produkty" },
   { href: "/miary", label: "Miary" },
+  { href: "/ustawienia", label: "Ustawienia" },
 ] as const;
 
 /**

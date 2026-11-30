@@ -1,6 +1,7 @@
 import { getCore, type ProductDetailsDto } from "@sano/core";
 import { formatGrams, formatKcal, formatMacroPrecise } from "@sano/core/format";
 import { MAIN_CONTENT_ID, NotebookHeader } from "@sano/ui";
+import Link from "next/link";
 import { BackToProducts } from "./back-link";
 import { PRODUCT_FORM_LIMITS } from "./form-limits";
 import { loadProduct } from "./load-product";
@@ -63,7 +64,11 @@ function KcalWarning({ product }: { product: ProductDetailsDto }) {
       <p className="text-sm">
         Wpisano {formatKcal(product.nutritionPer100g.kcal)}, a z makro (4 kcal/g białka i
         węglowodanów, 9 kcal/g tłuszczu) wychodzi {formatKcal(check.expectedKcal)}
-        {deviation}. Próg ostrzeżenia: {check.tolerancePercent}%, zmienisz go w ustawieniach.
+        {deviation}. Próg ostrzeżenia: {check.tolerancePercent}%, zmienisz go w{" "}
+        <Link href="/ustawienia" className="text-ink font-bold underline underline-offset-4">
+          ustawieniach
+        </Link>
+        .
       </p>
     </div>
   );
