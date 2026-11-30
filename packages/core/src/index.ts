@@ -12,6 +12,7 @@ export {
   MEASURE_NAME_MAX_LENGTH,
   MAX_KCAL_PER_100G,
   MIN_KCAL_DIFFERENCE,
+  RECIPE_GROUP_NAME_MAX_LENGTH,
 } from "@sano/domain";
 export type * from "./application/recipes/dto";
 export type { ListRecipesInput } from "./application/recipes/list-recipes";
@@ -27,3 +28,9 @@ export type {
   RenameMeasureUnitInput,
 } from "./application/catalog/measure-units";
 export type { UpdateSettingsInput } from "./application/settings/settings-use-cases";
+export type {
+  CreateRecipeGroupInput,
+  MoveRecipeGroupInput,
+  RecipeGroupIdInput,
+  RenameRecipeGroupInput,
+} from "./application/recipes/recipe-groups";

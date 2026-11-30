@@ -46,4 +46,6 @@ export interface RecipeDetailsDto {
 export interface RecipeGroupDto {
   id: string;
   name: string;
+  /** Ile przepisów jest w grupie (niepustej nie można usunąć). */
+  recipeCount: number;
 }

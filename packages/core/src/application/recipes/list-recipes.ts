@@ -30,8 +30,14 @@ export class ListRecipes {
     ]);
     const products = await loadProductsFor(recipes, this.products);
     const groupNames = new Map(groups.map((g) => [g.id, g.name]));
+    // Kolejność grup z admina (`findAll` zwraca je w kolejności wyświetlania); w grupie po nazwie
+    // (repozytorium sortuje przepisy po nazwie, a sort jest stabilny).
+    const groupOrder = new Map(groups.map((g, index) => [g.id, index]));
+    const ordered = [...recipes].sort(
+      (a, b) => (groupOrder.get(a.groupId) ?? Infinity) - (groupOrder.get(b.groupId) ?? Infinity),
+    );
 
-    return recipes.map((recipe) => {
+    return ordered.map((recipe) => {
       const scaled = scaleRecipe(recipe, recipe.baseServings, products);
       return {
         id: recipe.id,
