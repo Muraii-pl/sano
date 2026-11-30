@@ -36,19 +36,27 @@ export function formatMinutes(minutes: number): string {
 }
 
 const plPlural = new Intl.PluralRules("pl-PL");
-const SERVINGS_FORMS: Partial<Record<Intl.LDMLPluralRule, string>> = {
-  one: "porcja",
-  few: "porcje",
-  many: "porcji",
-};
+
+/** Formy rzeczownika po liczebniku: 1 produkt, 2–4 produkty, 5+ produktów. */
+export interface PluralForms {
+  one: string;
+  few: string;
+  many: string;
+}
 
 /**
- * Liczba porcji z polską odmianą: „1 porcja”, „3 porcje”, „5 porcji”, „12 porcji”.
- * Tylko liczby całkowite (jak `Servings` w domenie): 1,5 dałoby „2 porcji”.
+ * Liczba całkowita z polską odmianą, np. `formatCount(3, { one: "produkt", few: "produkty", many: "produktów" })`
+ * → „3 produkty”. Tylko liczby całkowite: dla ułamków Intl zwraca formę „other”, wtedy bierzemy `many`.
  */
+export function formatCount(count: number, forms: PluralForms): string {
+  const rule = plPlural.select(count);
+  const form = rule === "one" || rule === "few" || rule === "many" ? forms[rule] : forms.many;
+  return withUnit(plInteger.format(count), form);
+}
+
+/** Liczba porcji z polską odmianą: „1 porcja”, „3 porcje”, „5 porcji”, „12 porcji”. */
 export function formatServings(servings: number): string {
-  const form = SERVINGS_FORMS[plPlural.select(servings)] ?? "porcji";
-  return withUnit(plInteger.format(servings), form);
+  return formatCount(servings, { one: "porcja", few: "porcje", many: "porcji" });
 }
 
 /** Ilość miar domowych zaokrąglona do 0,5, np. „1,5 x łyżeczka”. */

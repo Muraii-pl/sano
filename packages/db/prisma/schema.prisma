@@ -35,17 +35,26 @@ model Product {
   updatedAt      DateTime           @updatedAt
 }
 
-/// Miara domowa produktu, np. "sztuka" = 160 g.
+/// Słownik nazw miar domowych (sztuka, łyżka, szklanka). Wagę ma miara produktu, bo zależy od produktu.
+model MeasureUnit {
+  id       String             @id @default(uuid()) @db.Uuid
+  name     String             @unique
+  measures HouseholdMeasure[]
+}
+
+/// Miara domowa produktu: pozycja ze słownika z wagą dla tego produktu, np. "sztuka" = 160 g.
 model HouseholdMeasure {
   id          String             @id @default(uuid()) @db.Uuid
   productId   String             @db.Uuid
   product     Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
-  name        String
+  unitId      String             @db.Uuid
+  unit        MeasureUnit        @relation(fields: [unitId], references: [id], onDelete: Restrict)
   grams       Float
   ingredients RecipeIngredient[]
   substitutes IngredientSubstitute[]
 
-  @@unique([productId, name])
+  @@unique([productId, unitId])
+  @@index([unitId])
 }
 
 // ---------- Recipes ----------

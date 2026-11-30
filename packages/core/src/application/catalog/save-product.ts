@@ -5,6 +5,8 @@ import {
   Nutrition,
   Product,
   type HouseholdMeasureId,
+  type MeasureUnitId,
+  type MeasureUnitRepository,
   type ProductDetails,
   type ProductId,
   type ProductRepository,
@@ -15,12 +17,16 @@ import { productDetailsInput, type ProductDetailsInput } from "./product-input";
 
 /** Use case: nowy produkt. Zawsze powstaje jako szkic; do przepisów trafi po publikacji. */
 export class CreateProduct {
-  constructor(private readonly products: ProductRepository) {}
+  constructor(
+    private readonly products: ProductRepository,
+    private readonly units: MeasureUnitRepository,
+  ) {}
 
   async execute(rawInput: ProductDetailsInput): Promise<{ id: string }> {
     const input = productDetailsInput.parse(rawInput);
     await assertNameFree(this.products, input.name);
-    const product = Product.draft(randomUUID() as ProductId, toDetails(input, []));
+    const details = await toDetails(input, [], this.units);
+    const product = Product.draft(randomUUID() as ProductId, details);
     await this.products.save(product);
     return { id: product.id };
   }
@@ -31,7 +37,10 @@ export type UpdateProductInput = z.input<typeof updateProductInput>;
 
 /** Use case: edycja produktu. Domena dopuszcza tylko szkic. Miary bez id są nowe, pominięte zostaną usunięte. */
 export class UpdateProduct {
-  constructor(private readonly products: ProductRepository) {}
+  constructor(
+    private readonly products: ProductRepository,
+    private readonly units: MeasureUnitRepository,
+  ) {}
 
   async execute(rawInput: UpdateProductInput): Promise<void> {
     const input = updateProductInput.parse(rawInput);
@@ -40,7 +49,7 @@ export class UpdateProduct {
     if (!product) throw new NotFoundError("Produkt", id);
     await assertNameFree(this.products, input.name, id);
     const existingIds = product.measures.map((m) => m.id);
-    await this.products.save(product.update(toDetails(input, existingIds)));
+    await this.products.save(product.update(await toDetails(input, existingIds, this.units)));
   }
 }
 
@@ -50,10 +59,15 @@ async function assertNameFree(products: ProductRepository, name: string, exceptI
   }
 }
 
-function toDetails(
+async function toDetails(
   input: z.output<typeof productDetailsInput>,
   existingMeasureIds: readonly HouseholdMeasureId[],
-): ProductDetails {
+  units: MeasureUnitRepository,
+): Promise<ProductDetails> {
+  const found = await units.findByIds([
+    ...new Set(input.measures.map((m) => m.unitId)),
+  ] as MeasureUnitId[]);
+  const unitNames = new Map(found.map((u) => [u.id as string, u.name]));
   return {
     name: input.name,
     nutritionPer100g: Nutrition.of({
@@ -63,13 +77,18 @@ function toDetails(
       carbs: input.carbs,
     }),
     measures: input.measures.map((m) => {
+      const name = unitNames.get(m.unitId);
+      if (name === undefined) {
+        throw new DomainError("Wybrana miara nie istnieje w słowniku (mogła zostać usunięta)");
+      }
       // Id spoza produktu nadpisałoby miarę innego produktu (zapis jest po id).
       if (m.id && !existingMeasureIds.includes(m.id as HouseholdMeasureId)) {
-        throw new DomainError(`Miara „${m.name}” nie należy do tego produktu`);
+        throw new DomainError(`Miara „${name}” nie należy do tego produktu`);
       }
       return {
         id: (m.id ?? randomUUID()) as HouseholdMeasureId,
-        name: m.name,
+        unitId: m.unitId as MeasureUnitId,
+        name,
         grams: Grams.of(m.grams),
       };
     }),

@@ -1,11 +1,13 @@
 import { invariant } from "../shared/domain-error";
 import type { Grams } from "../shared/grams";
-import type { HouseholdMeasureId, ProductId } from "../shared/ids";
+import type { HouseholdMeasureId, MeasureUnitId, ProductId } from "../shared/ids";
 import type { Nutrition } from "../shared/nutrition";
 
-/** Miara domowa produktu, np. „sztuka = 160 g”, „łyżeczka = 5 g”. */
+/** Miara domowa produktu: pozycja ze słownika z wagą dla tego produktu, np. „sztuka = 160 g”. */
 export interface HouseholdMeasure {
   readonly id: HouseholdMeasureId;
+  readonly unitId: MeasureUnitId;
+  /** Nazwa ze słownika miar (do wyświetlania). */
   readonly name: string;
   readonly grams: Grams;
 }
@@ -20,7 +22,6 @@ export const PRODUCT_STATUSES = ["DRAFT", "PUBLISHED", "ARCHIVED"] as const;
 export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
 
 export const PRODUCT_NAME_MAX_LENGTH = 100;
-export const MEASURE_NAME_MAX_LENGTH = 50;
 /** Najwięcej kcal w 100 g: czysty tłuszcz (9 kcal/g). */
 export const MAX_KCAL_PER_100G = 900;
 
@@ -152,19 +153,13 @@ function assertPlausiblePer100g(n: Nutrition): void {
   );
 }
 
+/** Każda miara ze słownika najwyżej raz w produkcie, z dodatnią wagą. */
 function validMeasures(measures: readonly HouseholdMeasure[]): HouseholdMeasure[] {
-  const seen = new Set<string>();
+  const seen = new Set<MeasureUnitId>();
   return measures.map((measure) => {
-    const name = measure.name.trim();
-    invariant(name.length > 0, "Nazwa miary nie może być pusta");
-    invariant(
-      name.length <= MEASURE_NAME_MAX_LENGTH,
-      `Nazwa miary może mieć najwyżej ${MEASURE_NAME_MAX_LENGTH} znaków`,
-    );
-    invariant(measure.grams.value > 0, `Miara „${name}” musi mieć dodatnią wagę`);
-    const key = name.toLocaleLowerCase("pl-PL");
-    invariant(!seen.has(key), `Miara „${name}” jest podana dwa razy`);
-    seen.add(key);
-    return { ...measure, name };
+    invariant(measure.grams.value > 0, `Miara „${measure.name}” musi mieć dodatnią wagę`);
+    invariant(!seen.has(measure.unitId), `Miara „${measure.name}” jest podana dwa razy`);
+    seen.add(measure.unitId);
+    return measure;
   });
 }

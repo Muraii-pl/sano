@@ -44,7 +44,7 @@ export async function updateProductAction(
 function readProductForm(formData: FormData): ProductDetailsInput {
   const text = (key: string) => String(formData.get(key) ?? "");
   const ids = formData.getAll("measureId").map(String);
-  const names = formData.getAll("measureName").map(String);
+  const unitIds = formData.getAll("measureUnitId").map(String);
   const grams = formData.getAll("measureGrams").map(String);
   return {
     name: text("name"),
@@ -52,9 +52,9 @@ function readProductForm(formData: FormData): ProductDetailsInput {
     protein: text("protein"),
     fat: text("fat"),
     carbs: text("carbs"),
-    measures: names.map((name, i) => ({
+    measures: unitIds.map((unitId, i) => ({
       id: ids[i] || undefined,
-      name,
+      unitId,
       grams: grams[i] ?? "",
     })),
   };

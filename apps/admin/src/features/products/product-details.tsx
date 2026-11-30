@@ -1,4 +1,4 @@
-import type { ProductDetailsDto } from "@sano/core";
+import { getCore, type ProductDetailsDto } from "@sano/core";
 import { formatGrams, formatKcal, formatMacroPrecise } from "@sano/core/format";
 import { MAIN_CONTENT_ID, NotebookHeader } from "@sano/ui";
 import { BackToProducts } from "./back-link";
@@ -15,7 +15,10 @@ interface ProductDetailsProps {
 
 /** Strona produktu: szkic edytowalny w formularzu, opublikowany i archiwalny tylko do odczytu. */
 export async function ProductDetails({ id, justCreated }: ProductDetailsProps) {
-  const product = await loadProduct(id);
+  const [product, units] = await Promise.all([
+    loadProduct(id),
+    getCore().listMeasureUnits.execute(),
+  ]);
   return (
     <>
       <NotebookHeader
@@ -30,7 +33,12 @@ export async function ProductDetails({ id, justCreated }: ProductDetailsProps) {
       >
         <KcalWarning product={product} />
         {product.can.edit ? (
-          <ProductForm product={product} limits={PRODUCT_FORM_LIMITS} justCreated={justCreated} />
+          <ProductForm
+            product={product}
+            limits={PRODUCT_FORM_LIMITS}
+            units={units}
+            justCreated={justCreated}
+          />
         ) : (
           <ProductReadOnly product={product} />
         )}

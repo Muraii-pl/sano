@@ -172,7 +172,22 @@ async function main(): Promise<void> {
     prisma.recipe.deleteMany(),
     prisma.recipeGroup.deleteMany(),
     prisma.product.deleteMany(),
+    prisma.measureUnit.deleteMany(),
   ]);
+
+  const id = (map: Map<string, string>, key: string): string => {
+    const value = map.get(key);
+    if (!value) throw new Error(`Seed: nieznany klucz ${key}`);
+    return value;
+  };
+
+  // Słownik miar: wszystkie nazwy użyte w produktach (waga zostaje przy produkcie).
+  const unitNames = [...new Set(products.flatMap((p) => Object.keys(p.measures ?? {})))];
+  const unitIds = new Map<string, string>();
+  for (const name of unitNames) {
+    const unit = await prisma.measureUnit.create({ data: { name } });
+    unitIds.set(name, unit.id);
+  }
 
   const productIds = new Map<string, string>();
   const measureIds = new Map<string, string>();
@@ -187,13 +202,16 @@ async function main(): Promise<void> {
         fatPer100g: p.fat,
         carbsPer100g: p.carbs,
         measures: {
-          create: Object.entries(p.measures ?? {}).map(([name, grams]) => ({ name, grams })),
+          create: Object.entries(p.measures ?? {}).map(([name, grams]) => ({
+            unitId: id(unitIds, name),
+            grams,
+          })),
         },
       },
-      include: { measures: true },
+      include: { measures: { include: { unit: true } } },
     });
     productIds.set(p.name, created.id);
-    for (const m of created.measures) measureIds.set(`${p.name}/${m.name}`, m.id);
+    for (const m of created.measures) measureIds.set(`${p.name}/${m.unit.name}`, m.id);
   }
 
   const groupIds = new Map<string, string>();
@@ -201,12 +219,6 @@ async function main(): Promise<void> {
     const created = await prisma.recipeGroup.create({ data: { name } });
     groupIds.set(name, created.id);
   }
-
-  const id = (map: Map<string, string>, key: string): string => {
-    const value = map.get(key);
-    if (!value) throw new Error(`Seed: nieznany klucz ${key}`);
-    return value;
-  };
 
   for (const r of recipes) {
     await prisma.recipe.create({

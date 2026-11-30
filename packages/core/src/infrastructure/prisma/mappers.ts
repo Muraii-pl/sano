@@ -6,16 +6,20 @@ import {
   Servings,
   type HouseholdMeasureId,
   type IngredientSubstituteId,
+  type MeasureUnitId,
   type ProductId,
   type RecipeGroupId,
   type RecipeId,
   type RecipeIngredientId,
 } from "@sano/domain";
 import type { Prisma } from "@sano/db";
+import { sortByName } from "./sort";
 
 /** Mapowanie rekordów Prisma ↔ obiekty domenowe. Jedyne miejsce, które zna oba modele. */
 
-export const productInclude = { measures: true } satisfies Prisma.ProductInclude;
+export const productInclude = {
+  measures: { include: { unit: true } },
+} satisfies Prisma.ProductInclude;
 type ProductRecord = Prisma.ProductGetPayload<{ include: typeof productInclude }>;
 
 export function toProduct(record: ProductRecord): Product {
@@ -29,11 +33,15 @@ export function toProduct(record: ProductRecord): Product {
       fat: record.fatPer100g,
       carbs: record.carbsPer100g,
     }),
-    measures: record.measures.map((m) => ({
-      id: m.id as HouseholdMeasureId,
-      name: m.name,
-      grams: Grams.of(m.grams),
-    })),
+    measures: sortByName(
+      record.measures.map((m) => ({
+        id: m.id as HouseholdMeasureId,
+        unitId: m.unitId as MeasureUnitId,
+        name: m.unit.name,
+        grams: Grams.of(m.grams),
+      })),
+      (m) => m.name,
+    ),
   });
 }
 

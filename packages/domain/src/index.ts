@@ -10,13 +10,14 @@ export {
   Product,
   PRODUCT_STATUSES,
   PRODUCT_NAME_MAX_LENGTH,
-  MEASURE_NAME_MAX_LENGTH,
   MAX_KCAL_PER_100G,
   type ProductProps,
   type ProductDetails,
   type ProductStatus,
   type HouseholdMeasure,
 } from "./catalog/product";
+export { MeasureUnit, MEASURE_NAME_MAX_LENGTH } from "./catalog/measure-unit";
+export type { MeasureUnitRepository } from "./catalog/measure-unit-repository";
 export {
   checkKcalConsistency,
   MIN_KCAL_DIFFERENCE,

@@ -20,4 +20,9 @@ export type * from "./application/settings/dto";
 export type { ListProductsInput } from "./application/catalog/list-products";
 export type { ProductDetailsInput, ProductIdInput } from "./application/catalog/product-input";
 export type { UpdateProductInput } from "./application/catalog/save-product";
+export type {
+  CreateMeasureUnitInput,
+  MeasureUnitIdInput,
+  RenameMeasureUnitInput,
+} from "./application/catalog/measure-units";
 export type { UpdateSettingsInput } from "./application/settings/settings-use-cases";

@@ -1,8 +1,8 @@
 import { MAIN_CONTENT_ID, NotebookHeader } from "@sano/ui";
 import type { Metadata } from "next";
 import { BackToProducts } from "@/features/products/back-link";
-import { PRODUCT_FORM_LIMITS } from "@/features/products/form-limits";
-import { ProductForm } from "@/features/products/product-form";
+import { Suspense } from "react";
+import { NewProductForm } from "@/features/products/new-product-form";
 
 export const metadata: Metadata = { title: "Nowy produkt" };
 
@@ -16,7 +16,16 @@ export default function NewProductPage() {
         width="wide"
       />
       <main id={MAIN_CONTENT_ID} className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
-        <ProductForm limits={PRODUCT_FORM_LIMITS} />
+        <Suspense
+          fallback={
+            <div
+              aria-busy="true"
+              className="bg-ink-soft rounded-control h-64 max-w-3xl animate-pulse"
+            />
+          }
+        >
+          <NewProductForm />
+        </Suspense>
       </main>
     </>
   );

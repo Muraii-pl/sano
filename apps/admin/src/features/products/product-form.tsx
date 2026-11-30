@@ -1,21 +1,24 @@
 "use client";
 
-import type { ProductDetailsDto } from "@sano/core";
+import type { MeasureUnitDto, ProductDetailsDto } from "@sano/core";
 import { Button } from "@sano/ui";
+import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 import { fieldError, IDLE, type FormState } from "@/features/forms/form-state";
+import { SelectField } from "@/features/forms/select-field";
 import { TextField } from "@/features/forms/text-field";
 import { createProductAction, updateProductAction } from "./actions";
 
 export interface ProductFormLimits {
   nameMaxLength: number;
-  measureNameMaxLength: number;
 }
 
 interface ProductFormProps {
   /** Brak = nowy produkt (szkic). */
   product?: ProductDetailsDto;
   limits: ProductFormLimits;
+  /** Słownik miar do listy wyboru. */
+  units: MeasureUnitDto[];
   /** Po utworzeniu (`?dodano=1`): potwierdzenie do pierwszego zapisu (adres zostaje, komunikat nie). */
   justCreated?: boolean;
 }
@@ -24,7 +27,7 @@ interface ProductFormProps {
  * Formularz produktu (tworzenie i edycja szkicu). Walidacja i reguły są w use case'ach:
  * formularz pokazuje błędy z serwera przy polach (`noValidate`, żeby komunikaty były jedne, po polsku).
  */
-export function ProductForm({ product, limits, justCreated = false }: ProductFormProps) {
+export function ProductForm({ product, limits, units, justCreated = false }: ProductFormProps) {
   const action = product ? updateProductAction.bind(null, product.id) : createProductAction;
   const [state, formAction, pending] = useActionState(action, IDLE);
 
@@ -49,6 +52,7 @@ export function ProductForm({ product, limits, justCreated = false }: ProductFor
         product={product}
         state={state}
         limits={limits}
+        units={units}
       />
       <div className="flex items-center gap-4">
         <Button type="submit" disabled={pending}>
@@ -69,7 +73,7 @@ function fieldsKey(product: ProductDetailsDto): string {
 interface MeasureRow {
   key: number;
   id?: string;
-  name: string;
+  unitId: string;
   grams: string;
 }
 
@@ -89,11 +93,15 @@ function ProductFields({
   product,
   state,
   limits,
+  units,
 }: {
   product?: ProductDetailsDto;
   state: FormState;
   limits: ProductFormLimits;
+  units: MeasureUnitDto[];
 }) {
+  const unitOptions = units.map((u) => ({ value: u.id, label: u.name }));
+  const unitName = (id: string) => units.find((u) => u.id === id)?.name;
   // Pola kontrolowane: React 19 resetuje niekontrolowane pola formularza po akcji,
   // a po błędzie walidacji wpisane wartości muszą zostać.
   const [name, setName] = useState(product?.name ?? "");
@@ -107,7 +115,7 @@ function ProductFields({
     (product?.measures ?? []).map((m, index) => ({
       key: index,
       id: m.id,
-      name: m.name,
+      unitId: m.unitId,
       grams: toInput(m.grams),
     })),
   );
@@ -160,22 +168,27 @@ function ProductFields({
         <legend className="mb-2 text-lg font-bold">Miary domowe</legend>
         <p className="text-muted text-sm">
           Np. „sztuka = 55 g”. W przepisie miara jest tylko opisem, gramy zostają źródłem prawdy.
+          Brakuje miary na liście? Dodaj ją w{" "}
+          <Link href="/miary" className="text-ink font-bold underline underline-offset-4">
+            słowniku miar
+          </Link>
+          .
         </p>
         {measures.length > 0 ? (
           <ul className="flex flex-col gap-3">
             {measures.map((row, index) => (
               <li key={row.key} className="grid grid-cols-[1fr_8rem_auto] items-start gap-3">
                 <input type="hidden" name="measureId" value={row.id ?? ""} />
-                <TextField
-                  id={`measure-${row.key}-name`}
-                  name="measureName"
-                  label={`Nazwa miary ${index + 1}`}
+                <SelectField
+                  id={`measure-${row.key}-unit`}
+                  name="measureUnitId"
+                  label={`Miara ${index + 1}`}
                   hideLabel={index > 0}
-                  value={row.name}
-                  onChange={(e) => updateMeasure(row.key, { name: e.target.value })}
-                  error={fieldError(state, `measures.${index}.name`)}
-                  maxLength={limits.measureNameMaxLength}
-                  autoComplete="off"
+                  placeholder="Wybierz miarę…"
+                  options={unitOptions}
+                  value={row.unitId}
+                  onChange={(e) => updateMeasure(row.key, { unitId: e.target.value })}
+                  error={fieldError(state, `measures.${index}.unitId`)}
                 />
                 <TextField
                   id={`measure-${row.key}-grams`}
@@ -195,7 +208,7 @@ function ProductFields({
                   // Wyrównanie z polami, gdy pierwszy wiersz ma widoczne etykiety.
                   className={index === 0 ? "mt-6" : ""}
                   onClick={() => removeMeasure(row)}
-                  aria-label={`Usuń miarę ${row.name || index + 1}`}
+                  aria-label={`Usuń miarę ${unitName(row.unitId) ?? index + 1}`}
                 >
                   Usuń
                 </Button>
@@ -214,7 +227,7 @@ function ProductFields({
             size="sm"
             onClick={() => {
               const key = nextKey.current++;
-              setMeasures((rows) => [...rows, { key, name: "", grams: "" }]);
+              setMeasures((rows) => [...rows, { key, unitId: "", grams: "" }]);
             }}
           >
             Dodaj miarę

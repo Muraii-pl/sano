@@ -16,6 +16,8 @@ export interface ProductSummaryDto {
 
 export interface ProductMeasureDto {
   id: string;
+  /** Pozycja słownika miar. */
+  unitId: string;
   name: string;
   grams: number;
   /** W ilu przepisach użyto tej miary (usunięcie zostawi tam same gramy). */
@@ -50,4 +52,11 @@ export interface ProductDetailsDto {
   kcalCheck: KcalCheckDto;
   /** Dozwolone operacje wg reguł domeny, żeby UI nie powielało reguł statusu. */
   can: { edit: boolean; delete: boolean; publish: boolean; archive: boolean };
+}
+
+export interface MeasureUnitDto {
+  id: string;
+  name: string;
+  /** W ilu produktach użyto miary (używanej nie można usunąć). */
+  productCount: number;
 }

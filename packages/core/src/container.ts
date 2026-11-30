@@ -5,12 +5,19 @@ import {
   PublishProduct,
 } from "./application/catalog/change-product-status";
 import { GetProduct } from "./application/catalog/get-product";
+import {
+  CreateMeasureUnit,
+  DeleteMeasureUnit,
+  ListMeasureUnits,
+  RenameMeasureUnit,
+} from "./application/catalog/measure-units";
 import { ListProducts } from "./application/catalog/list-products";
 import { CreateProduct, UpdateProduct } from "./application/catalog/save-product";
 import { GetSettings, UpdateSettings } from "./application/settings/settings-use-cases";
 import { GetRecipeDetails } from "./application/recipes/get-recipe-details";
 import { ListRecipeGroups } from "./application/recipes/list-recipe-groups";
 import { ListRecipes } from "./application/recipes/list-recipes";
+import { PrismaMeasureUnitRepository } from "./infrastructure/prisma/prisma-measure-unit-repository";
 import { PrismaProductRepository } from "./infrastructure/prisma/prisma-product-repository";
 import { PrismaSettingsRepository } from "./infrastructure/prisma/prisma-settings-repository";
 import {
@@ -28,6 +35,7 @@ function createCore() {
   const groups = new PrismaRecipeGroupRepository(prisma);
   const products = new PrismaProductRepository(prisma);
   const settings = new PrismaSettingsRepository(prisma);
+  const units = new PrismaMeasureUnitRepository(prisma);
 
   return {
     listRecipes: new ListRecipes(recipes, groups, products),
@@ -35,11 +43,15 @@ function createCore() {
     listRecipeGroups: new ListRecipeGroups(groups),
     listProducts: new ListProducts(products),
     getProduct: new GetProduct(products, settings),
-    createProduct: new CreateProduct(products),
-    updateProduct: new UpdateProduct(products),
+    createProduct: new CreateProduct(products, units),
+    updateProduct: new UpdateProduct(products, units),
     publishProduct: new PublishProduct(products),
     archiveProduct: new ArchiveProduct(products),
     deleteProduct: new DeleteProduct(products),
+    listMeasureUnits: new ListMeasureUnits(units),
+    createMeasureUnit: new CreateMeasureUnit(units),
+    renameMeasureUnit: new RenameMeasureUnit(units),
+    deleteMeasureUnit: new DeleteMeasureUnit(units),
     getSettings: new GetSettings(settings),
     updateSettings: new UpdateSettings(settings),
   };

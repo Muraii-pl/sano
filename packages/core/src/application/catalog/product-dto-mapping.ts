@@ -22,6 +22,7 @@ export function toProductDetailsDto(
     nutritionPer100g: { ...product.nutritionPer100g },
     measures: product.measures.map((m) => ({
       id: m.id,
+      unitId: m.unitId,
       name: m.name,
       grams: m.grams.value,
       usageCount: measureUsages.get(m.id) ?? 0,

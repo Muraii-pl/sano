@@ -1,4 +1,4 @@
-import { MAX_KCAL_PER_100G, MEASURE_NAME_MAX_LENGTH, PRODUCT_NAME_MAX_LENGTH } from "@sano/domain";
+import { MAX_KCAL_PER_100G, PRODUCT_NAME_MAX_LENGTH } from "@sano/domain";
 import { z } from "zod";
 import { numberError, parseDecimal } from "../form-input";
 
@@ -19,11 +19,8 @@ function decimal(label: string, max: number) {
 const measureInput = z.object({
   /** Brak = nowa miara. Istniejące muszą należeć do edytowanego produktu. */
   id: z.uuid().optional(),
-  name: z
-    .string()
-    .trim()
-    .min(1, "Podaj nazwę miary")
-    .max(MEASURE_NAME_MAX_LENGTH, `Nazwa miary: najwyżej ${MEASURE_NAME_MAX_LENGTH} znaków`),
+  /** Pozycja słownika miar. */
+  unitId: z.uuid("Wybierz miarę"),
   grams: decimal("Waga miary", 10_000).refine((g) => g > 0, "Waga miary musi być większa od 0"),
 });
 

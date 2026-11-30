@@ -77,7 +77,7 @@ export class PrismaProductRepository implements ProductRepository {
       });
       // Pozostałe po id (nie „usuń wszystko i wstaw”), żeby przepisy nie straciły powiązania z miarą.
       for (const measure of product.measures) {
-        const fields = { name: measure.name, grams: measure.grams.value };
+        const fields = { unitId: measure.unitId, grams: measure.grams.value };
         await tx.householdMeasure.upsert({
           where: { id: measure.id },
           create: { id: measure.id, productId: product.id, ...fields },
