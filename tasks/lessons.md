@@ -18,6 +18,10 @@ krytyczne zamieniaj w hook/test/regułę lintera; nieaktualne usuwaj.
 - Po `pnpm db:generate` zrestartuj `pnpm dev`. Działający dev trzyma stary klient Prisma (singleton), który nie zna nowych pól: np. `status` przychodzi jako `undefined` i domena rzuca „Nieznany status”. Weryfikacja curlem tuż po migracji tego nie wyłapie, jeśli kod jeszcze nowego pola nie czyta (2026-11-27).
 - Next 16 dev blokuje obce originy (`allowedDevOrigins`): testy w przeglądarce rób na `localhost`, nie `127.0.0.1`. Na `127.0.0.1` (i z telefonu po IP) router robi pełne przeładowania zamiast nawigacji klienckiej, co wygląda jak błąd aplikacji (2026-11-27).
 
+## Model danych
+
+- **Wartości, które admin wybiera wielokrotnie (np. nazwy miar: sztuka, łyżka, szklanka), trzymaj w słowniku w bazie, nie jako wolny tekst w formularzu.** Dlaczego: wolny tekst daje „łyżka” / „Łyżka” / „lyzka” jako trzy różne miary (uwaga użytkownika do formularza produktu, 2026-11-30). Wagę miary trzymamy przy produkcie, bo zależy od produktu (łyżka mąki ≠ łyżka oleju).
+
 ## UI
 
 - **Makro w listach pokazuj w stałych kolumnach z etykietami (Kalorie, Białko, Tłuszcze, Węgle), nie w jednej linii ze skrótami B/T/W.** Makro składnika zawsze na 100 g. Dlaczego: linia „19 kcal, B: 1 g, T: 0 g…” małym szarym tekstem była nieczytelna (2026-11-27). Etykiety jak w makro na porcję, żeby oba miejsca czytało się tak samo. Zamienniki też tylko na 100 g, bez kcal dla danej ilości (decyzja z 2026-11-27).

@@ -1,0 +1,61 @@
+"use server";
+
+import { getCore, type ProductDetailsInput } from "@sano/core";
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { toFormError } from "@/features/forms/action-result";
+import type { FormState } from "@/features/forms/form-state";
+
+/**
+ * Server Actions produktów. To publiczne endpointy HTTP (admin bez logowania, tylko w VPN),
+ * więc walidacja i reguły statusu są w use case'ach, a tutaj tylko FormData → wejście i błąd → stan.
+ */
+
+export async function createProductAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  let id: string;
+  try {
+    ({ id } = await getCore().createProduct.execute(readProductForm(formData)));
+  } catch (error) {
+    return toFormError(error);
+  }
+  // Poza try: `redirect` rzuca wyjątek sterujący, którego nie wolno złapać.
+  redirect(`/produkty/${id}?dodano=1`);
+}
+
+export async function updateProductAction(
+  productId: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  try {
+    await getCore().updateProduct.execute({ productId, ...readProductForm(formData) });
+  } catch (error) {
+    return toFormError(error);
+  }
+  // Odśwież stronę: nowe miary dostają id, a ostrzeżenie kcal liczy się od nowa.
+  refresh();
+  return { status: "saved", message: "Zapisano zmiany.", at: Date.now() };
+}
+
+/** Pola tekstowe bez konwersji: liczby z przecinkiem parsuje schemat w use case'ie. */
+function readProductForm(formData: FormData): ProductDetailsInput {
+  const text = (key: string) => String(formData.get(key) ?? "");
+  const ids = formData.getAll("measureId").map(String);
+  const names = formData.getAll("measureName").map(String);
+  const grams = formData.getAll("measureGrams").map(String);
+  return {
+    name: text("name"),
+    kcal: text("kcal"),
+    protein: text("protein"),
+    fat: text("fat"),
+    carbs: text("carbs"),
+    measures: names.map((name, i) => ({
+      id: ids[i] || undefined,
+      name,
+      grams: grams[i] ?? "",
+    })),
+  };
+}

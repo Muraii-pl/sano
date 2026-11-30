@@ -1,7 +1,8 @@
 import { SkipLink, THEME_COLOR } from "@sano/ui";
 import { fontVariables } from "@sano/ui/fonts";
 import type { Metadata, Viewport } from "next";
-import { AdminNav } from "@/features/navigation/admin-nav";
+import { Suspense } from "react";
+import { AdminNav, AdminNavLinks } from "@/features/navigation/admin-nav";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -25,7 +26,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <p className="text-sm font-bold">
               <span translate="no">Sano</span>, panel admina
             </p>
-            <AdminNav />
+            <Suspense fallback={<AdminNavLinks pathname={null} />}>
+              <AdminNav />
+            </Suspense>
           </div>
         </div>
         {children}

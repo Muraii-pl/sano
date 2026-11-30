@@ -8,14 +8,22 @@ const LINKS = [
   { href: "/produkty", label: "Produkty" },
 ] as const;
 
-/** Główna nawigacja panelu. Klient tylko po to, żeby zaznaczyć bieżącą sekcję (`aria-current`). */
+/**
+ * Główna nawigacja panelu. Klient tylko po to, żeby zaznaczyć bieżącą sekcję (`aria-current`).
+ * `usePathname()` to dane z żądania: w layoucie musi być w `<Suspense>` z `AdminNavLinks` jako fallback.
+ */
 export function AdminNav() {
-  const pathname = usePathname();
+  return <AdminNavLinks pathname={usePathname()} />;
+}
+
+/** Same linki; `pathname = null` (fallback przed odczytem adresu) = bez zaznaczenia. */
+export function AdminNavLinks({ pathname }: { pathname: string | null }) {
   return (
     <nav aria-label="Sekcje panelu">
       <ul className="flex gap-1">
         {LINKS.map(({ href, label }) => {
-          const current = href === "/" ? pathname === "/" : pathname.startsWith(href);
+          const current =
+            pathname !== null && (href === "/" ? pathname === "/" : pathname.startsWith(href));
           return (
             <li key={href}>
               <Link
