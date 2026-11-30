@@ -59,10 +59,15 @@ model HouseholdMeasure {
 
 // ---------- Recipes ----------
 
+/// Grupa przepisów (słownik). `position` ustala kolejność w web i adminie (rosnąco).
+/// Bez unikalności: zamiana pozycji dwóch grup nie koliduje w trakcie zapisu.
 model RecipeGroup {
-  id      String   @id @default(uuid()) @db.Uuid
-  name    String   @unique
-  recipes Recipe[]
+  id       String   @id @default(uuid()) @db.Uuid
+  name     String   @unique
+  position Int
+  recipes  Recipe[]
+
+  @@index([position])
 }
 
 model Recipe {

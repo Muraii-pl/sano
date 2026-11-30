@@ -1,3 +1,58 @@
+# Bieżące zadanie: CRUD grup przepisów
+
+Status: **w realizacji** (plan zaakceptowany 2026-11-30). Ostatnie zakończone: CRUD produktów w adminie.
+
+## Cel
+
+Admin zarządza słownikiem grup przepisów (np. „Śniadania”, „Obiady”, „Desery i przekąski”) na stronie `/grupy`: dodaje, zmienia nazwę, ustawia kolejność, usuwa pustą grupę. Grupy są potrzebne przed CRUD przepisów (wybór grupy w formularzu przepisu). Web grupuje listę przepisów po grupie, więc nazwy i kolejność widać tam od razu.
+
+## Decyzje (2026-11-30)
+
+- Grupa to słownik jak miary: nazwa i kolejność, **bez statusu** publikacji. Pusta grupa nie pojawia się w web.
+- **Kolejność ustawiana** w adminie (↑/↓), web pokazuje grupy w tej kolejności (zmiana schematu: `RecipeGroup.position`).
+- Przepis należy do **jednej** grupy.
+- Usunąć można tylko grupę bez przepisów. Nazwa unikalna bez rozróżniania wielkości liter, 1–50 znaków, przycięta.
+- `/miary` i `/grupy` na **wspólnym komponencie słownika** (refaktor teraz).
+
+## Plan
+
+- [x] 1. **Baza (zmiana schematu, zaakceptowana):** (migracja `20261130150000_recipe_group_position` ręcznie, bez dryfu; istniejące grupy alfabetycznie, seed: Śniadania 0, Obiady 1) `RecipeGroup.position Int` z indeksem (bez unikalności, żeby zamiana dwóch pozycji nie kolidowała w trakcie zapisu). Migracja `recipe_group_position`: kolumna z wartościami po nazwie (`row_number()`), potem `NOT NULL`. Seed ustawia kolejność z tablicy (Śniadania, Obiady).
+  - Weryfikacja: migracja, generate, seed, restart dev; pozycje w bazie; web działa.
+- [ ] 2. **Domena:** `RecipeGroup` z interfejsu → klasa (`create`, `rename`, `position`), funkcja zamiany kolejności z sąsiadem; port `RecipeGroupRepository`: `findAll` (po kolejności), `findById`, `isNameTaken`, `save`, `saveOrder`, `delete`, `countRecipes(ids)`.
+  - Weryfikacja: skrypt (nazwy, przesunięcie na granicy listy).
+- [ ] 3. **Core:** `ListRecipeGroups` z liczbą przepisów, `CreateRecipeGroup` (na końcu listy), `RenameRecipeGroup`, `MoveRecipeGroup` (góra / dół), `DeleteRecipeGroup` (tylko pusta, komunikat z `formatCount`); `ConflictError` dla zajętej nazwy; wyścigi przy usuwaniu jak w miarach. `ListRecipes` sortuje przepisy po kolejności grupy, potem po nazwie, więc web pokazuje grupy w ustawionej kolejności.
+  - Weryfikacja: skrypt na bazie: lista z licznikami, dodanie, duplikat, rename i przesunięcie widoczne w `listRecipes`, usunięcie niepustej odrzucone, pustej działa; sprzątanie.
+- [ ] 4. **Admin: wspólny komponent słownika** wydzielony z `features/measures/` do `features/dictionary/`; `/miary` przepięte bez zmiany zachowania (opcjonalne przyciski ↑/↓ tylko dla grup).
+  - Weryfikacja: test Playwright słownika miar (`r5a`) bez zmian.
+- [ ] 5. **Admin: strona `/grupy`** + link „Grupy” w nawigacji (po „Przepisy”), Server Actions w `features/recipe-groups/actions.ts`.
+  - Weryfikacja: Playwright: dodanie, duplikat, zmiana nazwy i kolejności widoczne w web, usunięcie pustej, brak „Usuń” przy niepustej, ↑ wyłączone na pierwszej i ↓ na ostatniej; zrzut 1280 px.
+- [ ] 6. **Dokumentacja i domknięcie:** RecipeGroup w docs/architecture.md (zamyka TODO „czy może do kilku?”), notatka w zadaniu CRUD przepisów (wybór grupy z listy), lint, typecheck, build bez bazy, `/review`.
+
+## Pliki
+
+- baza: `packages/db/prisma/schema.prisma`, migracja `*_recipe_group_position`, `prisma/seed.ts`
+- domena: `packages/domain/src/recipes/{recipe-group.ts,recipe-repository.ts}`, `index.ts`
+- core: `application/recipes/{list-recipe-groups.ts,recipe-groups.ts,list-recipes.ts,dto.ts}`, `infrastructure/prisma/prisma-recipe-repository.ts`, `container.ts`, `index.ts`
+- admin: `src/features/dictionary/*` (nowe), `src/features/measures/*`, `src/features/recipe-groups/*`, `src/app/grupy/page.tsx`, `src/features/navigation/admin-nav.tsx`
+- docs: `docs/architecture.md`, `tasks/todo.md`
+
+## Ryzyka
+
+- **Refaktor `/miary`** może zepsuć działający słownik: osobny krok i test `r5a` przed dodaniem grup.
+- **Zmiana nazwy i kolejności działa od razu w web**: zamierzone, ale literówka też jest od razu widoczna.
+- **Kolejność bez unikalności w bazie:** dwa równoległe przesunięcia mogą dać dwie grupy z tą samą pozycją. Przy jednym adminie akceptowalne; odczyt sortuje po pozycji, potem po nazwie, więc wynik jest stabilny, a kolejne przesunięcie to naprawia.
+- **Wyścig nazwy:** `name @unique` w bazie rozróżnia wielkość liter (jak przy produktach i miarach).
+
+## Weryfikacja
+
+- [ ] lint, typecheck, format; `next build` admina i web bez bazy
+- [ ] migracja na bazie deweloperskiej, web bez zmian poza kolejnością
+- [ ] skrypty domeny i use case'ów (scratchpad)
+- [ ] Playwright: słownik miar bez zmian (`r5a`), test grup, nazwa i kolejność widoczne w web
+- [ ] zrzut `/grupy` 1280 px
+
+---
+
 # Zakończone: CRUD produktów w adminie + słownik miar + ustawienia (2026-11-30)
 
 Szczegóły modelu: docs/architecture.md (Product, MeasureUnit, AppSettings). Wzorzec formularzy i Server Actions: docs/conventions.md.

@@ -84,6 +84,7 @@ type RecipeSeed = {
   tips?: string[];
 };
 
+// Kolejność jak w ciągu dnia (pozycja grupy = indeks w tablicy).
 const groups = ["Śniadania", "Obiady"];
 
 const recipes: RecipeSeed[] = [
@@ -217,8 +218,8 @@ async function main(): Promise<void> {
   }
 
   const groupIds = new Map<string, string>();
-  for (const name of groups) {
-    const created = await prisma.recipeGroup.create({ data: { name } });
+  for (const [position, name] of groups.entries()) {
+    const created = await prisma.recipeGroup.create({ data: { name, position } });
     groupIds.set(name, created.id);
   }
 
