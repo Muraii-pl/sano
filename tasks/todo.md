@@ -4,7 +4,7 @@ Status: **w realizacji, wersja 2** (zaakceptowana 2026-11-30). Ostatnie zakończ
 
 ## Cel
 
-Admin zarządza słownikiem grup przepisów na stronie `/grupy`: dodaje, zmienia nazwę, usuwa pustą grupę. Grupy to **etykiety**: przepis może mieć kilka grup (np. „Śniadania” i „Do 400 kcal”). Grupy są potrzebne przed CRUD przepisów (wybór grup w formularzu przepisu). Web grupuje listę przepisów po grupach.
+Admin zarządza słownikiem grup przepisów na stronie `/grupy`: dodaje, zmienia nazwę, usuwa grupę (z przepisami tylko wtedy, gdy każdy zachowa inną). Grupy to **etykiety**: przepis może mieć kilka grup (np. „Śniadania” i „Do 400 kcal”). Grupy są potrzebne przed CRUD przepisów (wybór grup w formularzu przepisu). Web grupuje listę przepisów po grupach.
 
 ## Decyzje
 
@@ -17,7 +17,7 @@ Admin zarządza słownikiem grup przepisów na stronie `/grupy`: dodaje, zmienia
 - [x] 2. Domena: `RecipeGroup` jako klasa, repozytorium (`eb0072b`) → usunąć kolejność i `moveRecipeGroup`.
 - [x] 3. Core: use case'y grup (`359d4c4`) → usunąć `MoveRecipeGroup`, liczniki z tabeli łączącej.
 - [x] 4. Wspólny komponent słownika (`3764156`) → bez zmian (strzałki są opcjonalne).
-- [x] 5. Strona `/grupy` (niezacommitowana) → bez strzałek; poprawka w web (`recipe-list.tsx` nie sortuje sam) zostaje.
+- [x] 5. Strona `/grupy` (niezacommitowana) → bez strzałek; w web sekcje w kolejności z `listRecipeGroups` (aplikacja nie sortuje sama, poprawka po review).
 
 ## Plan (wersja 2)
 
@@ -34,7 +34,7 @@ Admin zarządza słownikiem grup przepisów na stronie `/grupy`: dodaje, zmienia
   - Weryfikacja: curl + Playwright (przepis z 2 grupami widoczny w obu sekcjach), zrzut 390 px.
 - [x] 10. **Admin:** (Playwright `/grupy` 12/12, `r5a` 12/12; usuwanie używanej grupy z potwierdzeniem, kosz jako ikona `TrashIcon` w `@sano/ui`, strzałki usunięte ze wspólnego edytora) `/grupy` bez strzałek; tabela przepisów: kolumna „Grupy” (po przecinku).
   - Weryfikacja: Playwright `/grupy` (dodanie, duplikat, zmiana nazwy widoczna w web, usunięcie pustej), `r5a` bez zmian.
-- [ ] 11. **Dokumentacja i domknięcie:** RecipeGroup w docs/architecture.md (etykiety, wiele na przepis), notatka w zadaniu CRUD przepisów (wybór wielu grup), lint, typecheck, build bez bazy, `/review`.
+- [x] 11. **Dokumentacja i domknięcie** (architecture: RecipeGroup jako etykiety i rola w web; notatka w CRUD przepisów; review 2026-11-30: poprawione B1 (usunięcie grupy atomowe z blokadą przepisów, `Recipe.restore`), B2 (sortowanie grup tym samym collatorem co słowniki, web bez własnego sortowania), B3 (błąd ostatniej operacji), R1 (`role="alert"`), R2 (komunikat bez instrukcji, 3 nazwy + licznik), R3 (lekkie zapytanie w transakcji), R6 („Anuluj”), S1–S6; R4 dług jak przy miarach; R5: migracje zostają): RecipeGroup w docs/architecture.md (etykiety, wiele na przepis), notatka w zadaniu CRUD przepisów (wybór wielu grup), lint, typecheck, build bez bazy, `/review`.
 
 ## Pliki
 
@@ -213,12 +213,13 @@ Weryfikacja: lint i typecheck czyste, `next build` bez dostępu do bazy, `docker
 - [ ] Web: plan dnia jako **ekran startowy** (lista przepisów przenosi się pod osobny adres). Zakres: pasek tygodnia, cel kcal dnia z podsumowaniem, posiłki z porą (godzina / przedział / dowolna), wybór i „Zamień” przepisu, porcje, stany Zjedzony / Pomiń. Referencja: `docs/reference/screens/08-day-plan.png`. Do tego **menu w web** (decyzja 2026-11-30): dolny pasek zakładek, bo dziś web ma tylko link „← Przepisy” na ekranie przepisu. **Przepływ (2026-11-30):** web nie ma ogólnej listy przepisów; ekran główny to menu dnia **danego użytkownika** z podziałem na posiłki; każdy posiłek ma (konfigurowalne per użytkownik) grupę przepisów, a „Zmień przepis” pokazuje przepisy z tej grupy (`listRecipes({ groupId })`). Wymaga pojęcia użytkownika w web (dziś brak) — do ustalenia przy planowaniu
 - [ ] Po MVP: lista zakupów z planu (suma składników z wybranych dni, przeliczona na porcje)
 - [x] Admin: CRUD produktów (makro na 100 g, miary domowe ze słownika, cykl życia, ustawienia) — 2026-11-30
-- [ ] Admin: CRUD grup przepisów (lista grup do zdefiniowania)
+- [x] Admin: CRUD grup przepisów (etykiety, wiele na przepis) — 2026-11-30
 - [ ] Admin: CRUD przepisów (składniki, zamienniki, kroki, wskazówki, zdjęcie). Ustalone przy CRUD produktów:
   - przepis też ma status szkic / opublikowany / archiwalny, a web pokazuje tylko opublikowane (zmiana schematu, wcześniejsze przepisy → opublikowane, jak przy produktach);
   - jako składnik i zamiennik można wybrać tylko opublikowany produkt (`Product.isAvailableForNewRecipes()`), także przy edycji istniejącego przepisu;
   - przepis z archiwalnym produktem oznaczony na liście w adminie (podpowiedź: dodaj zamiennik), a na stronie produktu link do edycji przepisu (TODO w `product-details.tsx`);
-  - miara składnika wybierana z miar danego produktu (`HouseholdMeasure`).
+  - miara składnika wybierana z miar danego produktu (`HouseholdMeasure`);
+  - grupy przepisu: wybór wielu z `/grupy`, co najmniej jedna (`Recipe.groupIds`, ustalone w CRUD grup 2026-11-30).
 - [ ] Admin: operacja masowa „podmień archiwalny produkt na wybrany z listy” we wszystkich przepisach (decyzja 2026-11-30; po CRUD przepisów)
 - [ ] Zdjęcie potrawy (2026-11-27): upload w adminie, wyświetlanie na ekranie przepisu (nad faktami) i miniatura na liście. Schemat ma już `Recipe.imageUrl`. Do ustalenia: wolumen współdzielony vs MinIO (docs/architecture.md#integracje-zewnętrzne), serwowanie przez Route Handler, `next/image` z rozmiarami pod telefon. Seed bez zdjęć, więc UI musi działać też bez nich.
 - [x] Admin: ustawienia aplikacji w bazie + ekran „Ustawienia” (zrobione w CRUD produktów: próg kcal produktów). Próg kcal zamienników (domyślnie 10%) dojdzie jako kolejny klucz w `AppSettingsValues` razem z ostrzeżeniem zamiennika.

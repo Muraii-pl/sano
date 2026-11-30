@@ -46,7 +46,7 @@ function createCore() {
     listRecipeGroups: new ListRecipeGroups(groups),
     createRecipeGroup: new CreateRecipeGroup(groups),
     renameRecipeGroup: new RenameRecipeGroup(groups),
-    deleteRecipeGroup: new DeleteRecipeGroup(groups, recipes),
+    deleteRecipeGroup: new DeleteRecipeGroup(groups),
     listProducts: new ListProducts(products),
     getProduct: new GetProduct(products, settings),
     createProduct: new CreateProduct(products, units),

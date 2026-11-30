@@ -32,11 +32,7 @@ export {
   type RecipeIngredient,
   type IngredientSubstitute,
 } from "./recipes/recipe";
-export {
-  RecipeGroup,
-  RECIPE_GROUP_NAME_MAX_LENGTH,
-  sortRecipeGroups,
-} from "./recipes/recipe-group";
+export { RecipeGroup, RECIPE_GROUP_NAME_MAX_LENGTH } from "./recipes/recipe-group";
 export type { RecipeRepository, RecipeGroupRepository } from "./recipes/recipe-repository";
 export {
   scaleRecipe,

@@ -1,18 +1,19 @@
 import {
   RecipeGroup,
-  sortRecipeGroups,
   type RecipeGroupId,
   type RecipeGroupRepository,
+  type RecipeId,
 } from "@sano/domain";
 import { Prisma, type PrismaClient } from "@sano/db";
 import { ConflictError, NotFoundError } from "../../application/errors";
+import { sortByName } from "./sort";
 
 export class PrismaRecipeGroupRepository implements RecipeGroupRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findAll(): Promise<RecipeGroup[]> {
     const records = await this.prisma.recipeGroup.findMany();
-    return sortRecipeGroups(records.map(toGroup));
+    return sortByName(records.map(toGroup), (g) => g.name);
   }
 
   async findById(id: RecipeGroupId): Promise<RecipeGroup | null> {
@@ -47,10 +48,34 @@ export class PrismaRecipeGroupRepository implements RecipeGroupRepository {
     }
   }
 
-  async delete(id: RecipeGroupId): Promise<void> {
-    // Przypisania usuwa kaskada (`RecipeGroupMember`). Regułę „przepis zachowa inną grupę” sprawdza use case.
-    const { count } = await this.prisma.recipeGroup.deleteMany({ where: { id } });
-    if (count === 0) throw new NotFoundError("Grupa", id);
+  async deleteKeepingRecipesGrouped(id: RecipeGroupId): Promise<{ id: RecipeId; name: string }[]> {
+    return this.prisma.$transaction(async (tx) => {
+      // Blokada przepisów z tej grupy (stała kolejność, bez zakleszczeń). Równoległe usunięcie
+      // innej grupy tych samych przepisów czeka, a potem widzi już stan po tym usunięciu.
+      await tx.$queryRaw`
+        SELECT r."id" FROM "Recipe" r
+        JOIN "RecipeGroupMember" m ON m."recipeId" = r."id"
+        WHERE m."groupId" = ${id}::uuid
+        ORDER BY r."id"
+        FOR UPDATE OF r`;
+      // Przepisy, dla których to jedyna grupa (każde przypisanie wskazuje tę grupę).
+      const orphans = await tx.recipe.findMany({
+        where: {
+          AND: [{ groups: { some: { groupId: id } } }, { groups: { every: { groupId: id } } }],
+        },
+        select: { id: true, name: true },
+      });
+      if (orphans.length > 0) {
+        return sortByName(orphans, (r) => r.name).map((r) => ({
+          id: r.id as RecipeId,
+          name: r.name,
+        }));
+      }
+      // Przypisania usuwa kaskada (`RecipeGroupMember`).
+      const { count } = await tx.recipeGroup.deleteMany({ where: { id } });
+      if (count === 0) throw new NotFoundError("Grupa", id);
+      return [];
+    });
   }
 
   async countRecipes(ids: readonly RecipeGroupId[]): Promise<Map<RecipeGroupId, number>> {

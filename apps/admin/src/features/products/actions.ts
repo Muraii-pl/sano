@@ -75,7 +75,7 @@ export async function changeProductStatusAction(
     if (op === "publish") await core.publishProduct.execute({ productId });
     else if (op === "archive") await core.archiveProduct.execute({ productId });
     else if (op === "delete") await core.deleteProduct.execute({ productId });
-    else return { status: "error", error: "Nieznana operacja.", fieldErrors: {} };
+    else return { status: "error", error: "Nieznana operacja.", fieldErrors: {}, at: Date.now() };
   } catch (error) {
     return toFormError(error);
   }

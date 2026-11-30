@@ -16,15 +16,20 @@ export function toFormError(error: unknown): FormState {
       const path = issue.path.join(".");
       fieldErrors[path] ??= issue.message;
     }
-    return { status: "error", error: "Popraw zaznaczone pola.", fieldErrors };
+    return { status: "error", error: "Popraw zaznaczone pola.", fieldErrors, at: Date.now() };
   }
   if (error instanceof ConflictError) {
     return error.field
-      ? { status: "error", error: error.message, fieldErrors: { [error.field]: error.message } }
-      : { status: "error", error: error.message, fieldErrors: {} };
+      ? {
+          status: "error",
+          error: error.message,
+          fieldErrors: { [error.field]: error.message },
+          at: Date.now(),
+        }
+      : { status: "error", error: error.message, fieldErrors: {}, at: Date.now() };
   }
   if (error instanceof DomainError) {
-    return { status: "error", error: error.message, fieldErrors: {} };
+    return { status: "error", error: error.message, fieldErrors: {}, at: Date.now() };
   }
   throw error;
 }

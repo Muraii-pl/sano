@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import {
-  invariant,
+  DomainError,
   RECIPE_GROUP_NAME_MAX_LENGTH,
   RecipeGroup,
   type RecipeGroupId,
   type RecipeGroupRepository,
-  type RecipeRepository,
 } from "@sano/domain";
 import { z } from "zod";
+import { formatCount } from "../../presentation/format";
 import { ConflictError, NotFoundError } from "../errors";
 import type { RecipeGroupDto } from "./dto";
 
@@ -66,28 +66,28 @@ export class RenameRecipeGroup {
   }
 }
 
+/** Ile nazw przepisów wymienić w komunikacie blokady; resztę jako licznik. */
+const MAX_LISTED_RECIPES = 3;
+const OTHERS = { one: "innego", few: "innych", many: "innych" };
+
 /**
  * Usunięcie grupy odpina ją od przepisów. Zablokowane, jeśli któryś przepis zostałby bez grupy
- * (reguła: co najmniej jedna); komunikat wymienia te przepisy.
+ * (reguła: co najmniej jedna); sprawdzenie i usunięcie są atomowe w repozytorium.
  */
 export class DeleteRecipeGroup {
-  constructor(
-    private readonly groups: RecipeGroupRepository,
-    private readonly recipes: RecipeRepository,
-  ) {}
+  constructor(private readonly groups: RecipeGroupRepository) {}
 
   async execute(rawInput: RecipeGroupIdInput): Promise<void> {
     const group = await load(this.groups, recipeGroupIdInput.parse(rawInput).groupId);
-    const members = await this.recipes.findAll({ groupId: group.id });
-    const orphans = members.filter((recipe) => !recipe.hasOtherGroupThan(group.id));
-    const names = orphans.map((r) => `„${r.name}”`).join(", ");
-    invariant(
-      orphans.length === 0,
-      orphans.length === 1
-        ? `Nie można usunąć grupy „${group.name}”: to jedyna grupa przepisu ${names}. Dodaj mu najpierw inną grupę.`
-        : `Nie można usunąć grupy „${group.name}”: to jedyna grupa przepisów ${names}. Dodaj im najpierw inną grupę.`,
+    const orphans = await this.groups.deleteKeepingRecipesGrouped(group.id);
+    if (orphans.length === 0) return;
+    const listed = orphans.slice(0, MAX_LISTED_RECIPES).map((r) => `„${r.name}”`);
+    const rest = orphans.length - listed.length;
+    const names =
+      rest > 0 ? `${listed.join(", ")} i ${formatCount(rest, OTHERS)}` : listed.join(", ");
+    throw new DomainError(
+      `Nie można usunąć grupy „${group.name}”: to jedyna grupa ${orphans.length === 1 ? "przepisu" : "przepisów"} ${names}.`,
     );
-    await this.groups.delete(group.id);
   }
 }
 

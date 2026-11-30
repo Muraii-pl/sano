@@ -6,7 +6,8 @@ export const RECIPE_GROUP_NAME_MAX_LENGTH = 50;
 /**
  * Grupa przepisów (słownik etykiet), np. „Śniadania”, „Do 450 kcal”. Przepis ma co najmniej jedną
  * grupę i może mieć kilka. Bez cyklu życia i bez ustawianej kolejności (lista po nazwie).
- * Usunięcie odpina grupę od przepisów, o ile każdy zachowa inną (`Recipe.hasOtherGroupThan`).
+ * Usunięcie odpina grupę od przepisów, o ile każdy zachowa inną
+ * (`RecipeGroupRepository.deleteKeepingRecipesGrouped`).
  */
 export class RecipeGroup {
   private constructor(
@@ -32,9 +33,4 @@ export class RecipeGroup {
   rename(name: string): RecipeGroup {
     return RecipeGroup.create({ id: this.id, name });
   }
-}
-
-/** Lista grup po nazwie (po polsku). */
-export function sortRecipeGroups(groups: readonly RecipeGroup[]): RecipeGroup[] {
-  return [...groups].sort((a, b) => a.name.localeCompare(b.name, "pl-PL"));
 }

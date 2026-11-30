@@ -4,7 +4,7 @@
 
 Zasady ogólne: ../../CLAUDE.md. Tu tylko to, co dotyczy panelu admina.
 
-- Cel MVP: dodawanie i edycja przepisów, czyli nazwy, zdjęcia, czasów, bazowej liczby porcji, kroków, wskazówek i grupy. Do tego składniki z gramaturą i miarą domową, zamienniki składników oraz słowniki produktów (makro na 100 g) i grup.
+- Cel MVP: dodawanie i edycja przepisów, czyli nazwy, zdjęcia, czasów, bazowej liczby porcji, kroków, wskazówek i grup (co najmniej jedna, może być kilka). Do tego składniki z gramaturą i miarą domową, zamienniki składników oraz słowniki produktów (makro na 100 g) i grup.
 - Osobna aplikacja Next.js i osobny kontener. Dzięki temu można ją wystawić tylko w VPN i później zabezpieczyć niezależnie od `apps/web`.
 - Bez logowania (MVP). Nie dodawaj obejść, które zakładają publiczny dostęp.
 - Zapis przez Server Actions, które wołają use case'y z `@sano/core`. Walidacja wejścia (zod) siedzi w use case'ach.

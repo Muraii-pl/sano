@@ -1,4 +1,4 @@
-import { getCore, type RecipeSummaryDto } from "@sano/core";
+import { getCore, type RecipeGroupDto, type RecipeSummaryDto } from "@sano/core";
 import { formatKcal, formatMinutes } from "@sano/core/format";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -7,7 +7,10 @@ import { connection } from "next/server";
 export async function RecipeList() {
   // Dane z bazy tylko w czasie żądania: `next build` nie łączy się z bazą.
   await connection();
-  const recipes = await getCore().listRecipes.execute();
+  const [recipes, groups] = await Promise.all([
+    getCore().listRecipes.execute(),
+    getCore().listRecipeGroups.execute(),
+  ]);
 
   if (recipes.length === 0) {
     return <p className="text-muted">Nie ma jeszcze przepisów. Dodaj pierwszy w panelu admina.</p>;
@@ -15,7 +18,7 @@ export async function RecipeList() {
 
   return (
     <div className="flex flex-col gap-8">
-      {groupByGroup(recipes).map(({ groupId, groupName, items }) => (
+      {groupByGroup(recipes, groups).map(({ groupId, groupName, items }) => (
         // id z UUID grupy: nazwa ma spacje, a aria-labelledby dzieli wartość po spacjach.
         <section key={groupId} aria-labelledby={`group-${groupId}`}>
           <h2 id={`group-${groupId}`} className="mb-1 text-xl font-bold">
@@ -61,17 +64,14 @@ function RecipeRow({ recipe }: { recipe: RecipeSummaryDto }) {
 
 export function RecipeListSkeleton() {
   return (
-    <ul
-      className="divide-line border-line divide-y border-y"
-      aria-busy="true"
-      aria-label="Wczytywanie przepisów…"
-    >
+    <div role="status" aria-busy="true" className="divide-line border-line divide-y border-y">
+      <span className="sr-only">Wczytywanie przepisów…</span>
       {[0, 1, 2].map((i) => (
-        <li key={i} className="py-3">
+        <div key={i} className="py-3">
           <div className="bg-ink-soft rounded-control h-10 animate-pulse" />
-        </li>
+        </div>
       ))}
-    </ul>
+    </div>
   );
 }
 
@@ -82,21 +82,16 @@ interface RecipeGroupSection {
 }
 
 /**
- * Sekcja dla każdej grupy; przepis z kilkoma grupami pojawia się w każdej z nich.
+ * Sekcja dla każdej niepustej grupy, w kolejności z `listRecipeGroups` (aplikacja nie sortuje sama);
+ * przepis z kilkoma grupami pojawia się w każdej z nich.
  * Lista tymczasowa: docelowo web pokazuje przepisy jednej grupy przy posiłku („Zmień przepis”).
  */
-function groupByGroup(recipes: RecipeSummaryDto[]): RecipeGroupSection[] {
-  const sections = new Map<string, RecipeGroupSection>();
-  for (const recipe of recipes) {
-    for (const group of recipe.groups) {
-      const section = sections.get(group.id) ?? {
-        groupId: group.id,
-        groupName: group.name,
-        items: [],
-      };
-      section.items.push(recipe);
-      sections.set(group.id, section);
-    }
-  }
-  return [...sections.values()].sort((a, b) => a.groupName.localeCompare(b.groupName, "pl"));
+function groupByGroup(recipes: RecipeSummaryDto[], groups: RecipeGroupDto[]): RecipeGroupSection[] {
+  return groups
+    .map((group) => ({
+      groupId: group.id,
+      groupName: group.name,
+      items: recipes.filter((recipe) => recipe.groups.some((g) => g.id === group.id)),
+    }))
+    .filter((section) => section.items.length > 0);
 }

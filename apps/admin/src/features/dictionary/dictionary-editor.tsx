@@ -1,8 +1,8 @@
 "use client";
 
 import { Button, buttonStyles, TrashIcon } from "@sano/ui";
-import { useActionState, useState } from "react";
-import { fieldError, IDLE, type FormState } from "@/features/forms/form-state";
+import { useActionState, useRef, useState } from "react";
+import { fieldError, IDLE, stateTime, type FormState } from "@/features/forms/form-state";
 import { TextField } from "@/features/forms/text-field";
 
 /**
@@ -155,7 +155,10 @@ function AddItemForm({
   );
 }
 
-/** Wiersz: zmiana nazwy, opcjonalnie kolejność, usunięcie (tylko gdy pozycja nieużywana). */
+/**
+ * Wiersz: zmiana nazwy i usunięcie (używanej pozycji tylko z `confirmDeleteUsed`).
+ * Błąd pokazujemy tylko z ostatniej operacji: zmiany nazwy pod polem, usunięcia przy koszu.
+ */
 function ItemRow({
   item,
   maxLength,
@@ -178,13 +181,21 @@ function ItemRow({
     actions.remove.bind(null, item.id),
     IDLE,
   );
-  const error =
-    renameState.status === "error"
+  const renameIsLast = stateTime(renameState) >= stateTime(deleteState);
+  const renameError =
+    renameIsLast && renameState.status === "error"
       ? (fieldError(renameState, "name") ?? renameState.error)
-      : deleteState.status === "error"
-        ? deleteState.error
-        : undefined;
+      : undefined;
+  const deleteError =
+    !renameIsLast && deleteState.status === "error" ? deleteState.error : undefined;
   const changed = name.trim() !== item.name;
+  const confirmRef = useRef<HTMLDetailsElement>(null);
+  // role="alert": fokus zostaje na przycisku usuwania, więc czytnik musi usłyszeć, że nic nie usunięto.
+  const deleteErrorText = deleteError ? (
+    <p role="alert" className="text-margin text-sm font-bold">
+      {deleteError}
+    </p>
+  ) : null;
 
   return (
     <tr className="align-top">
@@ -197,7 +208,7 @@ function ItemRow({
             hideLabel
             value={name}
             onChange={(e) => setName(e.target.value)}
-            error={error}
+            error={renameError}
             maxLength={maxLength}
             autoComplete="off"
             className="w-72"
@@ -214,48 +225,59 @@ function ItemRow({
       </td>
       <td className="py-2 pt-4 pr-4 text-right tabular-nums">{item.usageCount}</td>
       <td className="py-2 text-right">
-        <div className="flex items-start justify-end gap-1">
-          {/* Stała szerokość: kosz i napis o użyciu zajmują tyle samo miejsca. */}
-          <div className="w-28 text-right">
-            {item.usageCount > 0 && labels.confirmDeleteUsed ? (
-              <details className="relative inline-block text-left">
-                <summary
-                  className={buttonStyles({
-                    variant: "quiet",
-                    size: "sm",
-                    className: "cursor-pointer list-none [&::-webkit-details-marker]:hidden",
-                  })}
-                  aria-label={labels.deleteItem(item.name)}
-                  title={labels.deleteItem(item.name)}
-                >
-                  <TrashIcon className="text-base" />
-                </summary>
-                <div className="border-line bg-sheet rounded-control absolute right-0 z-10 mt-1 flex w-72 flex-col gap-3 border p-3 text-sm">
-                  <p>{labels.confirmDeleteUsed(item.name, item.usageCount)}</p>
+        {/* Stała szerokość: kosz i napis o użyciu zajmują tyle samo miejsca. */}
+        <div className="ml-auto w-28 text-right">
+          {item.usageCount > 0 && labels.confirmDeleteUsed ? (
+            <details ref={confirmRef} className="relative inline-block text-left">
+              <summary
+                className={buttonStyles({
+                  variant: "quiet",
+                  size: "sm",
+                  className: "cursor-pointer list-none [&::-webkit-details-marker]:hidden",
+                })}
+                aria-label={labels.deleteItem(item.name)}
+                title={labels.deleteItem(item.name)}
+              >
+                <TrashIcon className="text-base" />
+              </summary>
+              <div className="border-line bg-sheet rounded-control absolute right-0 z-10 mt-1 flex w-72 flex-col gap-3 border p-3 text-sm">
+                <p>{labels.confirmDeleteUsed(item.name, item.usageCount)}</p>
+                {deleteErrorText}
+                <div className="flex gap-2">
                   <form action={deleteAction}>
                     <Button type="submit" variant="danger" size="sm" disabled={deleting}>
                       {deleting ? "Usuwanie…" : "Tak, usuń"}
                     </Button>
                   </form>
+                  <Button
+                    variant="quiet"
+                    size="sm"
+                    onClick={() => {
+                      if (confirmRef.current) confirmRef.current.open = false;
+                    }}
+                  >
+                    Anuluj
+                  </Button>
                 </div>
-              </details>
-            ) : item.usageCount === 0 ? (
-              <form action={deleteAction}>
-                <Button
-                  type="submit"
-                  variant="quiet"
-                  size="sm"
-                  disabled={deleting}
-                  aria-label={labels.deleteItem(item.name)}
-                  title={labels.deleteItem(item.name)}
-                >
-                  <TrashIcon className="text-base" />
-                </Button>
-              </form>
-            ) : (
-              <span className="text-muted inline-block pt-2 text-sm">{labels.inUse}</span>
-            )}
-          </div>
+              </div>
+            </details>
+          ) : item.usageCount === 0 ? (
+            <form action={deleteAction}>
+              <Button
+                type="submit"
+                variant="quiet"
+                size="sm"
+                disabled={deleting}
+                aria-label={labels.deleteItem(item.name)}
+                title={labels.deleteItem(item.name)}
+              >
+                <TrashIcon className="text-base" />
+              </Button>
+              {deleteErrorText}
+            </form>
+          ) : (
+            <span className="text-muted inline-block pt-2 text-sm">{labels.inUse}</span>
+          )}
         </div>
       </td>
     </tr>

@@ -67,7 +67,8 @@ model RecipeGroup {
 }
 
 /// Przypisanie przepisu do grupy (wiele do wielu). Usunięcie przepisu albo grupy usuwa przypisanie;
-/// regułę „przepis zachowuje co najmniej jedną grupę” pilnuje domena.
+/// regułę „przepis zachowuje co najmniej jedną grupę” przy usuwaniu grupy pilnuje repozytorium
+/// (sprawdzenie i usunięcie w jednej transakcji), a przy zapisie przepisu domena.
 model RecipeGroupMember {
   recipeId String      @db.Uuid
   recipe   Recipe      @relation(fields: [recipeId], references: [id], onDelete: Cascade)

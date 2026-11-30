@@ -76,6 +76,14 @@ export class Recipe {
     return new Recipe(props);
   }
 
+  /**
+   * Odtworzenie z bazy bez niezmienników (jak `Product.restore`): przepis łamiący regułę
+   * (np. bez grupy po ręcznym wpisie) nie może wyłączyć listy w web. Pełne reguły przy zapisie.
+   */
+  static restore(props: RecipeProps): Recipe {
+    return new Recipe(props);
+  }
+
   get id(): RecipeId {
     return this.props.id;
   }
@@ -84,11 +92,6 @@ export class Recipe {
   }
   get groupIds(): readonly RecipeGroupId[] {
     return this.props.groupIds;
-  }
-
-  /** Czy po odpięciu tej grupy przepis nadal ma jakąś grupę (reguła: co najmniej jedna). */
-  hasOtherGroupThan(groupId: RecipeGroupId): boolean {
-    return this.props.groupIds.some((id) => id !== groupId);
   }
   get imageUrl(): string | undefined {
     return this.props.imageUrl;

@@ -53,7 +53,8 @@ export const recipeInclude = {
 type RecipeRecord = Prisma.RecipeGetPayload<{ include: typeof recipeInclude }>;
 
 export function toRecipe(record: RecipeRecord): Recipe {
-  return Recipe.create({
+  // `restore`: dane z bazy bez reguł zapisu (patrz Recipe.restore).
+  return Recipe.restore({
     id: record.id as RecipeId,
     name: record.name,
     groupIds: record.groups.map((g) => g.groupId as RecipeGroupId),
