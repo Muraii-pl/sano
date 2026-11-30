@@ -22,7 +22,7 @@ Admin zarządza słownikiem grup przepisów (np. „Śniadania”, „Obiady”,
   - Weryfikacja: skrypt (nazwy, przesunięcie na granicy listy).
 - [x] 3. **Core** (skrypt 18/18, wcześniejsze use case'y 53/53; `list-recipe-groups.ts` zastąpiony przez `recipe-groups.ts`): `ListRecipeGroups` z liczbą przepisów, `CreateRecipeGroup` (na końcu listy), `RenameRecipeGroup`, `MoveRecipeGroup` (góra / dół), `DeleteRecipeGroup` (tylko pusta, komunikat z `formatCount`); `ConflictError` dla zajętej nazwy; wyścigi przy usuwaniu jak w miarach. `ListRecipes` sortuje przepisy po kolejności grupy, potem po nazwie, więc web pokazuje grupy w ustawionej kolejności.
   - Weryfikacja: skrypt na bazie: lista z licznikami, dodanie, duplikat, rename i przesunięcie widoczne w `listRecipes`, usunięcie niepustej odrzucone, pustej działa; sprzątanie.
-- [ ] 4. **Admin: wspólny komponent słownika** wydzielony z `features/measures/` do `features/dictionary/`; `/miary` przepięte bez zmiany zachowania (opcjonalne przyciski ↑/↓ tylko dla grup).
+- [x] 4. **Admin: wspólny komponent słownika** (`DictionaryEditor`; etykiety to funkcje, więc każdy słownik ma mały komponent kliencki z konfiguracją, np. `MeasureUnitsEditor`; `r5a` 12/12 bez zmian w teście) wydzielony z `features/measures/` do `features/dictionary/`; `/miary` przepięte bez zmiany zachowania (opcjonalne przyciski ↑/↓ tylko dla grup).
   - Weryfikacja: test Playwright słownika miar (`r5a`) bez zmian.
 - [ ] 5. **Admin: strona `/grupy`** + link „Grupy” w nawigacji (po „Przepisy”), Server Actions w `features/recipe-groups/actions.ts`.
   - Weryfikacja: Playwright: dodanie, duplikat, zmiana nazwy i kolejności widoczne w web, usunięcie pustej, brak „Usuń” przy niepustej, ↑ wyłączone na pierwszej i ↓ na ostatniej; zrzut 1280 px.
