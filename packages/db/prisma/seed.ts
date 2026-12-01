@@ -228,6 +228,7 @@ async function main(): Promise<void> {
     await prisma.recipe.create({
       data: {
         name: r.name,
+        status: "PUBLISHED",
         groups: { create: r.groups.map((name) => ({ groupId: id(groupIds, name) })) },
         prepTimeMinutes: r.prep,
         totalTimeMinutes: r.total,

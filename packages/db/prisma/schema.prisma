@@ -79,9 +79,18 @@ model RecipeGroupMember {
   @@index([groupId])
 }
 
+/// Cykl życia przepisu: szkic → opublikowany → archiwalny (bez powrotów).
+/// Web pokazuje tylko opublikowane; archiwalny jest dostępny tylko pod bezpośrednim adresem.
+enum RecipeStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
 model Recipe {
   id               String              @id @default(uuid()) @db.Uuid
   name             String
+  status           RecipeStatus        @default(DRAFT)
   groups           RecipeGroupMember[]
   imageUrl         String?
   prepTimeMinutes  Int
