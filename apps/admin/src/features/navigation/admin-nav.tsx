@@ -4,12 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
-  { href: "/", label: "Przepisy" },
+  // Przepisy: lista pod „/”, formularze pod „/przepisy/…”.
+  { href: "/", label: "Przepisy", also: "/przepisy" },
   { href: "/grupy", label: "Grupy" },
   { href: "/produkty", label: "Produkty" },
   { href: "/miary", label: "Miary" },
   { href: "/ustawienia", label: "Ustawienia" },
-] as const;
+] satisfies readonly { href: string; label: string; also?: string }[];
+
+function isCurrent(link: { href: string; also?: string }, pathname: string): boolean {
+  if (link.also && pathname.startsWith(link.also)) return true;
+  return link.href === "/" ? pathname === "/" : pathname.startsWith(link.href);
+}
 
 /**
  * Główna nawigacja panelu. Klient tylko po to, żeby zaznaczyć bieżącą sekcję (`aria-current`).
@@ -24,9 +30,9 @@ export function AdminNavLinks({ pathname }: { pathname: string | null }) {
   return (
     <nav aria-label="Sekcje panelu">
       <ul className="flex gap-1">
-        {LINKS.map(({ href, label }) => {
-          const current =
-            pathname !== null && (href === "/" ? pathname === "/" : pathname.startsWith(href));
+        {LINKS.map((link) => {
+          const { href, label } = link;
+          const current = pathname !== null && isCurrent(link, pathname);
           return (
             <li key={href}>
               <Link

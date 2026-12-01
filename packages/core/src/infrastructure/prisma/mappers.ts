@@ -57,6 +57,9 @@ export function toRecipe(record: RecipeRecord): Recipe {
   return Recipe.restore({
     id: record.id as RecipeId,
     name: record.name,
+    status: record.status,
+    // Wersja do kontroli równoległych zapisów (patrz `RecipeRepository.save`).
+    version: record.updatedAt.toISOString(),
     groupIds: record.groups.map((g) => g.groupId as RecipeGroupId),
     imageUrl: record.imageUrl ?? undefined,
     prepTimeMinutes: record.prepTimeMinutes,

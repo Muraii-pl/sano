@@ -1,6 +1,7 @@
 "use server";
 
-import { getCore, type ProductDetailsInput } from "@sano/core";
+import { type ProductDetailsInput } from "@sano/core";
+import { getAdminCore } from "@sano/core/admin";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { toFormError } from "@/features/forms/action-result";
@@ -17,7 +18,7 @@ export async function createProductAction(
 ): Promise<FormState> {
   let id: string;
   try {
-    ({ id } = await getCore().createProduct.execute(readProductForm(formData)));
+    ({ id } = await getAdminCore().catalog.products.create.execute(readProductForm(formData)));
   } catch (error) {
     return toFormError(error);
   }
@@ -31,7 +32,10 @@ export async function updateProductAction(
   formData: FormData,
 ): Promise<FormState> {
   try {
-    await getCore().updateProduct.execute({ productId, ...readProductForm(formData) });
+    await getAdminCore().catalog.products.update.execute({
+      productId,
+      ...readProductForm(formData),
+    });
   } catch (error) {
     return toFormError(error);
   }
@@ -70,11 +74,11 @@ export async function changeProductStatusAction(
   formData: FormData,
 ): Promise<FormState> {
   const op = String(formData.get("op") ?? "");
-  const core = getCore();
+  const core = getAdminCore();
   try {
-    if (op === "publish") await core.publishProduct.execute({ productId });
-    else if (op === "archive") await core.archiveProduct.execute({ productId });
-    else if (op === "delete") await core.deleteProduct.execute({ productId });
+    if (op === "publish") await core.catalog.products.publish.execute({ productId });
+    else if (op === "archive") await core.catalog.products.archive.execute({ productId });
+    else if (op === "delete") await core.catalog.products.delete.execute({ productId });
     else return { status: "error", error: "Nieznana operacja.", fieldErrors: {}, at: Date.now() };
   } catch (error) {
     return toFormError(error);

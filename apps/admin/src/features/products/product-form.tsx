@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 import { fieldError, IDLE, type FormState } from "@/features/forms/form-state";
 import { SelectField } from "@/features/forms/select-field";
+import { submitWithoutReset } from "@/features/forms/submit-without-reset";
 import { TextField } from "@/features/forms/text-field";
 import { createProductAction, updateProductAction } from "./actions";
 
@@ -32,7 +33,12 @@ export function ProductForm({ product, limits, units, justCreated = false }: Pro
   const [state, formAction, pending] = useActionState(action, IDLE);
 
   return (
-    <form action={formAction} noValidate className="flex flex-col gap-6">
+    <form
+      action={formAction}
+      onSubmit={submitWithoutReset(formAction)}
+      noValidate
+      className="flex flex-col gap-6"
+    >
       {justCreated && state.status === "idle" ? (
         <p role="status" className="border-ink border-l-4 py-1 pl-3 font-bold">
           Dodano produkt jako szkic. Do przepisów trafi dopiero po publikacji.

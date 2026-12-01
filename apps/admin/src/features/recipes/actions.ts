@@ -1,0 +1,106 @@
+"use server";
+
+import { ValidationError, type RecipeDetailsInput } from "@sano/core";
+import { getAdminCore } from "@sano/core/admin";
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { toFormError } from "@/features/forms/action-result";
+import type { FormState } from "@/features/forms/form-state";
+
+/**
+ * Server Actions przepisów. To publiczne endpointy HTTP (admin bez logowania, tylko w VPN),
+ * więc walidacja i reguły są w use case'ach, a tutaj tylko FormData → wejście i błąd → stan.
+ */
+
+export async function createRecipeAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  let id: string;
+  try {
+    ({ id } = await getAdminCore().recipes.create.execute(readRecipeForm(formData)));
+  } catch (error) {
+    return toFormError(error);
+  }
+  // Poza try: `redirect` rzuca wyjątek sterujący, którego nie wolno złapać.
+  redirect(`/przepisy/${id}?dodano=1`);
+}
+
+export async function updateRecipeAction(
+  recipeId: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  try {
+    await getAdminCore().recipes.update.execute({
+      recipeId,
+      // Wersja wczytana przez formularz: zapis ze starej karty dostaje konflikt, nie nadpisuje.
+      version: String(formData.get("version") ?? ""),
+      ...readRecipeForm(formData),
+    });
+  } catch (error) {
+    return toFormError(error);
+  }
+  // Odśwież stronę: nowa wersja przepisu, braki do publikacji i dozwolone zmiany statusu.
+  refresh();
+  return { status: "saved", message: "Zapisano zmiany.", at: Date.now() };
+}
+
+/**
+ * Pola proste jako tekst (liczby parsuje schemat w use case'ie), kroki i wskazówki jako
+ * powtórzone pola (kolejność z formularza). Składniki z zamiennikami to zagnieżdżona lista,
+ * więc formularz wysyła je jako JSON w jednym ukrytym polu; kształt sprawdza zod w use case'ie.
+ */
+function readRecipeForm(formData: FormData): RecipeDetailsInput {
+  const text = (key: string) => String(formData.get(key) ?? "");
+  return {
+    name: text("name"),
+    groupIds: formData.getAll("groupId").map(String),
+    prepTimeMinutes: text("prepTimeMinutes"),
+    totalTimeMinutes: text("totalTimeMinutes"),
+    baseServings: text("baseServings"),
+    steps: formData.getAll("step").map(String),
+    tips: formData.getAll("tip").map(String),
+    ingredients: parseIngredients(formData.get("ingredients")),
+  };
+}
+
+function parseIngredients(raw: FormDataEntryValue | null): RecipeDetailsInput["ingredients"] {
+  // Brak pola to złe żądanie, nie pusta lista: zapis skasowałby składniki przepisu.
+  // Pustą listę formularz wysyła jawnie jako "[]".
+  if (raw === null) {
+    throw new ValidationError({
+      ingredients: "Brak listy składników w formularzu. Odśwież stronę i spróbuj ponownie.",
+    });
+  }
+  try {
+    return JSON.parse(String(raw)) as RecipeDetailsInput["ingredients"];
+  } catch {
+    // Nie zamieniamy na pustą listę: zapis skasowałby składniki przepisu.
+    throw new ValidationError({
+      ingredients: "Nie udało się odczytać składników. Odśwież stronę i spróbuj ponownie.",
+    });
+  }
+}
+
+/**
+ * Zmiana statusu przepisu: jedna akcja z polem `op` (jak przy produkcie), żeby formularze statusu
+ * miały wspólny stan. Reguły przejść (np. publikacja tylko pełnego szkicu) są w domenie.
+ */
+export async function changeRecipeStatusAction(
+  recipeId: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const op = String(formData.get("op") ?? "");
+  const core = getAdminCore();
+  try {
+    if (op === "publish") await core.recipes.publish.execute({ recipeId });
+    else if (op === "archive") await core.recipes.archive.execute({ recipeId });
+    else if (op === "delete") await core.recipes.delete.execute({ recipeId });
+    else return { status: "error", error: "Nieznana operacja.", fieldErrors: {}, at: Date.now() };
+  } catch (error) {
+    return toFormError(error);
+  }
+  if (op === "delete") redirect("/?usunieto=1");
+  refresh();
+  const message = op === "publish" ? "Opublikowano przepis." : "Zarchiwizowano przepis.";
+  return { status: "saved", message, at: Date.now() };
+}

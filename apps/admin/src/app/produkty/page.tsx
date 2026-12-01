@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ProductFilters } from "@/features/products/product-filters";
-import { parseStatusParam } from "@/features/products/product-status";
+import { parseStatusParam } from "@/features/status/status";
 import { ProductTable, ProductTableSkeleton } from "@/features/products/product-table";
 
 export const metadata: Metadata = { title: "Produkty" };

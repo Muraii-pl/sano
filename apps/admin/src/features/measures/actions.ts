@@ -1,6 +1,6 @@
 "use server";
 
-import { getCore } from "@sano/core";
+import { getAdminCore } from "@sano/core/admin";
 import { refresh } from "next/cache";
 import { toFormError } from "@/features/forms/action-result";
 import type { FormState } from "@/features/forms/form-state";
@@ -13,7 +13,7 @@ export async function createMeasureUnitAction(
 ): Promise<FormState> {
   const name = String(formData.get("name") ?? "");
   try {
-    await getCore().createMeasureUnit.execute({ name });
+    await getAdminCore().catalog.measureUnits.create.execute({ name });
   } catch (error) {
     return toFormError(error);
   }
@@ -27,7 +27,10 @@ export async function renameMeasureUnitAction(
   formData: FormData,
 ): Promise<FormState> {
   try {
-    await getCore().renameMeasureUnit.execute({ unitId, name: String(formData.get("name") ?? "") });
+    await getAdminCore().catalog.measureUnits.rename.execute({
+      unitId,
+      name: String(formData.get("name") ?? ""),
+    });
   } catch (error) {
     return toFormError(error);
   }
@@ -38,7 +41,7 @@ export async function renameMeasureUnitAction(
 /** Bez poprzedniego stanu i FormData: `useActionState` je przekaże, ale akcja potrzebuje tylko id. */
 export async function deleteMeasureUnitAction(unitId: string): Promise<FormState> {
   try {
-    await getCore().deleteMeasureUnit.execute({ unitId });
+    await getAdminCore().catalog.measureUnits.delete.execute({ unitId });
   } catch (error) {
     return toFormError(error);
   }

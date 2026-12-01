@@ -19,3 +19,14 @@ export class ConflictError extends Error {
     this.name = "ConflictError";
   }
 }
+
+/**
+ * Złe dane w konkretnych polach, wykryte po walidacji zod (np. reguła domeny zależna od katalogu:
+ * produkt zarchiwizowany, miara innego produktu). Klucze jak ścieżki zod: `ingredients.2.measureId`.
+ */
+export class ValidationError extends Error {
+  constructor(readonly fieldErrors: Readonly<Record<string, string>>) {
+    super("Popraw zaznaczone pola.");
+    this.name = "ValidationError";
+  }
+}

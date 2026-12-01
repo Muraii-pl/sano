@@ -1,4 +1,5 @@
-import { getCore, type RecipeGroupDto, type RecipeSummaryDto } from "@sano/core";
+import { type RecipeGroupDto, type RecipeSummaryDto } from "@sano/core";
+import { getWebCore } from "@sano/core/web";
 import { formatKcal, formatMinutes } from "@sano/core/format";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -8,8 +9,8 @@ export async function RecipeList() {
   // Dane z bazy tylko w czasie żądania: `next build` nie łączy się z bazą.
   await connection();
   const [recipes, groups] = await Promise.all([
-    getCore().listRecipes.execute(),
-    getCore().listRecipeGroups.execute(),
+    getWebCore().recipes.list.execute(),
+    getWebCore().recipeGroups.list.execute(),
   ]);
 
   if (recipes.length === 0) {

@@ -2,7 +2,7 @@ import { buttonStyles } from "@sano/ui";
 import Form from "next/form";
 import Link from "next/link";
 import type { ProductStatus } from "@sano/core";
-import { STATUS_OPTIONS, statusParam } from "./product-status";
+import { STATUS_OPTIONS, statusParam } from "@/features/status/status";
 
 interface ProductFiltersProps {
   query: string;

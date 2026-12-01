@@ -13,4 +13,4 @@ Zasady ogólne: ../../CLAUDE.md. Tu tylko to, co dotyczy panelu admina.
 - Zamiennik: ostrzeżenie (nie blokada), gdy jego kcal odbiega od oryginału o więcej niż próg tolerancji. Reguła porównania jest w `packages/domain` i przyjmuje próg jako parametr. Nie zaszywaj wartości w kodzie.
 - Ustawienia aplikacji (np. próg tolerancji kcal, domyślnie 10%) admin zmienia w panelu. Zapisujemy je w bazie, nie w zmiennych środowiskowych.
 - Komendy (z roota): `pnpm --filter @sano/admin dev|build|lint|typecheck`. Port 7411.
-- Dane z bazy tylko przez `getCore()` z `@sano/core`. Komponent czytający bazę: `await connection()` + `<Suspense>` w stronie.
+- Dane z bazy tylko przez `getAdminCore()` z `@sano/core/admin` (np. `getAdminCore().recipes.publish.execute(...)`). Fasady web (`@sano/core/web`) i `@sano/db` blokuje ESLint. Komponent czytający bazę: `await connection()` + `<Suspense>` w stronie.

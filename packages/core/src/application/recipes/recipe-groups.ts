@@ -9,7 +9,6 @@ import {
 import { z } from "zod";
 import { formatCount } from "../../presentation/format";
 import { ConflictError, NotFoundError } from "../errors";
-import type { RecipeGroupDto } from "./dto";
 
 /** Use case'y słownika grup przepisów (etykiety: nazwa, bez kolejności i statusu). */
 
@@ -30,17 +29,6 @@ export type RenameRecipeGroupInput = z.input<typeof renameRecipeGroupInput>;
 
 export const recipeGroupIdInput = z.object({ groupId: z.uuid() });
 export type RecipeGroupIdInput = z.input<typeof recipeGroupIdInput>;
-
-/** Grupy po nazwie, z liczbą przepisów. */
-export class ListRecipeGroups {
-  constructor(private readonly groups: RecipeGroupRepository) {}
-
-  async execute(): Promise<RecipeGroupDto[]> {
-    const groups = await this.groups.findAll();
-    const counts = await this.groups.countRecipes(groups.map((g) => g.id));
-    return groups.map((g) => ({ id: g.id, name: g.name, recipeCount: counts.get(g.id) ?? 0 }));
-  }
-}
 
 export class CreateRecipeGroup {
   constructor(private readonly groups: RecipeGroupRepository) {}

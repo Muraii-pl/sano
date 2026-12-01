@@ -1,5 +1,12 @@
-import type { Recipe, RecipeGroupId, RecipeId, RecipeRepository } from "@sano/domain";
-import type { PrismaClient } from "@sano/db";
+import {
+  type Recipe,
+  type RecipeFilter,
+  type RecipeId,
+  type RecipeRepository,
+  type RecipeStatus,
+} from "@sano/domain";
+import { Prisma, type PrismaClient } from "@sano/db";
+import { ConflictError } from "../../application/errors";
 import { recipeInclude, toRecipe } from "./mappers";
 import { sortByName } from "./sort";
 
@@ -11,11 +18,109 @@ export class PrismaRecipeRepository implements RecipeRepository {
     return record ? toRecipe(record) : null;
   }
 
-  async findAll(filter: { groupId?: RecipeGroupId } = {}): Promise<Recipe[]> {
+  async findAll(filter: RecipeFilter = {}): Promise<Recipe[]> {
+    const query = filter.query?.trim();
     const records = await this.prisma.recipe.findMany({
-      where: filter.groupId ? { groups: { some: { groupId: filter.groupId } } } : undefined,
+      where: {
+        status: filter.status,
+        name: query ? { contains: query, mode: "insensitive" } : undefined,
+        groups: filter.groupId ? { some: { groupId: filter.groupId } } : undefined,
+      },
       include: recipeInclude,
     });
     return sortByName(records.map(toRecipe), (r) => r.name);
   }
+
+  async save(recipe: Recipe, expected?: { status: RecipeStatus; version?: string }): Promise<void> {
+    const data = {
+      name: recipe.name,
+      status: recipe.status,
+      imageUrl: recipe.imageUrl ?? null,
+      prepTimeMinutes: recipe.prepTimeMinutes,
+      totalTimeMinutes: recipe.totalTimeMinutes,
+      baseServings: recipe.baseServings.value,
+      steps: [...recipe.steps],
+      tips: [...recipe.tips],
+    };
+    await this.prisma
+      .$transaction(async (tx) => {
+        const { count } = expected
+          ? await tx.recipe.updateMany({
+              where: {
+                id: recipe.id,
+                status: expected.status,
+                updatedAt: expected.version ? new Date(expected.version) : undefined,
+              },
+              data,
+            })
+          : await tx.recipe.create({ data: { id: recipe.id, ...data } }).then(() => ({ count: 1 }));
+        if (count === 0) throw changedMeanwhile();
+
+        // Grupy, składniki i zamienniki zastępujemy w całości: nic spoza przepisu nie wskazuje na
+        // ich id (plan dnia wskazuje przepis), a „usuń i wstaw” omija `@@unique([recipeId, productId])`
+        // przy zamianie produktów między wierszami. Zamienniki usuwa kaskada.
+        await tx.recipeGroupMember.deleteMany({ where: { recipeId: recipe.id } });
+        await tx.recipeGroupMember.createMany({
+          data: recipe.groupIds.map((groupId) => ({ recipeId: recipe.id, groupId })),
+        });
+        await tx.recipeIngredient.deleteMany({ where: { recipeId: recipe.id } });
+        for (const [position, ingredient] of recipe.ingredients.entries()) {
+          await tx.recipeIngredient.create({
+            data: {
+              id: ingredient.id,
+              recipeId: recipe.id,
+              position,
+              productId: ingredient.productId,
+              grams: ingredient.grams.value,
+              measureId: ingredient.measureId ?? null,
+              substitutes: {
+                create: ingredient.substitutes.map((s) => ({
+                  id: s.id,
+                  productId: s.productId,
+                  grams: s.grams.value,
+                  measureId: s.measureId ?? null,
+                })),
+              },
+            },
+          });
+        }
+      })
+      .catch((error: unknown) => {
+        // Grupa, produkt albo miara usunięte w międzyczasie (use case sprawdza je wcześniej).
+        if (isPrismaError(error, "P2003")) {
+          throw new ConflictError(
+            "Grupa, produkt albo miara zniknęły w międzyczasie. Odśwież stronę.",
+          );
+        }
+        throw error;
+      });
+  }
+
+  async changeStatus(id: RecipeId, from: RecipeStatus, to: RecipeStatus): Promise<void> {
+    // `updatedAt` zmienia się też tutaj (@updatedAt), więc formularz otwarty przed zmianą
+    // statusu dostanie przy zapisie konflikt zamiast po cichu nadpisać przepis.
+    const { count } = await this.prisma.recipe.updateMany({
+      where: { id, status: from },
+      data: { status: to },
+    });
+    if (count === 0) throw changedMeanwhile();
+  }
+
+  async delete(id: RecipeId, expectedStatus: RecipeStatus): Promise<void> {
+    // Grupy, składniki i zamienniki usuwa kaskada; plany dni dostają recipeId = null.
+    const { count } = await this.prisma.recipe.deleteMany({
+      where: { id, status: expectedStatus },
+    });
+    if (count === 0) throw changedMeanwhile();
+  }
+}
+
+function isPrismaError(error: unknown, code: string): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
+}
+
+function changedMeanwhile(): ConflictError {
+  return new ConflictError(
+    "Przepis zmienił się w międzyczasie (albo został usunięty). Odśwież stronę.",
+  );
 }

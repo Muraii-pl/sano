@@ -1,4 +1,5 @@
-import { getCore, MAX_SERVINGS, NotFoundError, ZodError, type RecipeDetailsDto } from "@sano/core";
+import { MAX_SERVINGS, NotFoundError, ZodError, type RecipeDetailsDto } from "@sano/core";
+import { getWebCore } from "@sano/core/web";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
@@ -24,7 +25,7 @@ const loadRecipeCached = cache(
     // Dane z bazy tylko w czasie żądania: `next build` nie łączy się z bazą.
     await connection();
     try {
-      return await getCore().getRecipeDetails.execute({ recipeId: id, servings });
+      return await getWebCore().recipes.details.execute({ recipeId: id, servings });
     } catch (error) {
       if (error instanceof NotFoundError || isInvalidRecipeId(error)) notFound();
       throw error;

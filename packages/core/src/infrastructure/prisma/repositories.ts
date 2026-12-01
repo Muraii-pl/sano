@@ -1,0 +1,18 @@
+import type { PrismaClient } from "@sano/db";
+import type { Repositories } from "../../application/repositories";
+import { PrismaMeasureUnitRepository } from "./prisma-measure-unit-repository";
+import { PrismaProductRepository } from "./prisma-product-repository";
+import { PrismaRecipeGroupRepository } from "./prisma-recipe-group-repository";
+import { PrismaRecipeRepository } from "./prisma-recipe-repository";
+import { PrismaSettingsRepository } from "./prisma-settings-repository";
+
+/** Implementacje portów na Prisma. Jedyne miejsce, które łączy porty z konkretnymi klasami. */
+export function createPrismaRepositories(prisma: PrismaClient): Repositories {
+  return {
+    products: new PrismaProductRepository(prisma),
+    measureUnits: new PrismaMeasureUnitRepository(prisma),
+    recipes: new PrismaRecipeRepository(prisma),
+    recipeGroups: new PrismaRecipeGroupRepository(prisma),
+    settings: new PrismaSettingsRepository(prisma),
+  };
+}

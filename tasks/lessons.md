@@ -8,6 +8,8 @@ krytyczne zamieniaj w hook/test/regułę lintera; nieaktualne usuwaj.
 
 ## Architektura / API
 
+- **Composition root dziel na konteksty domeny i fasady aplikacji, nie jeden płaski obiekt z wszystkimi use case'ami.** Dlaczego: płaski `getCore()` z 26 use case'ami ukrywał konteksty i dawał web dostęp do zapisu; użytkownik uznał go za „zbyt ogólny, bez DDD i Clean Code” (2026-11-30). Nowy use case rejestruj w module swojego kontekstu i wystawiaj tylko tej aplikacji, która go potrzebuje.
+
 - Zamienniki składników są tylko do podglądu: nie dodawaj ich wyboru ani zapisu w planie dnia. Przeliczaj je na porcje tak samo jak składniki, bo tak zdecydował właściciel produktu (2026-11-26).
 
 ## Narzędzia i środowisko
@@ -17,6 +19,8 @@ krytyczne zamieniaj w hook/test/regułę lintera; nieaktualne usuwaj.
 - Prisma 7: `migrate dev` nie generuje klienta ani nie uruchamia seeda. Po zmianie schematu odpal `pnpm db:generate` i `pnpm db:seed` z roota repo (2026-11-26).
 - Po `pnpm db:generate` zrestartuj `pnpm dev`. Działający dev trzyma stary klient Prisma (singleton), który nie zna nowych pól: np. `status` przychodzi jako `undefined` i domena rzuca „Nieznany status”. Weryfikacja curlem tuż po migracji tego nie wyłapie, jeśli kod jeszcze nowego pola nie czyta (2026-11-27).
 - Next 16 dev blokuje obce originy (`allowedDevOrigins`): testy w przeglądarce rób na `localhost`, nie `127.0.0.1`. Na `127.0.0.1` (i z telefonu po IP) router robi pełne przeładowania zamiast nawigacji klienckiej, co wygląda jak błąd aplikacji (2026-11-27).
+- Next 16 (Cache Components) po nawigacji klienckiej trzyma poprzednią stronę w DOM jako ukrytą (`<Activity>`): dwa `h1`, dwa formularze z tymi samymi polami. W Playwright zawężaj zapytania do `main:visible` i nie czekaj na `getByRole("alert")`, bo ma go też ogłaszacz trasy Next. To nie błąd aplikacji (2026-11-30).
+- React 19 resetuje formularz po akcji z `<form action>`, a kontrolowany `<select>` wraca wtedy wizualnie do wartości z pierwszego renderu (stan zostaje nowy). Formularze z `useActionState` wysyłaj przez `onSubmit={submitWithoutReset(formAction)}` (`features/forms/`), a w testach sprawdzaj wartość listy po błędzie walidacji (2026-11-30).
 
 ## Model danych
 
@@ -24,6 +28,8 @@ krytyczne zamieniaj w hook/test/regułę lintera; nieaktualne usuwaj.
 - **Grupy przepisów to etykiety: przepis może mieć kilka grup (np. ten sam przedział kalorii), a grupy nie mają ustawianej kolejności.** Nie zakładaj „jednej kategorii jak w menu”, kiedy model jest niejasny: zapytaj o przykład grupy, zanim zaprojektujesz schemat. Dlaczego: zrobiłem kolejność ↑/↓ i jedną grupę na przepis, a użytkownik po zobaczeniu `/grupy` cofnął obie decyzje (2026-11-30).
 
 ## UI
+
+- **Wartości liczone z pól formularza (makro na porcję, ostrzeżenia kcal) pokazuj na żywo, nie „po zapisie”.** Liczy domena przez klienckie wejście `@sano/core/preview`, nie kod w aplikacji. Dlaczego: przy „po zapisie” po dodaniu składnika kalorie stały w miejscu i wyglądało to na błąd (uwaga użytkownika, 2026-11-30). Propozycja „po zapisie” z pytania 3 była zgodą na skrót, którego użytkownik nie przetestował: przy wyborze między „po zapisie” a „na żywo” w formularzu domyślnie zakładaj „na żywo”.
 
 - **Makro w listach pokazuj w stałych kolumnach z etykietami (Kalorie, Białko, Tłuszcze, Węgle), nie w jednej linii ze skrótami B/T/W.** Makro składnika zawsze na 100 g. Dlaczego: linia „19 kcal, B: 1 g, T: 0 g…” małym szarym tekstem była nieczytelna (2026-11-27). Etykiety jak w makro na porcję, żeby oba miejsca czytało się tak samo. Zamienniki też tylko na 100 g, bez kcal dla danej ilości (decyzja z 2026-11-27).
 

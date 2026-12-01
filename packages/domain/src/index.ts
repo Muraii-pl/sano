@@ -28,12 +28,35 @@ export type { ProductRepository, ProductFilter, ProductUsage } from "./catalog/p
 // Recipes
 export {
   Recipe,
+  RECIPE_STATUSES,
+  RECIPE_NAME_MAX_LENGTH,
+  RECIPE_LINE_MAX_LENGTH,
+  LISTED_RECIPE_STATUS,
+  MAX_RECIPE_MINUTES,
   type RecipeProps,
+  type RecipeDetails,
+  type RecipeStatus,
   type RecipeIngredient,
   type IngredientSubstitute,
 } from "./recipes/recipe";
+export {
+  checkRecipeProducts,
+  recipePublicationIssues,
+  type RecipeProductIssue,
+} from "./recipes/recipe-products";
+export {
+  checkSubstituteKcal,
+  MIN_SUBSTITUTE_KCAL_DIFFERENCE,
+  type SubstituteKcal,
+  type KcalAmount,
+} from "./recipes/substitute-kcal";
+export { nutritionPerServing, type NutritionLine } from "./recipes/nutrition-preview";
 export { RecipeGroup, RECIPE_GROUP_NAME_MAX_LENGTH } from "./recipes/recipe-group";
-export type { RecipeRepository, RecipeGroupRepository } from "./recipes/recipe-repository";
+export type {
+  RecipeRepository,
+  RecipeGroupRepository,
+  RecipeFilter,
+} from "./recipes/recipe-repository";
 export {
   scaleRecipe,
   type ScaledRecipe,

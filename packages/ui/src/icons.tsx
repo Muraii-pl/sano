@@ -33,3 +33,13 @@ export function TrashIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   );
 }
+
+/** Trójkąt z wykrzyknikiem: ostrzeżenie (zawsze z tekstem obok, sama ikona nic nie mówi). */
+export function WarningIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3 2 21h20L12 3z" />
+      <path d="M12 10v5M12 18h.01" />
+    </Icon>
+  );
+}

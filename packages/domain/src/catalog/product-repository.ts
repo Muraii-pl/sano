@@ -29,6 +29,11 @@ export interface ProductRepository {
    * status odczytany przed zmianą (inaczej konflikt), więc równoległy zapis nie cofnie publikacji.
    */
   save(product: Product, expectedStatus?: ProductStatus): Promise<void>;
+  /**
+   * Sama zmiana statusu (bez treści), tylko jeśli w bazie nadal jest `from` (inaczej konflikt).
+   * O tym, czy przejście jest dozwolone, decyduje wcześniej domena.
+   */
+  changeStatus(id: ProductId, from: ProductStatus, to: ProductStatus): Promise<void>;
   /** Usunięcie, tylko jeśli w bazie nadal ma podany status (inaczej konflikt). */
   delete(id: ProductId, expectedStatus: ProductStatus): Promise<void>;
   /** Przepisy używające produktu, posortowane po nazwie. */

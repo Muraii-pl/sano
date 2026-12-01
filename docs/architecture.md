@@ -6,15 +6,15 @@ Monorepo w jednym stacku: Next.js (App Router) + TypeScript, bez osobnego backen
 
 ## Moduły
 
-| Katalog                             | Odpowiedzialność                                                                                                                            |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`                          | Next.js PWA: plan dnia, wybór przepisu do posiłku, szczegóły przepisu z podglądem zamienników                                               |
-| `apps/admin`                        | Next.js: CRUD przepisów, składników (produktów), zamienników i grup; upload zdjęć. MVP bez logowania                                        |
-| `packages/core`                     | Wspólny backend: use case'y (application), repozytoria Prisma (infrastructure), composition root `getCore()`, formatery `@sano/core/format` |
-| `packages/domain`                   | Domena DDD: konteksty catalog, recipes, meal-planning; value objects; serwis `scaleRecipe`; porty repozytoriów                              |
-| `packages/db`                       | Schemat Prisma, migracje, klient, seed                                                                                                      |
-| `packages/ui`                       | Wspólny theme (tokeny Tailwind 4, fonty) i komponenty bez stanu; ADR 003                                                                    |
-| `docker-compose.yml` + `Dockerfile` | Kontenery: postgres, migrate, web, admin                                                                                                    |
+| Katalog                             | Odpowiedzialność                                                                                                                                                                                                     |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`                          | Next.js PWA: plan dnia, wybór przepisu do posiłku, szczegóły przepisu z podglądem zamienników                                                                                                                        |
+| `apps/admin`                        | Next.js: CRUD przepisów, składników (produktów), zamienników i grup; upload zdjęć. MVP bez logowania                                                                                                                 |
+| `packages/core`                     | Wspólny backend: use case'y w modułach kontekstów (application), repozytoria Prisma (infrastructure), fasady `@sano/core/web` i `@sano/core/admin` (ADR 004), `@sano/core/format` i `@sano/core/preview` dla klienta |
+| `packages/domain`                   | Domena DDD: konteksty catalog, recipes, meal-planning; value objects; serwis `scaleRecipe`; porty repozytoriów                                                                                                       |
+| `packages/db`                       | Schemat Prisma, migracje, klient, seed                                                                                                                                                                               |
+| `packages/ui`                       | Wspólny theme (tokeny Tailwind 4, fonty) i komponenty bez stanu; ADR 003                                                                                                                                             |
+| `docker-compose.yml` + `Dockerfile` | Kontenery: postgres, migrate, web, admin                                                                                                                                                                             |
 
 ## Model domeny (wstępny)
 
@@ -26,12 +26,16 @@ Wyprowadzony z wymagań i zrzutów w `docs/reference/screens/`. Nazwy encji mog�
   - **Odczyt a zapis:** pełne reguły sprawdzamy przy tworzeniu i edycji (`Product.create`). Produkt odczytany z bazy (`Product.restore`) przechodzi tylko twarde sprawdzenia (znany status, nieujemne wartości), żeby zaostrzenie reguły albo ręczny wpis w bazie nie wyłączył web.
   - **Równoległe zapisy:** zmiana istniejącego produktu zapisuje się tylko wtedy, gdy w bazie ma nadal status odczytany przed zmianą (inaczej „odśwież stronę”), więc równoległa edycja nie cofnie publikacji.
 - **MeasureUnit (słownik miar, decyzja 2026-11-30)**: sama nazwa miary domowej (sztuka, łyżka, szklanka). Miara produktu (`HouseholdMeasure`) wskazuje pozycję słownika i ma własną wagę, bo waga zależy od produktu (łyżka mąki ≠ łyżka oleju). Zmiana nazwy w słowniku działa od razu we wszystkich produktach i przepisach; usunąć można tylko nieużywaną.
-- **Recipe (przepis)**: nazwa, zdjęcie, czas przygotowania, czas łączny, **bazowa liczba porcji**, kroki (lista, z prostym formatowaniem), wskazówki, **co najmniej jedna grupa**, ocena.
+- **Recipe (przepis)**: nazwa, zdjęcie, czas przygotowania, czas łączny, **bazowa liczba porcji**, kroki (lista, zwykły tekst: decyzja 2026-11-30), wskazówki, **co najmniej jedna grupa**, ocena.
+  - **Cykl życia (decyzja 2026-11-30), tylko do przodu:** `DRAFT` → `PUBLISHED` → `ARCHIVED`. Szkic może być niepełny, jest niewidoczny w web (ekran przepisu daje 404) i tylko jego można usunąć. Publikacja wymaga co najmniej jednego składnika i jednego kroku. Opublikowany **można edytować** (inaczej niż produkt), ale musi zostać pełny. Archiwalny jest tylko do odczytu, nie ma go na listach w web (lista, „Zmień przepis”), ale otwiera się pod bezpośrednim adresem (stare plany dni). Istniejące przepisy po migracji `recipe_status` są opublikowane.
+  - **Reguły zapisu (`Recipe.create`):** nazwa 1–100 znaków, czasy całkowite 0–1440 min, łączny ≥ przygotowania, porcje 1–20, kroki i wskazówki niepuste, gramy > 0, produkt najwyżej raz jako składnik, zamiennik inny niż jego składnik i najwyżej raz przy nim. Produkt może być jednocześnie składnikiem i zamiennikiem innego składnika (decyzja 2026-11-30).
+  - **Reguły zależne od katalogu (`checkRecipeProducts`):** nowy w przepisie produkt musi być opublikowany; archiwalny (albo szkic) zostaje tylko w swojej dotychczasowej roli (składnik, jeśli był składnikiem; zamiennik tego samego składnika), żeby edycja nie wymuszała wymiany, ale produkt nie trafiał w nowe miejsca. Miara musi należeć do produktu z tego samego wiersza. Naruszenia mają ścieżki pól (`ingredients.2.measureId`), więc formularz pokazuje je przy wierszu.
+  - **Zapis agregatu:** grupy, składniki i zamienniki zastępowane w całości w jednej transakcji (nic spoza przepisu nie wskazuje na ich id; omija to `@@unique([recipeId, productId])` przy zamianie produktów między wierszami). Formularz zawsze wysyła pełną listę składników. Równoległe zapisy jak przy produkcie: zmiana tylko przy niezmienionym statusie.
 - **RecipeGroup (grupa przepisów, decyzja 2026-11-30)**: słownik **etykiet**, np. „Śniadania”, „Obiady”, „Do 450 kcal”. Przepis ma co najmniej jedną grupę i może mieć kilka (tabela `RecipeGroupMember`), bo np. dzieli przedział kalorii z innymi przepisami. Grupy bez statusu i bez ustawianej kolejności (lista po nazwie). Zmiana nazwy działa od razu w web. Usunięcie grupy odpina ją od przepisów, ale tylko wtedy, gdy każdy przepis zachowa inną grupę.
   - **Rola w web:** web nie ma ogólnej listy przepisów (obecna jest tymczasowa). Ekran główny to menu dnia użytkownika z posiłkami; posiłek ma (konfigurowalną per użytkownik) grupę, a „Zmień przepis” pokazuje przepisy z tej grupy.
 - **RecipeIngredient**: przepis × produkt, ilość w gramach dla bazowej liczby porcji i opcjonalnie miara domowa do wyświetlania (np. `2 x sztuka (320 g)`).
-- **IngredientSubstitute (zamiennik)**: dla danego RecipeIngredient lista alternatywnych produktów z własną gramaturą (np. oliwa 10 g → olej rzepakowy 10 g; chleb żytni 60 g → chleb bezglutenowy 50 g). Zamiennik może mieć inną wagę niż oryginał i własną miarę domową. **Tylko do podglądu**: użytkownik go nie wybiera i nie wpływa on na makro przepisu. Gramatura zamiennika jest dobierana tak, żeby jego makro (głównie kcal) było zbliżone do oryginału. Admin wpisuje ją ręcznie i dostaje ostrzeżenie, gdy kcal zamiennika odbiega od oryginału o więcej niż próg tolerancji. Próg to ustawienie aplikacji (domyślnie 10%), które admin zmienia w panelu.
-- **AppSettings (ustawienia aplikacji)**: wartości konfiguracyjne edytowane w panelu admina i trzymane w bazie jako klucz–wartość (`AppSetting`). Każde ustawienie ma wartość domyślną w kodzie (`DEFAULT_APP_SETTINGS` w domenie), więc brak wiersza = wartość domyślna, a nowe ustawienie nie wymaga migracji. Dziś: próg ostrzeżenia kcal produktów (domyślnie 15%); następne: próg kcal zamienników (domyślnie 10%).
+- **IngredientSubstitute (zamiennik)**: dla danego RecipeIngredient lista alternatywnych produktów z własną gramaturą (np. oliwa 10 g → olej rzepakowy 10 g; chleb żytni 60 g → chleb bezglutenowy 50 g). Zamiennik może mieć inną wagę niż oryginał i własną miarę domową. **Tylko do podglądu**: użytkownik go nie wybiera i nie wpływa on na makro przepisu. Gramatura zamiennika jest dobierana tak, żeby jego makro (głównie kcal) było zbliżone do oryginału. Admin wpisuje ją ręcznie i dostaje ostrzeżenie (`checkSubstituteKcal`), gdy kcal zamiennika dla jego gramów odbiega od kcal składnika dla jego gramów o więcej niż próg tolerancji; różnic poniżej 10 kcal nie zgłaszamy (procent przy małych ilościach nic nie mówi). Próg to ustawienie aplikacji (domyślnie 10%), które admin zmienia w panelu.
+- **AppSettings (ustawienia aplikacji)**: wartości konfiguracyjne edytowane w panelu admina i trzymane w bazie jako klucz–wartość (`AppSetting`). Każde ustawienie ma wartość domyślną w kodzie (`DEFAULT_APP_SETTINGS` w domenie), więc brak wiersza = wartość domyślna, a nowe ustawienie nie wymaga migracji. Dziś: próg ostrzeżenia kcal produktów (domyślnie 15%) i próg kcal zamienników (domyślnie 10%).
 - **DayPlan (plan dnia)**: użytkownik × data, liczba posiłków w dniu. Suma kcal porównywana z dziennym celem kcal.
 - **MealSlot (posiłek)**: pozycja w dniu (Posiłek 1..N), **pora** (godzina, przedział od–do albo „dowolna pora dnia”), wybrany przepis, **liczba porcji**, **stan** (zaplanowany / zjedzony / pominięty). „Spożyte kcal” liczymy tylko z posiłków zjedzonych.
 - **Dzienny cel kcal**: jedna wartość (MVP bez użytkowników), ustawiana w aplikacji. Miejsce przechowywania do ustalenia przy planowaniu.
@@ -44,14 +48,31 @@ Wyprowadzony z wymagań i zrzutów w `docs/reference/screens/`. Nazwy encji mog�
 - Gramy po przeliczeniu: `gramy_bazowe × porcje / porcje_bazowe`.
 - Miara domowa: `gramy / waga_miary`, zaokrąglona do czytelnej wartości (np. 0,5; 1; 1,5). Gramy w nawiasie pokazujemy zawsze.
 - Makro posiłku liczymy z gramów każdego składnika: `wartość_na_100g × gramy / 100`, a potem sumujemy. Zamienniki nie wchodzą do sumy.
-- Zamienniki przeliczamy tą samą regułą co składniki (gramy, miara domowa, makro dla danej ilości), żeby podgląd pokazywał ilości dla wybranej liczby porcji. Na ekranie przepisu makro składników i zamienników pokazujemy **na 100 g** (decyzja z 2026-11-27): porównanie zamiennika z oryginałem odbywa się na 100 g. Makro dla danej ilości jest w DTO (`AmountDto.nutrition`) i służy np. ostrzeżeniu w adminie.
+- Zamienniki przeliczamy tą samą regułą co składniki (gramy, miara domowa, makro dla danej ilości), żeby podgląd pokazywał ilości dla wybranej liczby porcji. Na ekranie przepisu makro składników i zamienników pokazujemy **na 100 g** (decyzja z 2026-11-27): porównanie zamiennika z oryginałem odbywa się na 100 g. Ostrzeżenie kcal zamiennika w adminie liczy `checkSubstituteKcal` z wartości na 100 g i gramów obu wierszy.
 - Na ekranie przepisu pokazujemy makro **na jedną porcję**.
+- **Podgląd w formularzu admina (decyzja 2026-11-30): na żywo**, w trakcie edycji. Te same reguły domeny (`nutritionPerServing`, `checkSubstituteKcal`) przez klienckie wejście `@sano/core/preview`, które tylko zamienia tekst z pól na liczby. Niepełne wiersze są pomijane z informacją.
 - Zaokrąglamy dopiero przy wyświetlaniu, nigdy w trakcie obliczeń.
 
 ## Przepływ danych
 
-- Odczyt: Server Component → `packages/db` → PostgreSQL. Obliczenia przez `packages/domain`.
-- Zapis: formularz / komponent kliencki → Server Action → walidacja → `packages/db`.
+Osobnego serwisu API nie ma (ADR 001). Każda aplikacja to jeden proces Next.js (w Dockerze `node server.js`), który renderuje strony i obsługuje Server Actions. Backend to `packages/core` uruchamiany wewnątrz tego procesu:
+
+```
+przeglądarka: komponenty klienckie (formularze, edytor składników)
+   │            podgląd na żywo: @sano/core/preview → domena (bez danych z bazy)
+   │  HTML (Server Components) / POST (Server Action)
+   ▼
+serwer Next.js (apps/web, apps/admin): strona albo akcja, tylko wejście/wyjście
+   │  getWebCore() / getAdminCore()   ← fasada aplikacji (ADR 004)
+   ▼
+packages/core: moduły kontekstów → use case'y (zod) → porty repozytoriów
+   │                                     │
+   ▼                                     ▼
+packages/domain (reguły, przeliczenia)   infrastructure/prisma → PostgreSQL
+```
+
+- Odczyt: Server Component → fasada → use case → repozytorium → PostgreSQL. Obliczenia przez `packages/domain`.
+- Zapis: formularz / komponent kliencki → Server Action (publiczny endpoint `POST`) → fasada → use case (walidacja zod, reguły domeny) → repozytorium.
 - Route Handlers (`app/api/*`) tylko tam, gdzie potrzebny jest zwykły endpoint HTTP (np. upload zdjęć, dane dla service workera).
 - Admin to osobna aplikacja i osobny kontener, więc da się go zabezpieczyć niezależnie od web.
   TODO: autoryzacja (użytkownicy i admin), strategia cache/offline w PWA.

@@ -1,8 +1,9 @@
-import { getCore, type ProductStatus } from "@sano/core";
+import { type ProductStatus } from "@sano/core";
+import { getAdminCore } from "@sano/core/admin";
 import { formatGrams, formatKcal, formatMacroPrecise } from "@sano/core/format";
 import Link from "next/link";
 import { connection } from "next/server";
-import { StatusBadge } from "./status-badge";
+import { StatusBadge } from "@/features/status/status-badge";
 
 interface ProductTableProps {
   query: string;
@@ -12,7 +13,7 @@ interface ProductTableProps {
 /** Tabela produktów z filtrem z adresu. Czytana przy każdym żądaniu (`connection()`). */
 export async function ProductTable({ query, status }: ProductTableProps) {
   await connection();
-  const products = await getCore().listProducts.execute({ query, status });
+  const products = await getAdminCore().catalog.products.list.execute({ query, status });
   const filtered = query !== "" || status !== undefined;
 
   if (products.length === 0) {

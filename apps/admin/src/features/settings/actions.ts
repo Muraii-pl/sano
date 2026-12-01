@@ -1,6 +1,6 @@
 "use server";
 
-import { getCore } from "@sano/core";
+import { getAdminCore } from "@sano/core/admin";
 import { refresh } from "next/cache";
 import { toFormError } from "@/features/forms/action-result";
 import type { FormState } from "@/features/forms/form-state";
@@ -11,8 +11,9 @@ export async function updateSettingsAction(
   formData: FormData,
 ): Promise<FormState> {
   try {
-    await getCore().updateSettings.execute({
+    await getAdminCore().settings.update.execute({
       productKcalTolerancePercent: String(formData.get("productKcalTolerancePercent") ?? ""),
+      substituteKcalTolerancePercent: String(formData.get("substituteKcalTolerancePercent") ?? ""),
     });
   } catch (error) {
     return toFormError(error);

@@ -20,7 +20,10 @@ export const getRecipeDetailsInput = z.object({
 });
 export type GetRecipeDetailsInput = z.input<typeof getRecipeDetailsInput>;
 
-/** Use case: szczegóły przepisu przeliczone na wybraną liczbę porcji. */
+/**
+ * Use case aplikacji: szczegóły przepisu przeliczone na wybraną liczbę porcji. Szkic jest „nie
+ * istnieje” (nie może wyciec pod zgadniętym adresem); archiwalny się otwiera (stare plany dni).
+ */
 export class GetRecipeDetails {
   constructor(
     private readonly recipes: RecipeRepository,
@@ -31,7 +34,7 @@ export class GetRecipeDetails {
   async execute(rawInput: GetRecipeDetailsInput): Promise<RecipeDetailsDto> {
     const input = getRecipeDetailsInput.parse(rawInput);
     const recipe = await this.recipes.findById(input.recipeId as RecipeId);
-    if (!recipe) throw new NotFoundError("Przepis", input.recipeId);
+    if (!recipe || !recipe.isViewableInApp()) throw new NotFoundError("Przepis", input.recipeId);
 
     const [products, groups] = await Promise.all([
       loadProductsFor([recipe], this.products),
@@ -71,6 +74,5 @@ function toAmountDto(amount: ScaledAmount): AmountDto {
         ? { name: amount.measure.name, quantity: amount.measureQuantity }
         : undefined,
     nutritionPer100g: { ...amount.product.nutritionPer100g },
-    nutrition: { ...amount.nutrition },
   };
 }

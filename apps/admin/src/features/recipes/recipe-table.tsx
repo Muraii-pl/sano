@@ -1,23 +1,46 @@
-import { getCore } from "@sano/core";
+import { type RecipeStatus } from "@sano/core";
+import { getAdminCore } from "@sano/core/admin";
 import { formatKcal, formatMacro, formatMinutes } from "@sano/core/format";
+import { WarningIcon } from "@sano/ui";
+import Link from "next/link";
 import { connection } from "next/server";
+import { StatusBadge } from "@/features/status/status-badge";
 
-/** Tabela wszystkich przepisów. Czytana przy każdym żądaniu, `next build` nie łączy się z bazą. */
-export async function RecipeTable() {
+interface RecipeTableProps {
+  query: string;
+  status?: RecipeStatus;
+  groupId?: string;
+}
+
+/** Tabela przepisów (wszystkie statusy) z filtrem z adresu. Czytana przy każdym żądaniu. */
+export async function RecipeTable({ query, status, groupId }: RecipeTableProps) {
   await connection();
-  const recipes = await getCore().listRecipes.execute();
+  const recipes = await getAdminCore().recipes.list.execute({ query, status, groupId });
+  const filtered = query !== "" || status !== undefined || groupId !== undefined;
 
   if (recipes.length === 0) {
-    return <p className="text-muted">Nie ma jeszcze przepisów.</p>;
+    return (
+      <p className="text-muted">
+        {filtered ? "Żaden przepis nie pasuje do filtrów." : "Nie ma jeszcze przepisów."}
+      </p>
+    );
   }
 
   return (
     <table className="w-full border-collapse text-left text-sm">
-      <caption className="sr-only">Przepisy z kcal i makroskładnikami na porcję</caption>
+      <caption className="text-muted mb-2 text-left">
+        {filtered
+          ? `Pasujące przepisy: ${recipes.length}`
+          : `Wszystkie przepisy: ${recipes.length}`}
+        . Wartości odżywcze na porcję.
+      </caption>
       <thead className="border-graphite text-muted border-b-2">
         <tr>
           <th scope="col" className="py-2 pr-4 font-bold">
             Nazwa
+          </th>
+          <th scope="col" className="py-2 pr-4 font-bold">
+            Status
           </th>
           <th scope="col" className="py-2 pr-4 font-bold">
             Grupy
@@ -26,10 +49,19 @@ export async function RecipeTable() {
             Czas
           </th>
           <th scope="col" className="py-2 pr-4 text-right font-bold">
-            kcal / porcja
+            Składniki
+          </th>
+          <th scope="col" className="py-2 pr-4 text-right font-bold">
+            Kalorie
+          </th>
+          <th scope="col" className="py-2 pr-4 text-right font-bold">
+            Białko
+          </th>
+          <th scope="col" className="py-2 pr-4 text-right font-bold">
+            Tłuszcze
           </th>
           <th scope="col" className="py-2 text-right font-bold">
-            B / T / W
+            Węglowodany
           </th>
         </tr>
       </thead>
@@ -37,14 +69,34 @@ export async function RecipeTable() {
         {recipes.map((recipe) => {
           const n = recipe.nutritionPerServing;
           return (
-            <tr key={recipe.id}>
-              <td className="py-2 pr-4 font-bold">{recipe.name}</td>
-              <td className="py-2 pr-4">{recipe.groups.map((g) => g.name).join(", ")}</td>
-              <td className="py-2 pr-4 text-right">{formatMinutes(recipe.totalTimeMinutes)}</td>
-              <td className="py-2 pr-4 text-right">{formatKcal(n.kcal)}</td>
-              <td className="py-2 text-right">
-                {formatMacro(n.protein)} / {formatMacro(n.fat)} / {formatMacro(n.carbs)}
+            <tr key={recipe.id} className="hover:bg-ink-soft">
+              <th scope="row" className="py-2 pr-4 font-bold">
+                <Link
+                  href={`/przepisy/${recipe.id}`}
+                  className="text-ink underline-offset-4 hover:underline"
+                >
+                  {recipe.name}
+                </Link>
+              </th>
+              <td className="py-2 pr-4">
+                <StatusBadge status={recipe.status} />
+                {/* Poza nagłówkiem wiersza: czytnik nie dokleja tego tekstu do każdej komórki. */}
+                {recipe.hasArchivedProduct ? (
+                  <span className="text-margin mt-0.5 flex items-center gap-1 text-xs whitespace-nowrap">
+                    <WarningIcon className="shrink-0" />
+                    Ma archiwalny produkt
+                  </span>
+                ) : null}
               </td>
+              <td className="py-2 pr-4">{recipe.groups.map((g) => g.name).join(", ")}</td>
+              <td className="py-2 pr-4 text-right tabular-nums">
+                {formatMinutes(recipe.totalTimeMinutes)}
+              </td>
+              <td className="py-2 pr-4 text-right tabular-nums">{recipe.ingredientCount}</td>
+              <td className="py-2 pr-4 text-right tabular-nums">{formatKcal(n.kcal)}</td>
+              <td className="py-2 pr-4 text-right tabular-nums">{formatMacro(n.protein)}</td>
+              <td className="py-2 pr-4 text-right tabular-nums">{formatMacro(n.fat)}</td>
+              <td className="py-2 text-right tabular-nums">{formatMacro(n.carbs)}</td>
             </tr>
           );
         })}

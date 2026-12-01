@@ -1,4 +1,5 @@
 import {
+  LISTED_RECIPE_STATUS,
   scaleRecipe,
   type ProductRepository,
   type RecipeGroupId,
@@ -14,7 +15,10 @@ export const listRecipesInput = z.object({
 });
 export type ListRecipesInput = z.input<typeof listRecipesInput>;
 
-/** Use case: przepisy (wszystkie albo z jednej grupy, np. do „Zmień przepis”) z makro na porcję, po nazwie. */
+/**
+ * Use case aplikacji: opublikowane przepisy (wszystkie albo z jednej grupy, np. do „Zmień przepis”)
+ * z makro na porcję, po nazwie. Szkice i archiwalne nie trafiają na listy. Admin: `ListRecipesForAdmin`.
+ */
 export class ListRecipes {
   constructor(
     private readonly recipes: RecipeRepository,
@@ -25,7 +29,10 @@ export class ListRecipes {
   async execute(rawInput: ListRecipesInput = {}): Promise<RecipeSummaryDto[]> {
     const input = listRecipesInput.parse(rawInput);
     const [recipes, groups] = await Promise.all([
-      this.recipes.findAll({ groupId: input.groupId as RecipeGroupId | undefined }),
+      this.recipes.findAll({
+        status: LISTED_RECIPE_STATUS,
+        groupId: input.groupId as RecipeGroupId | undefined,
+      }),
       this.groups.findAll(),
     ]);
     const products = await loadProductsFor(recipes, this.products);

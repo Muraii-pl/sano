@@ -12,16 +12,21 @@ export class GetSettings {
   }
 }
 
-export const updateSettingsInput = z.object({
-  // Pusty tekst nie może po cichu stać się zerem (jak przy `z.coerce`).
-  productKcalTolerancePercent: z.preprocess(
+// Pusty tekst nie może po cichu stać się zerem (jak przy `z.coerce`).
+function percent(example: string) {
+  return z.preprocess(
     parseDecimal,
     z
-      .number({ error: numberError("Próg", "15") })
+      .number({ error: numberError("Próg", example) })
       .int("Próg: podaj liczbę całkowitą")
       .min(0, "Próg: od 0 do 100%")
       .max(100, "Próg: od 0 do 100%"),
-  ),
+  );
+}
+
+export const updateSettingsInput = z.object({
+  productKcalTolerancePercent: percent("15"),
+  substituteKcalTolerancePercent: percent("10"),
 });
 export type UpdateSettingsInput = z.input<typeof updateSettingsInput>;
 

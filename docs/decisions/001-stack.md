@@ -1,6 +1,6 @@
 # 001. Stack: monorepo Next.js + PostgreSQL
 
-- Status: przyjęta
+- Status: przyjęta (struktura `packages/core` uzupełniona przez ADR 004)
 - Data: 2026-11-26
 
 ## Kontekst

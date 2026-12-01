@@ -1,4 +1,5 @@
-import { getCore, type ProductDetailsDto } from "@sano/core";
+import { type ProductDetailsDto } from "@sano/core";
+import { getAdminCore } from "@sano/core/admin";
 import { formatGrams, formatKcal, formatMacroPrecise, formatPercent } from "@sano/core/format";
 import { MAIN_CONTENT_ID, NotebookHeader } from "@sano/ui";
 import Link from "next/link";
@@ -8,7 +9,7 @@ import { PRODUCT_FORM_LIMITS } from "./form-limits";
 import { loadProduct } from "./load-product";
 import { ProductForm } from "./product-form";
 import { ProductStatusActions } from "./product-status-actions";
-import { StatusBadge } from "./status-badge";
+import { StatusBadge } from "@/features/status/status-badge";
 
 interface ProductDetailsProps {
   id: string;
@@ -21,7 +22,7 @@ export async function ProductDetails({ id, justCreated }: ProductDetailsProps) {
   await connection();
   const product = await loadProduct(id);
   // Słownik miar tylko dla formularza (szkic); opublikowany i archiwalny są tylko do odczytu.
-  const units = product.can.edit ? await getCore().listMeasureUnits.execute() : [];
+  const units = product.can.edit ? await getAdminCore().catalog.measureUnits.list.execute() : [];
   return (
     <>
       <NotebookHeader
@@ -130,8 +131,12 @@ function ProductUsages({ product }: { product: ProductDetailsDto }) {
         <ul className="divide-line border-line max-w-xl divide-y border-y">
           {product.usages.map((usage) => (
             <li key={usage.recipeId} className="flex justify-between gap-4 py-2">
-              {/* TODO(CRUD przepisów): link do edycji przepisu w adminie. */}
-              <span>{usage.recipeName}</span>
+              <Link
+                href={`/przepisy/${usage.recipeId}`}
+                className="text-ink font-bold underline-offset-4 hover:underline"
+              >
+                {usage.recipeName}
+              </Link>
               <span className="text-muted text-sm">{usageLabel(usage)}</span>
             </li>
           ))}

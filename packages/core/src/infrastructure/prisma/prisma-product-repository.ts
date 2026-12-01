@@ -90,6 +90,14 @@ export class PrismaProductRepository implements ProductRepository {
     });
   }
 
+  async changeStatus(id: ProductId, from: ProductStatus, to: ProductStatus): Promise<void> {
+    const { count } = await this.prisma.product.updateMany({
+      where: { id, status: from },
+      data: { status: to },
+    });
+    if (count === 0) throw changedMeanwhile();
+  }
+
   async delete(id: ProductId, expectedStatus: ProductStatus): Promise<void> {
     // Miary usuwa kaskada. Produkt użyty w przepisie blokuje `onDelete: Restrict`.
     const { count } = await this.prisma.product

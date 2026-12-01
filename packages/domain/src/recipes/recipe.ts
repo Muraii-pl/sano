@@ -22,7 +22,10 @@ export interface IngredientSubstitute {
   readonly measureId?: HouseholdMeasureId;
 }
 
-/** Składnik przepisu, gramatura podana dla bazowej liczby porcji przepisu. */
+/**
+ * Składnik przepisu, gramatura podana dla bazowej liczby porcji przepisu.
+ * Kolejność składników w przepisie to kolejność w tablicy.
+ */
 export interface RecipeIngredient {
   readonly id: RecipeIngredientId;
   readonly productId: ProductId;
@@ -32,8 +35,27 @@ export interface RecipeIngredient {
   readonly substitutes: readonly IngredientSubstitute[];
 }
 
-export interface RecipeProps {
-  readonly id: RecipeId;
+/**
+ * Cykl życia przepisu, tylko do przodu: szkic → opublikowany → archiwalny.
+ * - Szkic: edytowalny, może być niepełny, niewidoczny w aplikacji, jedyny, który można usunąć.
+ * - Opublikowany: widoczny w aplikacji, nadal edytowalny (poprawki treści), ale musi pozostać pełny.
+ * - Archiwalny: tylko do odczytu, nie ma go na listach, ale otwiera się pod bezpośrednim adresem
+ *   (stare plany dni). Bez powrotu.
+ */
+export const RECIPE_STATUSES = ["DRAFT", "PUBLISHED", "ARCHIVED"] as const;
+export type RecipeStatus = (typeof RECIPE_STATUSES)[number];
+
+/** Jedyny status widoczny na listach w aplikacji (lista, „Zmień przepis”). */
+export const LISTED_RECIPE_STATUS: RecipeStatus = "PUBLISHED";
+
+export const RECIPE_NAME_MAX_LENGTH = 100;
+/** Najdłuższy krok albo wskazówka (znaki). */
+export const RECIPE_LINE_MAX_LENGTH = 1000;
+/** Najdłuższy czas przygotowania i łączny: doba w minutach. */
+export const MAX_RECIPE_MINUTES = 24 * 60;
+
+/** Pola, które admin ustawia w formularzu (bez id i statusu). */
+export interface RecipeDetails {
   readonly name: string;
   /** Co najmniej jedna grupa (etykiety, bez kolejności). */
   readonly groupIds: readonly RecipeGroupId[];
@@ -46,46 +68,60 @@ export interface RecipeProps {
   readonly tips: readonly string[];
 }
 
-/** Agregat: przepis wraz ze składnikami i ich zamiennikami. */
+export interface RecipeProps extends RecipeDetails {
+  readonly id: RecipeId;
+  readonly status: RecipeStatus;
+  /**
+   * Znacznik zapisanej wersji (z bazy) do kontroli równoległych zapisów: zapis przechodzi tylko,
+   * jeśli w bazie nadal jest ta wersja. Nieprzezroczysty dla domeny; brak = przepis jeszcze niezapisany.
+   */
+  readonly version?: string;
+}
+
+/** Agregat: przepis wraz ze składnikami i ich zamiennikami. Niemutowalny: zmiany zwracają nowy obiekt. */
 export class Recipe {
   private constructor(private readonly props: RecipeProps) {}
 
+  /**
+   * Przepis z pełnym sprawdzeniem niezmienników zapisu. Opublikowany musi spełniać też wymagania
+   * publikacji (`publicationIssues`), żeby edycja nie zostawiła w aplikacji pustego przepisu.
+   * Reguł zależnych od produktów (dostępność, miary) nie da się sprawdzić bez katalogu:
+   * pilnuje ich `checkRecipeProducts`.
+   */
   static create(props: RecipeProps): Recipe {
-    invariant(props.name.trim().length > 0, "Nazwa przepisu nie może być pusta");
-    invariant(props.groupIds.length > 0, "Przepis musi należeć do co najmniej jednej grupy");
-    invariant(
-      new Set(props.groupIds).size === props.groupIds.length,
-      "Ta sama grupa nie może być przypisana dwa razy",
-    );
-    invariant(props.prepTimeMinutes >= 0, "Czas przygotowania nie może być ujemny");
-    invariant(
-      props.totalTimeMinutes >= props.prepTimeMinutes,
-      "Czas łączny nie może być krótszy niż czas przygotowania",
-    );
-    const productIds = props.ingredients.map((i) => i.productId);
-    invariant(
-      new Set(productIds).size === productIds.length,
-      "Ten sam produkt nie może wystąpić w przepisie dwa razy",
-    );
-    for (const ingredient of props.ingredients) {
-      invariant(
-        ingredient.substitutes.every((s) => s.productId !== ingredient.productId),
-        "Składnik nie może być zamiennikiem samego siebie",
-      );
-    }
-    return new Recipe(props);
+    invariant(RECIPE_STATUSES.includes(props.status), `Nieznany status: ${props.status}`);
+    const recipe = new Recipe({
+      ...validDetails(props),
+      id: props.id,
+      status: props.status,
+      version: props.version,
+    });
+    if (recipe.status === "PUBLISHED") recipe.assertPublishable();
+    return recipe;
   }
 
   /**
-   * Odtworzenie z bazy bez niezmienników (jak `Product.restore`): przepis łamiący regułę
+   * Odtworzenie z bazy bez reguł zapisu (jak `Product.restore`): przepis łamiący regułę
    * (np. bez grupy po ręcznym wpisie) nie może wyłączyć listy w web. Pełne reguły przy zapisie.
    */
   static restore(props: RecipeProps): Recipe {
+    invariant(RECIPE_STATUSES.includes(props.status), `Nieznany status: ${props.status}`);
     return new Recipe(props);
+  }
+
+  /** Nowy przepis zawsze zaczyna jako szkic. */
+  static draft(id: RecipeId, details: RecipeDetails): Recipe {
+    return Recipe.create({ ...details, id, status: "DRAFT" });
   }
 
   get id(): RecipeId {
     return this.props.id;
+  }
+  get status(): RecipeStatus {
+    return this.props.status;
+  }
+  get version(): string | undefined {
+    return this.props.version;
   }
   get name(): string {
     return this.props.name;
@@ -115,6 +151,72 @@ export class Recipe {
     return this.props.tips;
   }
 
+  /** Szkic i opublikowany: poprawki w treści są częste. Archiwalny tylko do odczytu. */
+  isEditable(): boolean {
+    return this.props.status !== "ARCHIVED";
+  }
+
+  /** Tylko szkic: opublikowany mógł trafić do planów dni, więc zamiast usuwania jest archiwizacja. */
+  canBeDeleted(): boolean {
+    return this.props.status === "DRAFT";
+  }
+
+  canBePublished(): boolean {
+    return this.props.status === "DRAFT" && this.publicationIssues().length === 0;
+  }
+
+  canBeArchived(): boolean {
+    return this.props.status === "PUBLISHED";
+  }
+
+  /** Czy przepis jest na listach w aplikacji (lista, „Zmień przepis”). */
+  isListedInApp(): boolean {
+    return this.props.status === LISTED_RECIPE_STATUS;
+  }
+
+  /** Czy ekran przepisu otwiera się pod bezpośrednim adresem (archiwalny: stare plany dni). */
+  isViewableInApp(): boolean {
+    return this.props.status !== "DRAFT";
+  }
+
+  /**
+   * Czego brakuje do publikacji w samej treści (pusta lista = przepis jest pełny). Pełną listę,
+   * razem z produktami, daje `recipePublicationIssues` (potrzebuje katalogu).
+   */
+  publicationIssues(): string[] {
+    const issues: string[] = [];
+    if (this.props.ingredients.length === 0) issues.push("Dodaj co najmniej jeden składnik");
+    if (this.props.steps.length === 0) issues.push("Dodaj co najmniej jeden krok");
+    return issues;
+  }
+
+  update(details: RecipeDetails): Recipe {
+    invariant(this.isEditable(), `Nie można edytować przepisu „${this.name}”: jest zarchiwizowany`);
+    return Recipe.create({
+      ...details,
+      id: this.id,
+      status: this.status,
+      version: this.props.version,
+    });
+  }
+
+  /**
+   * Szkic → opublikowany z pełnymi regułami zapisu (`create`), bo szkic odczytany z bazy mógł nie
+   * spełniać reguł zaostrzonych po jego zapisie. Produkty sprawdza `recipePublicationIssues`.
+   */
+  publish(): Recipe {
+    invariant(this.props.status === "DRAFT", `Opublikować można tylko szkic („${this.name}”)`);
+    return Recipe.create({ ...this.props, status: "PUBLISHED" });
+  }
+
+  archive(): Recipe {
+    invariant(
+      this.canBeArchived(),
+      `Zarchiwizować można tylko opublikowany przepis („${this.name}”)`,
+    );
+    return new Recipe({ ...this.props, status: "ARCHIVED" });
+  }
+
   /** Wszystkie produkty potrzebne do wyświetlenia przepisu (składniki i zamienniki). */
   referencedProductIds(): ProductId[] {
     return [
@@ -126,4 +228,99 @@ export class Recipe {
       ),
     ];
   }
+
+  private assertPublishable(): void {
+    const issues = this.publicationIssues();
+    invariant(
+      issues.length === 0,
+      `Przepis „${this.name}” nie jest gotowy do publikacji: ${issues.join(", ").toLowerCase()}`,
+    );
+  }
+}
+
+/** Sprawdza niezmienniki pól formularza i zwraca je z przyciętymi tekstami. */
+function validDetails(details: RecipeDetails): RecipeDetails {
+  const name = details.name.trim();
+  invariant(name.length > 0, "Nazwa przepisu nie może być pusta");
+  invariant(
+    name.length <= RECIPE_NAME_MAX_LENGTH,
+    `Nazwa przepisu może mieć najwyżej ${RECIPE_NAME_MAX_LENGTH} znaków`,
+  );
+  invariant(details.groupIds.length > 0, "Przepis musi należeć do co najmniej jednej grupy");
+  invariant(
+    new Set(details.groupIds).size === details.groupIds.length,
+    "Ta sama grupa nie może być przypisana dwa razy",
+  );
+  assertMinutes(details.prepTimeMinutes, "Czas przygotowania");
+  assertMinutes(details.totalTimeMinutes, "Czas łączny");
+  invariant(
+    details.totalTimeMinutes >= details.prepTimeMinutes,
+    "Czas łączny nie może być krótszy niż czas przygotowania",
+  );
+  return {
+    ...details,
+    name,
+    ingredients: validIngredients(details.ingredients),
+    steps: nonEmptyLines(details.steps, (n) => `Krok ${n} nie może być pusty`),
+    tips: nonEmptyLines(details.tips, (n) => `Wskazówka ${n} nie może być pusta`),
+  };
+}
+
+function assertMinutes(value: number, label: string): void {
+  invariant(
+    Number.isInteger(value) && value >= 0 && value <= MAX_RECIPE_MINUTES,
+    `${label}: liczba całkowita od 0 do ${MAX_RECIPE_MINUTES} minut`,
+  );
+}
+
+/** Każdy wiersz przycięty i niepusty (pusty krok w aplikacji wyglądałby jak błąd). */
+function nonEmptyLines(lines: readonly string[], emptyMessage: (n: number) => string): string[] {
+  return lines.map((line, index) => {
+    const trimmed = line.trim();
+    invariant(trimmed.length > 0, emptyMessage(index + 1));
+    invariant(
+      trimmed.length <= RECIPE_LINE_MAX_LENGTH,
+      `Wiersz ${index + 1}: najwyżej ${RECIPE_LINE_MAX_LENGTH} znaków`,
+    );
+    return trimmed;
+  });
+}
+
+/**
+ * Składniki: dodatnie gramy, każdy produkt raz w przepisie, unikalne id (dwa wiersze z jednym id
+ * zlałyby się przy zapisie). Zamienniki: dodatnie gramy, inny produkt niż składnik, każdy raz.
+ */
+function validIngredients(ingredients: readonly RecipeIngredient[]): RecipeIngredient[] {
+  const productIds = new Set<ProductId>();
+  const ingredientIds = new Set<RecipeIngredientId>();
+  const substituteIds = new Set<IngredientSubstituteId>();
+  return ingredients.map((ingredient, index) => {
+    const label = `Składnik ${index + 1}`;
+    invariant(ingredient.grams.value > 0, `${label}: gramatura musi być dodatnia`);
+    invariant(
+      !productIds.has(ingredient.productId),
+      `${label}: ten sam produkt nie może wystąpić w przepisie dwa razy`,
+    );
+    invariant(!ingredientIds.has(ingredient.id), `${label}: powtórzony identyfikator`);
+    productIds.add(ingredient.productId);
+    ingredientIds.add(ingredient.id);
+
+    const substituteProducts = new Set<ProductId>();
+    for (const [subIndex, substitute] of ingredient.substitutes.entries()) {
+      const subLabel = `${label}, zamiennik ${subIndex + 1}`;
+      invariant(substitute.grams.value > 0, `${subLabel}: gramatura musi być dodatnia`);
+      invariant(
+        substitute.productId !== ingredient.productId,
+        `${subLabel}: składnik nie może być zamiennikiem samego siebie`,
+      );
+      invariant(
+        !substituteProducts.has(substitute.productId),
+        `${subLabel}: ten sam zamiennik jest podany dwa razy`,
+      );
+      invariant(!substituteIds.has(substitute.id), `${subLabel}: powtórzony identyfikator`);
+      substituteProducts.add(substitute.productId);
+      substituteIds.add(substitute.id);
+    }
+    return ingredient;
+  });
 }
