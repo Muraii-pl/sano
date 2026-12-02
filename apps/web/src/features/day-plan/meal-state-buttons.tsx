@@ -17,6 +17,8 @@ interface MealStateButtonsProps {
   hasRecipe: boolean;
   /** Zjedzony tylko dziś i wstecz (z core, UI nie liczy dat). */
   canMarkEaten: boolean;
+  /** Id wspólnej podpowiedzi „dlaczego Zjedzony nie działa” (jedna na dzień, w `DayPlanView`). */
+  eatenHintId: string;
   /** Akcja przepisu przed przełącznikami, w tej samej linii (Zmień / Wybierz przepis). */
   leading?: ReactNode;
 }
@@ -24,7 +26,8 @@ interface MealStateButtonsProps {
 /**
  * Przełączniki Zjedzony / Pomiń (`aria-pressed`). Klik na nieaktywnym ustawia stan, klik na
  * aktywnym cofa do zaplanowanego; można przejść wprost Zjedzony ↔ Pominięty (P1). Każdy przycisk
- * wysyła stan docelowy, więc dwuklik niczego nie psuje. W trakcie zapisu oba są wyłączone.
+ * wysyła stan docelowy (dwuklik niczego nie psuje) i stan z ekranu (`from`). W trakcie zapisu
+ * oba są wyłączone.
  */
 export function MealStateButtons({
   plan,
@@ -33,14 +36,17 @@ export function MealStateButtons({
   state,
   hasRecipe,
   canMarkEaten,
+  eatenHintId,
   leading,
 }: MealStateButtonsProps) {
   const [formState, formAction, pending] = useActionState(
     changeMealStateAction.bind(null, position),
     IDLE,
   );
-  const hintId = `meal-${position}-eaten-hint`;
-  const toggle = (target: Exclude<MealState, "PLANNED">, label: string, disabled = false) => {
+  // Zablokowany Zjedzony (przyszły dzień): `aria-disabled` zamiast `disabled`, żeby przycisk
+  // dostawał fokus i czytnik przeczytał podpowiedź; kliknięcie i Enter blokuje `onClick`.
+  // Domena i tak odrzuciłaby zapis.
+  const toggle = (target: Exclude<MealState, "PLANNED">, label: string, blocked = false) => {
     const pressed = state === target;
     return (
       <button
@@ -49,8 +55,10 @@ export function MealStateButtons({
         value={pressed ? "PLANNED" : target}
         aria-pressed={pressed}
         aria-label={`${mealName}: ${label.toLowerCase()}`}
-        aria-describedby={target === "EATEN" && !canMarkEaten ? hintId : undefined}
-        disabled={pending || disabled}
+        aria-describedby={blocked ? eatenHintId : undefined}
+        aria-disabled={blocked || undefined}
+        onClick={blocked ? (event) => event.preventDefault() : undefined}
+        disabled={pending}
         className={buttonStyles({ variant: pressed ? "primary" : "secondary", size: "fill" })}
       >
         {target === "EATEN" ? <CheckIcon /> : <SkipIcon />}
@@ -65,17 +73,14 @@ export function MealStateButtons({
       className="flex flex-col gap-1"
     >
       <PlanContextFields plan={plan} />
+      {/* Stan z ekranu: core odrzuci zmianę, jeśli w innej karcie stan jest już inny. */}
+      <input type="hidden" name="from" value={state} />
       {/* Jedna linia: Zmień, Pomiń, Zjedzony, rozciągnięte po równo (`size: "fill"`). */}
       <div className="flex gap-2">
         {leading}
         {toggle("SKIPPED", "Pomiń")}
         {hasRecipe ? toggle("EATEN", "Zjedzony", !canMarkEaten) : null}
       </div>
-      {hasRecipe && !canMarkEaten ? (
-        <p id={hintId} className="text-muted text-sm">
-          Zjedzony możesz oznaczyć w dniu posiłku albo później.
-        </p>
-      ) : null}
       {formState.status === "error" ? (
         <p role="alert" className="text-margin text-sm font-bold">
           {formState.error}

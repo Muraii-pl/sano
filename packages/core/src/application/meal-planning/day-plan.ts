@@ -266,24 +266,35 @@ export class ChooseMealRecipe {
   }
 }
 
+const mealState = z.string().pipe(z.enum(MEAL_STATES));
+
 export const changeMealStateInput = planContextInput.extend({
   position,
-  state: z.enum(MEAL_STATES),
+  /** Stan docelowy. */
+  state: mealState,
+  /** Stan widoczny na ekranie przy kliknięciu (przełącznik liczy z niego stan docelowy). */
+  from: mealState,
 });
 export type ChangeMealStateInput = z.input<typeof changeMealStateInput>;
 
 /**
- * Use case: stan posiłku (Zjedzony / Pominięty / cofnięcie do zaplanowanego). Stan docelowy,
- * nie „przełącz”, więc ponowienie po konflikcie jest bezpieczne. „Dziś” z zegara w chwili zapisu:
- * reguła „zjedzony tylko dziś i wstecz” jest w domenie.
+ * Use case: stan posiłku (Zjedzony / Pominięty / cofnięcie do zaplanowanego). Przycisk wysyła
+ * stan docelowy (dwuklik niczego nie psuje) i stan z ekranu: jeśli w bazie jest już inny (druga
+ * karta), zmiana nie przechodzi („odśwież”), bo stan docelowy liczony z nieaktualnego ekranu
+ * mógłby po cichu cofnąć cudzą zmianę. Stan docelowy równy obecnemu przechodzi (ponowienie).
+ * „Dziś” z zegara w chwili zapisu: reguła „zjedzony tylko dziś i wstecz” jest w domenie.
  */
 export class ChangeMealState {
   constructor(private readonly deps: PlanDeps) {}
 
   async execute(rawInput: ChangeMealStateInput): Promise<void> {
     const input = changeMealStateInput.parse(rawInput);
-    await changeDay(this.deps, input, (plan) =>
-      plan.changeMealState(input.position, input.state, this.deps.clock.today()),
-    );
+    await changeDay(this.deps, input, (plan) => {
+      const current = plan.meal(input.position).state;
+      if (current !== input.from && current !== input.state) {
+        throw new ConflictError("Stan posiłku zmienił się w innej karcie. Odśwież stronę.");
+      }
+      return plan.changeMealState(input.position, input.state, this.deps.clock.today());
+    });
   }
 }

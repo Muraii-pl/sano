@@ -8,7 +8,7 @@ Zasady ogólne: ../../CLAUDE.md. Decyzje i paleta: docs/decisions/003-ui-theme.m
 - Własne `@utility` z prefiksem (`notebook-*`, `margin-*`), nigdy w kształcie `bg-<token>` / `text-<token>`.
 - Komponenty bez stanu i hooków, żeby działały w Server Components. Jeśli komponent potrzebuje stanu, oznacz plik `"use client"` i eksportuj go osobno.
 - Linki wyglądające jak przycisk: `buttonStyles()` na `<Link>`. Wyłączony link to `<span role="link" aria-disabled="true" aria-label="…">`, nie `<Link>` (bez `role` czytnik ignoruje etykietę). Kwadratowy przycisk z jednym znakiem: `size: "icon"`, nie `px-0` w `className` (brak tailwind-merge). Kilka przycisków dzielących jeden wiersz po równo: `size: "fill"`. Nieodwracalne usunięcie: `variant: "danger"`, nie kolor w `className` (z tego samego powodu).
-- Kratka (`notebook-grid`) tylko w nagłówkach. `MarginList` tylko dla prawdziwych sekwencji (kroki, posiłki w dniu).
+- Kratka (`notebook-grid`) tylko w nagłówkach. `MarginList` tylko dla prawdziwych sekwencji (np. kroki przepisu; nie posiłki w planie dnia, tasks/lessons.md).
 - Dodając komponent: sprawdź go zrzutem (headless Chromium z `~/.cache/ms-playwright`) i skillem `web-design-guidelines`.
 - Po zmianie `globals.css` lub `theme.css` dev potrafi serwować stary CSS: usuń `apps/<app>/.next/dev` (patrz tasks/lessons.md).
 - Ikony (`icons.tsx`): SVG liniowe w `currentColor`, rozmiar 1em, `aria-hidden`. Przycisk z samą ikoną ma `aria-label` (nazwa dla czytnika) i `title` (podpowiedź dla myszy).

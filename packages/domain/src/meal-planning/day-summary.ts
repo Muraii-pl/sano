@@ -16,7 +16,6 @@ export interface DaySummary {
 }
 
 /**
-/**
  * Posiłek w planie to zawsze 1 porcja przepisu (decyzja 2026-12-02). Liczba porcji istnieje tylko
  * na ekranie przepisu, do policzenia składników do przygotowania, i nie wpływa na plan.
  */

@@ -77,14 +77,6 @@ export function formatServings(servings: number): string {
   return formatCount(servings, { one: "porcja", few: "porcje", many: "porcji" });
 }
 
-/**
- * „dla 1 porcji”, „dla 2 porcji”, „dla 5 porcji”: dopełniacz ma jedną formę dla każdej liczby
- * (w przeciwieństwie do mianownika z `formatServings`).
- */
-export function formatForServings(servings: number): string {
-  return `dla ${withUnit(plInteger.format(servings), "porcji")}`;
-}
-
 /** Ilość miar domowych zaokrąglona do 0,5, np. „1,5 x łyżeczka”. */
 export function formatMeasure(quantity: number, name: string): string {
   const rounded = Math.max(0.5, Math.round(quantity * 2) / 2);

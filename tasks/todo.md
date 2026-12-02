@@ -16,9 +16,11 @@ Wynik (2026-12-02): migracja zastosowana, klient wygenerowany, dev zrestartowany
 
 ---
 
-# W toku: web — plan dnia (B): stany Zjedzony / Pomiń z cofnięciem, pełne podsumowanie dnia
+# Zakończone: web — plan dnia (B): stany Zjedzony / Pomiń z cofnięciem, pełne podsumowanie dnia
 
-Status: **w toku** (2026-12-02): kroki 1–3 zrobione, krok 4 czeka na akceptację.
+Status: **zakończone** (2026-12-02): kroki 1–5, review poprawione.
+
+Review (2026-12-02): bez błędów logiki. Poprawione: R1 pominięty bez `opacity` (przekreślony, `text-muted`, kontrast); R2 zablokowany Zjedzony przez `aria-disabled` z fokusem i jedną podpowiedzią na dzień; R3 przełącznik odsyła stan z ekranu (`from`), zmiana z nieaktualnej karty → „odśwież” zamiast cichego cofnięcia cudzej zmiany; R4 i R5 opisane w ADR 005 (`pg_dump` przed migracją na serwerze, `state` w bazie a domena); S6–S12 (komentarz, usunięty `formatForServings`, bez rzutowania `as MealState` i ogólny komunikat dla ukrytych pól, pusta komórka tabeli, `aria-label` „Wybierz przepis”, `MarginList` w `packages/ui/CLAUDE.md`, `fill` w celach dotyku). S13 (w przyszłym dniu główna liczba = zaplanowane) do decyzji użytkownika. Wynik: `meal-state-core` 32/32, `web-meal-state` 25/25, `web-summary` 15/15, `review-fixes` 17/17; `meal-core` i `step9-core` padają tylko na założeniu „Domowy bez planów” (dni użytkownika 1.12 i 2.12); lint, typecheck, format czyste.
 
 Odpowiedzi użytkownika (2026-12-02):
 
@@ -123,11 +125,13 @@ Na karcie posiłku są akcje **Pomiń** i **Zjedzony**, oba z cofnięciem. Podsu
 
   - Wynik (2026-12-02): `web-meal-state.mjs` 17/17 (390 px): Zjedzony → ✓ przy porze, drugi klik cofa, wprost Zjedzony → Pominięty, pominięty według odpowiedzi na P4 (pełna karta, treść wyszarzona `opacity-60`, „Zmień przepis” i porcje zostają, makro z dopiskiem „nie wlicza się do planu”, zaplanowane kcal maleją), pusty posiłek tylko z Pomiń, dwuklik bez błędu, stan po odświeżeniu, przyszły dzień: Zjedzony wyłączony z podpowiedzią (`aria-describedby`), Pomiń działa; przyciski 44 px; konsola czysta. Zrzuty `web-meal-eaten.png`, `web-meal-skipped.png`, `web-meal-future.png`; dane testowe usunięte. Pliki: `actions.ts` (`changeMealStateAction`), nowy `meal-state-buttons.tsx`, `meal-card.tsx`, `day-plan-view.tsx`.
 
-- [ ] 4. **Web, podsumowanie dnia:** `DaySummary` według P7, tekst do formatowania przez `@sano/core/format`, makro przez istniejące formatery i wspólny układ kolumn z `NutritionFacts`, jeśli pasuje.
+- [x] 4. **Web, podsumowanie dnia:** `DaySummary` według P7, tekst do formatowania przez `@sano/core/format`, makro przez istniejące formatery i wspólny układ kolumn z `NutritionFacts`, jeśli pasuje.
 
   Weryfikacja: Playwright, wartości spożyte i zaplanowane zgadzają się z sumą kart, komunikaty UNDER / MET / OVER, zrzut. Plus regresja `web-step5`–`web-step9`.
 
-- [ ] 5. **Dokumentacja:**
+  - Wynik (2026-12-02): `web-summary.mjs` 15/15 (390 px): start 0 kcal spożyte, zaplanowane = suma kart, tabela Spożyte / Zaplanowane z makro, po Zjedzony spożyte = śniadanie i zaplanowane bez zmian, po Pomiń obiadu zaplanowane maleją, komunikaty UNDER / OVER (cel 800) / MET (cel = zaplanowane: „Plan osiąga cel.”), `th scope` dla czytnika, bez poziomego przewijania, konsola czysta; regresja `web-meal-state.mjs` 24/24. Pasek: zaplanowane jaśniej, spożyte pełnym kolorem, ponad cel czerwień. Zrzuty `web-summary.png`, `web-summary-over.png`. Starych `web-step5`–`web-step9` nie puszczałem: sprawdzają porcje − N + w planie, które celowo usunęliśmy (1 porcja na posiłek).
+
+- [x] 5. **Dokumentacja:**
   - `docs/architecture.md`: stany posiłku i reguły P2, P3, P6;
   - ADR 005, punkt 6: części B już nie ma „w planie”;
   - `apps/web/CLAUDE.md`, jeśli dojdzie zasada UI;
@@ -561,7 +565,8 @@ Weryfikacja: lint i typecheck czyste, `next build` bez dostępu do bazy, `docker
 
 - [x] Web: szczegóły przepisu (porcje +/-, składniki z miarami, zamienniki w podglądzie, kroki, wskazówki)
 - [x] Web: plan dnia, część A (profil, szablon, tydzień i plan wybranego dnia z wyborem przepisu): zakończone 2026-12-02.
-- [ ] (W toku, plan u góry pliku) Web: plan dnia, część B: stany Zjedzony / Pomiń z cofnięciem, pełne podsumowanie kcal (spożyte / cel, zaplanowane, makro). Pasek tygodnia przeniesiony do A (krok 9, 2026-12-02). Referencja: `docs/reference/screens/08-day-plan.png`.
+- [x] Web: plan dnia, część B: stany Zjedzony / Pomiń z cofnięciem, pełne podsumowanie kcal (spożyte / cel, zaplanowane, makro), 1 porcja na posiłek — 2026-12-02 (do review i commita).
+- [ ] Po MVP: przepisać stare testy Playwright `web-step5`–`web-step9` (sprawdzają porcje − N + w planie, usunięte 2026-12-02).
 - [ ] Po MVP: unikalność nazwy profilu bez rozróżniania wielkości liter w bazie (indeks na `lower(name)`, zmiana schematu do akceptacji; dziś pilnuje tylko use case, review A, D3, 2026-12-02)
 - [ ] Po MVP: lint dla `packages/core` i `packages/domain` z regułami kierunku zależności (`application/**` nie importuje `infrastructure/`, `composition/`, `@sano/db`; domena nie importuje core ani db), zgodnie z zasadą „krytyczne reguły → lint” (review refaktoru core, D6, 2026-12-01)
 - [ ] Po MVP: lista zakupów z planu (suma składników z wybranych dni, przeliczona na porcje)

@@ -1,6 +1,6 @@
 "use server";
 
-import { NotFoundError, ZodError, type MealState } from "@sano/core";
+import { NotFoundError, ZodError } from "@sano/core";
 import { getWebCore } from "@sano/core/web";
 import type { FormState } from "@sano/ui";
 import { refresh } from "next/cache";
@@ -52,6 +52,18 @@ function planActionError(error: unknown): FormState | "choose-profile" {
   if (error instanceof ZodError && error.issues.some((i) => i.path[0] === "profileId")) {
     return "choose-profile";
   }
+  // Pola bez odpowiednika na ekranie (ukryte albo wartość przycisku): komunikat ogólny, nie przy polu.
+  if (
+    error instanceof ZodError &&
+    error.issues.some((i) => ["state", "from", "position", "date"].includes(String(i.path[0])))
+  ) {
+    return {
+      status: "error",
+      error: "Nie udało się zapisać zmiany. Odśwież stronę.",
+      fieldErrors: {},
+      at: Date.now(),
+    };
+  }
   if (error instanceof NotFoundError && error.resource === "Przepis") {
     return {
       status: "error",
@@ -80,7 +92,8 @@ export async function changeMealStateAction(
     await getWebCore().day.changeState.execute({
       ...context,
       position,
-      state: String(formData.get("state") ?? "") as MealState,
+      state: String(formData.get("state") ?? ""),
+      from: String(formData.get("from") ?? ""),
     });
   } catch (error) {
     failure = planActionError(error);

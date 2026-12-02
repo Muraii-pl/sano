@@ -11,19 +11,21 @@ interface MealCardProps {
   meal: MealDto;
   /** Czy posiłki tego dnia można oznaczyć jako zjedzone (dziś i wstecz). */
   canMarkEaten: boolean;
+  /** Id podpowiedzi przy zablokowanym Zjedzony (jedna na dzień). */
+  eatenHintId: string;
 }
 
 /**
  * Posiłek w planie dnia (wiersz listy, bez pudełka: docs/conventions.md, UI):
  * - nagłówek: nazwa z plakietką stanu i pora;
  * - przepis i jego kcal w jednej linii, pod spodem kompaktowe makro (zawsze 1 porcja, decyzja
- *   2026-12-02; porcje zmienia się tylko na ekranie przepisu);
+ *   2026-12-02; porcje zmienia się tylko na ekranie przepisu); pominięty przekreślony;
  * - pusty posiłek: pole „Wybierz przepis” z nazwą grupy (bez losowania, ADR 005);
  * - akcje w jednej linii: Zmień / Pomiń / Zjedzony.
  * Zjedzony i pominięty są zwinięte: makro pod „Makroskładniki” (natywne `<details>`, bez stanu
  * w kliencie). Wybór przepisu: `/posilek/N`.
  */
-export function MealCard({ plan, meal, canMarkEaten }: MealCardProps) {
+export function MealCard({ plan, meal, canMarkEaten, eatenHintId }: MealCardProps) {
   const headingId = `meal-${meal.position}`;
   const chooseHref = `/posilek/${meal.position}`;
   const skipped = meal.state === "SKIPPED";
@@ -43,18 +45,23 @@ export function MealCard({ plan, meal, canMarkEaten }: MealCardProps) {
       </header>
 
       {recipe ? (
-        <div className={skipped ? "flex flex-col gap-2 opacity-60" : "flex flex-col gap-2"}>
+        // Pominięty: przekreślony i w kolorze `muted` (bez przezroczystości: kontrast ≥ 4,5:1).
+        <div className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between gap-3">
             <Link
               href={`/przepisy/${recipe.id}?porcje=1`}
-              className={`text-ink min-w-0 font-bold underline-offset-4 hover:underline ${
-                skipped ? "line-through" : ""
+              className={`min-w-0 font-bold underline-offset-4 hover:underline ${
+                skipped ? "text-muted line-through" : "text-ink"
               }`}
             >
               {recipe.name}
             </Link>
             {meal.nutrition ? (
-              <span className="font-display shrink-0 text-lg font-bold whitespace-nowrap">
+              <span
+                className={`font-display shrink-0 text-lg font-bold whitespace-nowrap ${
+                  skipped ? "text-muted" : ""
+                }`}
+              >
                 {formatKcal(meal.nutrition.kcal)}
               </span>
             ) : null}
@@ -77,7 +84,6 @@ export function MealCard({ plan, meal, canMarkEaten }: MealCardProps) {
         </p>
       )}
 
-      {/* Poza wyszarzeniem pominiętego: przełącznik ma zostać czytelny. */}
       {meal.nutrition && collapsed ? (
         <details className="group">
           <summary className="text-ink flex min-h-11 cursor-pointer items-center gap-2 text-sm font-bold select-none">
@@ -97,6 +103,7 @@ export function MealCard({ plan, meal, canMarkEaten }: MealCardProps) {
         state={meal.state}
         hasRecipe={recipe !== undefined}
         canMarkEaten={canMarkEaten}
+        eatenHintId={eatenHintId}
         leading={
           recipe ? (
             <Link
@@ -108,7 +115,11 @@ export function MealCard({ plan, meal, canMarkEaten }: MealCardProps) {
               Zmień
             </Link>
           ) : (
-            <Link href={chooseHref} className={buttonStyles({ size: "fill" })}>
+            <Link
+              href={chooseHref}
+              aria-label={`${meal.name}: wybierz przepis`}
+              className={buttonStyles({ size: "fill" })}
+            >
               Wybierz przepis
             </Link>
           )
