@@ -1,3 +1,141 @@
+# W toku: web — plan dnia (B): stany Zjedzony / Pomiń z cofnięciem, pełne podsumowanie dnia
+
+Status: **plan zaakceptowany** (2026-12-02), krok 1 czeka na start.
+
+Odpowiedzi użytkownika (2026-12-02):
+
+1. P1 tak: przełączniki `aria-pressed`, drugi klik cofa, można przejść wprost Zjedzony ↔ Pominięty.
+2. P3 tak: Zjedzony tylko dziś i wstecz, Pomiń w każdym dniu.
+3. P4 **nie**: pominięty posiłek zostaje pełną kartą, tylko wyszarzoną. Porcje i „Zmień przepis” zostają, przy porze jest znacznik „Pominięty”.
+4. P7 tak: tabela makro spożyte / zaplanowane bez celów makro.
+5. P2, P5, P6, P8 przyjęte domyślnie.
+
+Przy okazji (przed B, 2026-12-02):
+
+- usunięte numery na marginesie z listy posiłków;
+- wybór przepisu tylko z grupy posiłku, bez przełączania. Reguła jest w domenie, `step9-core` ma 34/34, Playwright 8/8.
+
+## Cel
+
+Na karcie posiłku są akcje **Pomiń** i **Zjedzony**, oba z cofnięciem. Podsumowanie dnia pokazuje **spożyte kcal na tle celu** (główna liczba, jak w referencji `docs/reference/screens/08-day-plan.png`), zaplanowane kcal oraz makro: białko, tłuszcze i węglowodany, osobno spożyte i zaplanowane. Bez zmiany schematu, bo kolumna `MealSlot.state` (`PLANNED | EATEN | SKIPPED`) jest od migracji A i repozytorium już ją zapisuje.
+
+## Stan dziś
+
+- Domena: `MEAL_STATES`, `MealSlot.state`. Brak metody zmiany stanu. `summarizeDay` liczy już `planned` (bez pominiętych) i `eaten` (tylko zjedzone).
+- Core: `DayPlanDto` ma `planned`, `eaten`, `plannedVsGoal`, `MealDto.state`. Brak use case'u zmiany stanu. `changeDay` daje kontekst dnia i szablonu oraz jedno ponowienie przy konflikcie.
+- Web: `DaySummary` pokazuje tylko zaplanowane kcal. `MealCard` nie pokazuje stanu i nie ma akcji.
+
+## Propozycje do akceptacji (szczegóły w „Pytania”)
+
+- **P1. Przyciski przełączane.** „Pomiń” i „Zjedzony” to przyciski `aria-pressed`. Klik na nieaktywnym ustawia stan, klik na aktywnym go cofa (wraca do zaplanowanego). Można przejść wprost z Zjedzony na Pominięty. Akcja wysyła stan docelowy, nie „przełącz”, więc dwuklik niczego nie psuje (tak samo jak porcje).
+- **P2. Zjedzony tylko z przepisem**, bo bez przepisu nie ma kcal do „spożytych”. Pomiń działa także dla pustego posiłku, np. pominięta przekąska.
+- **P3. Zjedzony tylko dla dziś i dni przeszłych.** W przyszłym dniu przycisk jest wyłączony z podpowiedzią. Pomiń działa w każdym dniu. Regułę ma domena, która dostaje „dziś” z zegara core.
+- **P4. Pominięty posiłek się zwija:** zostaje nazwa, pora, przepis wyszarzony i „Pominięty” z cofnięciem. Bez porcji, makro i „Zmień przepis”. Przepis i porcje zostają w danych, a po cofnięciu wraca wszystko.
+- **P5. Zjedzony posiłek zostaje edytowalny:** porcje i zmiana przepisu działają (korekta tego, co faktycznie zjedzone), a spożyte kcal przeliczają się od razu. Przy porze jest znacznik ✓ „zjedzony”.
+- **P6. Wybór przepisu dla pominiętego posiłku** (np. wejście pod `/posilek/N` z adresu) przywraca stan zaplanowany: wybór przepisu oznacza, że posiłek jednak będzie.
+- **P7. Podsumowanie:**
+  - główny pasek to „Spożyte X kcal z celu Y”;
+  - pod nim „Zaplanowane Z kcal” z dotychczasowym komunikatem względem celu (zostało / cel osiągnięty / ponad cel);
+  - niżej tabela makro w stałych kolumnach z etykietami (lekcja UI): wiersze Spożyte i Zaplanowane, kolumny Kalorie, Białko, Tłuszcze, Węglowodany.
+
+  Bez celów makro, bo profil ma tylko cel kcal, a cele makro wymagałyby zmiany schematu.
+
+- **P8. Pasek tygodnia bez zmian:** pod datą dalej zaplanowane kcal. Spożyte widać po wejściu w dzień.
+
+## Plan
+
+- [ ] 1. **Domena** (`day-plan.ts`):
+  - `DayPlan.changeMealState(position, state, today)`;
+  - reguły P2, P3 i P6: `chooseRecipe` na pominiętym posiłku zmienia stan na `PLANNED`;
+  - porównanie spożytych z celem: istniejące `compareWithKcalGoal` (bez nowej logiki);
+  - komunikaty błędów domeny po polsku.
+
+  Weryfikacja: skrypt `meal-state-domain.mts`. Sprawdza:
+  - wszystkie przejścia, także EATEN → SKIPPED i cofnięcia;
+  - Zjedzony bez przepisu odrzucony;
+  - Zjedzony w przyszłości odrzucony, dziś i wczoraj przyjęty;
+  - Pomiń w przyszłości i bez przepisu przyjęty;
+  - wybór przepisu przywraca pominięty;
+  - `summarizeDay` po zmianach: spożyte tylko zjedzone, zaplanowane bez pominiętych.
+
+  Plus regresja `meal-domain.mts`.
+
+- [ ] 2. **Core:**
+  - use case `ChangeMealState` (`day.changeState`): zod na `state` z `MEAL_STATES`, przez `changeDay` (kontekst dnia i szablonu, ponowienie przy konflikcie jest bezpieczne, bo stan jest bezwzględny), „dziś” z `Clock`;
+  - rejestracja w `meal-planning-module.ts`, wystawienie w fasadzie web;
+  - `DayPlanDto`: `eatenVsGoal` (obok `plannedVsGoal`) oraz flaga `canMarkEaten` na dzień (`!future`), żeby UI nie liczyło dat.
+
+  Weryfikacja: skrypt `meal-state-core.mts` na bazie. Sprawdza:
+  - pierwsza zmiana stanu zapisuje dzień z szablonu;
+  - zła wersja szablonu odrzucona;
+  - przyszły dzień + Zjedzony → błąd walidacji;
+  - dwie zmiany naraz → ostatnia wygrywa;
+  - sumy w DTO;
+  - sprzątanie.
+
+  Plus regresja `meal-core.mts`, `step9-core.mts`, `review-fixes.mts`.
+
+- [ ] 3. **Web, karta posiłku:**
+  - `changeMealStateAction` (ten sam wzorzec co porcje: `PlanContext`, ciasteczko profilu, `refresh()`);
+  - komponent `MealStateButtons` (P1, `submitWithoutReset`, błąd przy przyciskach);
+  - `MealCard`: stany P4 i P5, znacznik ✓ przy porze, przycisk Zjedzony wyłączony w przyszłym dniu z podpowiedzią;
+  - przyciski 44 px, nazwy dla czytnika „Śniadanie: zjedzony”.
+
+  Weryfikacja w Playwright (telefon 390 px), skrypt `web-meal-state.mts`. Sprawdza:
+  - Zjedzony → ✓ i spożyte rosną;
+  - cofnięcie;
+  - Pomiń → karta zwinięta, zaplanowane maleją;
+  - Zjedzony → Pomiń wprost;
+  - przyszły dzień: Zjedzony wyłączony, Pomiń działa;
+  - pusty posiłek: tylko Pomiń;
+  - dwuklik nie psuje stanu;
+  - zrzut ekranu.
+
+- [ ] 4. **Web, podsumowanie dnia:** `DaySummary` według P7, tekst do formatowania przez `@sano/core/format`, makro przez istniejące formatery i wspólny układ kolumn z `NutritionFacts`, jeśli pasuje.
+
+  Weryfikacja: Playwright, wartości spożyte i zaplanowane zgadzają się z sumą kart, komunikaty UNDER / MET / OVER, zrzut. Plus regresja `web-step5`–`web-step9`.
+
+- [ ] 5. **Dokumentacja:**
+  - `docs/architecture.md`: stany posiłku i reguły P2, P3, P6;
+  - ADR 005, punkt 6: części B już nie ma „w planie”;
+  - `apps/web/CLAUDE.md`, jeśli dojdzie zasada UI;
+  - kolejka w `todo.md`.
+
+  Potem `/review` (subagent `reviewer`), poprawki i commit na prośbę.
+
+Każdy krok kończy się czystymi lint, typecheck i format oraz pokazanym wynikiem. Czekam na akceptację przed następnym.
+
+## Pliki
+
+- `packages/domain/src/meal-planning/day-plan.ts` (+ eksport w `index.ts`, jeśli dojdą typy)
+- `packages/core/src/application/meal-planning/day-plan.ts`, `dto.ts`, `meal-planning-module.ts`; `packages/core/src/composition/web.ts`
+- `apps/web/src/features/day-plan/actions.ts`, `meal-card.tsx`, `day-summary.tsx`, `day-plan-view.tsx`, nowy `meal-state-buttons.tsx`
+- ewentualnie `packages/core/src/format/*`: nowe teksty, np. „spożyte X z Y kcal”
+- `docs/architecture.md`, `docs/decisions/005-…md`, `tasks/todo.md`
+
+Bez zmian w schemacie, migracjach i seedzie.
+
+## Ryzyka
+
+- **„Dziś” w regule P3 przy dniu na granicy północy:** ekran z 23:59 i klik po 00:00. Domena dostaje „dziś” z zegara w chwili zapisu, więc wczorajszy dzień przechodzi, a ten, który był jutrem, staje się dziś. Wynik jest poprawny, najwyżej przycisk był wyłączony dłużej, niż trzeba.
+- **Nieaktualny ekran w drugiej karcie:** stan jest bezwzględny i wygrywa ostatni zapis, tak samo jak przy porcjach. Akceptowalne dla domowników.
+- **Archiwalny przepis w zjedzonym posiłku:** kcal dalej się liczą (`summarizeDay` bierze przepis po id). Przepis usunięty z bazy nie wlicza się do spożytych. To już dziś jest zachowanie A, opiszę je w architekturze.
+- **Ukryte strony Next 16 w testach** (lekcja): zapytania przez `main:visible`.
+
+## Weryfikacja
+
+Skrypty w scratchpadzie (domena, core, Playwright), regresja wszystkich dotychczasowych skryptów web i core, lint, typecheck, format, build obu aplikacji bez bazy, ręczny podgląd na telefonie (http://192.168.100.94:7410).
+
+## Pytania
+
+1. **P1, przełączanie:** czy przyciski Pomiń / Zjedzony mają działać jako przełączniki (drugi klik cofa, można przejść wprost Zjedzony ↔ Pominięty)? Alternatywa to osobny przycisk „Cofnij” po zmianie stanu.
+2. **P3, Zjedzony w przyszłości:** blokować (propozycja) czy pozwalać, np. przy planowaniu z wyprzedzeniem?
+3. **P4, pominięty posiłek:** zwijać kartę (propozycja) czy zostawić pełną, tylko wyszarzoną?
+4. **P7, makro bez celów:** wystarczy tabela spożyte / zaplanowane bez celów makro? Cele makro w profilu to zmiana schematu, czyli osobne zadanie.
+5. Pozostałe propozycje (P2, P5, P6, P8) przyjmuję jako domyślne, chyba że coś zmienisz.
+
+---
+
 # Zakończone: web — plan dnia (A): profil, szablon posiłków, tydzień i plan wybranego dnia z wyborem przepisu (2026-12-02)
 
 Status: **zakończone** (2026-12-02), kroki 1–9, dwa review poprawione. Część B (stany Zjedzony / Pomiń, pełne podsumowanie) w „Kolejne zadania”.
@@ -14,7 +152,7 @@ Ekran startowy web to dzisiejszy plan wybranego profilu (referencja układu: `do
 4. **Stany Zjedzony / Pomiń z cofnięciem**, „spożyte” tylko z zjedzonych (zadanie B; kolumna stanu już w migracji A).
 5. **Cel kcal na profil**, ustawiany w `/profil`.
 6. **Dni nie w adresie.** ~~W A plan jest zawsze na dziś~~ → **zmiana 2026-12-02:** dzień wybiera użytkownik; strona główna zawsze pokazuje tydzień pon–nd (planowanie posiłków na cały tydzień) i kalendarz z dowolną datą; wybrany dzień w ciasteczku sesyjnym (po zamknięciu przeglądarki wraca dziś); przeszłe dni edytowalne; w pasku pod datą zaplanowane kcal, dni z przepisem wyróżnione.
-7. **Bez ogólnej listy przepisów w web.** Zakładki: Dzień, Profil. Grupy przepisów dostępne tylko z wyboru przepisu dla posiłku (domyślnie grupa posiłku, możliwość przejścia do innych grup). Strona szczegółów `/przepisy/<id>` zostaje (link z posiłku).
+7. **Bez ogólnej listy przepisów w web.** Zakładki: Dzień, Profil. Grupy przepisów dostępne tylko z wyboru przepisu dla posiłku (~~domyślnie grupa posiłku, możliwość przejścia do innych grup~~ → zmiana 2026-12-02: tylko grupa posiłku, bez przełączania). Strona szczegółów `/przepisy/<id>` zostaje (link z posiłku).
 8. **Dwa zadania:** A (to) i B (stany, podsumowanie, pasek tygodnia).
 9. **Profile zakłada użytkownik w web** (ekran wyboru: lista profili + „Nowy profil”); admin bez zarządzania profilami.
 10. **Posiłek w szablonie ma nazwę** (np. „Śniadanie”) **i porę**: przedział godzin (od–do), w którym należy go zjeść, konkretna godzina albo „dowolna pora dnia” (wszystkie trzy warianty, 2026-12-01).
@@ -391,7 +529,7 @@ Weryfikacja: lint i typecheck czyste, `next build` bez dostępu do bazy, `docker
 
 - [x] Web: szczegóły przepisu (porcje +/-, składniki z miarami, zamienniki w podglądzie, kroki, wskazówki)
 - [x] Web: plan dnia, część A (profil, szablon, tydzień i plan wybranego dnia z wyborem przepisu): zakończone 2026-12-02.
-- [ ] Web: plan dnia, część B: stany Zjedzony / Pomiń z cofnięciem, pełne podsumowanie kcal (spożyte / cel, zaplanowane, makro). Pasek tygodnia przeniesiony do A (krok 9, 2026-12-02). Referencja: `docs/reference/screens/08-day-plan.png`.
+- [ ] (W toku, plan u góry pliku) Web: plan dnia, część B: stany Zjedzony / Pomiń z cofnięciem, pełne podsumowanie kcal (spożyte / cel, zaplanowane, makro). Pasek tygodnia przeniesiony do A (krok 9, 2026-12-02). Referencja: `docs/reference/screens/08-day-plan.png`.
 - [ ] Po MVP: unikalność nazwy profilu bez rozróżniania wielkości liter w bazie (indeks na `lower(name)`, zmiana schematu do akceptacji; dziś pilnuje tylko use case, review A, D3, 2026-12-02)
 - [ ] Po MVP: lint dla `packages/core` i `packages/domain` z regułami kierunku zależności (`application/**` nie importuje `infrastructure/`, `composition/`, `@sano/db`; domena nie importuje core ani db), zgodnie z zasadą „krytyczne reguły → lint” (review refaktoru core, D6, 2026-12-01)
 - [ ] Po MVP: lista zakupów z planu (suma składników z wybranych dni, przeliczona na porcje)

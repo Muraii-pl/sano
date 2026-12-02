@@ -20,7 +20,8 @@ function first(param: string | string[] | undefined): string | undefined {
 }
 
 /**
- * Wybór przepisu dla posiłku N planu wybranego dnia (dzień z ciasteczka, nie z adresu, ADR 005).
+ * Wybór przepisu dla posiłku N planu wybranego dnia (dzień z ciasteczka, nie z adresu, ADR 005):
+ * tylko przepisy z grupy posiłku, z wyszukiwarką (`?szukaj=`).
  * `params` i `searchParams` to dane czasu żądania: czytamy je w <Suspense>.
  */
 export default function MealRecipePage({ params, searchParams }: PageProps<"/posilek/[n]">) {
@@ -40,19 +41,12 @@ async function MealRecipeChoice({ position, params }: { position: string; params
   if (!profile) redirect("/");
   const core = getWebCore();
   const { date, today } = await resolveSelectedDay();
-  const [day, groups] = await Promise.all([
-    core.day.get.execute({ profileId: profile.id, date }),
-    core.recipeGroups.list.execute(),
-  ]);
+  const day = await core.day.get.execute({ profileId: profile.id, date });
   const meal = day.meals.find((m) => m.position === n);
   if (!meal) notFound();
-  // Grupa z adresu, jeśli istnieje; inaczej grupa posiłku (zawsze jest w szablonie, ale w
-  // zapisanym dniu mogła zostać usunięta), a w ostateczności pierwsza grupa.
-  const requested = first(params.grupa);
-  const groupId =
-    groups.find((g) => g.id === requested)?.id ??
-    groups.find((g) => g.id === meal.groupId)?.id ??
-    groups[0]?.id;
+  // Tylko grupa posiłku, bez przełączania (decyzja 2026-12-02). W szablonie jest zawsze, ale
+  // w zapisanym dniu mogła zostać usunięta ze słownika.
+  const groupId = meal.groupId;
   const query = (first(params.szukaj) ?? "").trim().slice(0, 100);
   const recipes = groupId ? await core.recipes.list.execute({ groupId, query }) : [];
   return (
@@ -77,13 +71,14 @@ async function MealRecipeChoice({ position, params }: { position: string; params
           <RecipeChoice
             plan={planContextOf(profile.id, day)}
             meal={meal}
-            groups={groups}
-            groupId={groupId}
             query={query}
             recipes={recipes}
           />
         ) : (
-          <p>Nie ma jeszcze grup przepisów.</p>
+          <p>
+            Grupę tego posiłku usunięto, więc w tym dniu nie da się wybrać przepisu. Nowe dni biorą
+            grupy z szablonu w profilu.
+          </p>
         )}
       </main>
     </>

@@ -1,4 +1,4 @@
-import type { MealDto, RecipeGroupDto, RecipeSummaryDto } from "@sano/core";
+import type { MealDto, RecipeSummaryDto } from "@sano/core";
 import { formatMealTime, formatMinutes } from "@sano/core/format";
 import { buttonStyles } from "@sano/ui";
 import Form from "next/form";
@@ -9,57 +9,31 @@ import { ChooseRecipeButton } from "./choose-recipe-button";
 
 interface RecipeChoiceProps {
   plan: PlanContext;
+  /** Posiłek z grupą (`groupId`): lista ma tylko przepisy tej grupy. */
   meal: MealDto;
-  groups: readonly RecipeGroupDto[];
-  /** Grupa, której przepisy są na liście (z adresu albo grupa posiłku). */
-  groupId: string;
   query: string;
   recipes: readonly RecipeSummaryDto[];
 }
 
 /**
- * Wybór przepisu dla posiłku: grupy (start od grupy posiłku), wyszukiwarka po nazwie i lista
- * opublikowanych przepisów z makro na porcję. Jedyne wejście do grup przepisów w web (ADR 005).
- * Filtry w adresie (`?grupa=&szukaj=`), więc działają bez JS i przyciskiem „wstecz”.
+ * Wybór przepisu dla posiłku: tylko opublikowane przepisy z grupy posiłku (bez przełączania grup,
+ * decyzja 2026-12-02), wyszukiwarka po nazwie i makro na porcję. Fraza w adresie (`?szukaj=`),
+ * więc działa bez JS i przyciskiem „wstecz”.
  */
-export function RecipeChoice({ plan, meal, groups, groupId, query, recipes }: RecipeChoiceProps) {
+export function RecipeChoice({ plan, meal, query, recipes }: RecipeChoiceProps) {
   const base = `/posilek/${meal.position}`;
-  const groupHref = (id: string) =>
-    `${base}?grupa=${id}${query ? `&szukaj=${encodeURIComponent(query)}` : ""}`;
-  const groupName = groups.find((g) => g.id === groupId)?.name;
+  const groupName = meal.groupName;
   return (
     <div className="flex flex-col gap-5">
-      <nav aria-label="Grupy przepisów" className="-mx-4 overflow-x-auto px-4">
-        <ul className="flex gap-2 pb-1">
-          {groups.map((group) => (
-            <li key={group.id} className="shrink-0">
-              <Link
-                href={groupHref(group.id)}
-                replace
-                scroll={false}
-                aria-current={group.id === groupId ? "page" : undefined}
-                className="border-line text-ink aria-[current=page]:border-ink aria-[current=page]:bg-ink aria-[current=page]:text-paper rounded-control inline-flex min-h-11 items-center border px-3 text-sm font-bold whitespace-nowrap"
-              >
-                {group.name}
-                {group.id === meal.groupId ? (
-                  <span className="sr-only"> (grupa posiłku)</span>
-                ) : null}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-
       <Form action={base} role="search" className="flex items-end gap-2">
-        <input type="hidden" name="grupa" value={groupId} />
         <label className="flex flex-1 flex-col gap-1 text-sm font-bold">
           Szukaj w grupie
           <input
             type="search"
             name="szukaj"
             defaultValue={query}
-            // Klucz z wartością: po zmianie grupy pole pokazuje stan z adresu.
-            key={`${groupId}-${query}`}
+            // Klucz z frazą: po nawigacji pole pokazuje stan z adresu.
+            key={query}
             maxLength={100}
             autoComplete="off"
             className="border-line bg-sheet rounded-control min-h-11 w-full border px-3 font-normal"
@@ -115,11 +89,7 @@ export function RecipeChoice({ plan, meal, groups, groupId, query, recipes }: Re
             })}
           </ul>
         ) : (
-          <p>
-            {query
-              ? "Nic nie pasuje. Zmień frazę albo wybierz inną grupę."
-              : "W tej grupie nie ma jeszcze przepisów. Wybierz inną grupę."}
-          </p>
+          <p>{query ? "Nic nie pasuje. Zmień frazę." : "W tej grupie nie ma jeszcze przepisów."}</p>
         )}
       </section>
     </div>

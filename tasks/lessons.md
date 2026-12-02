@@ -32,6 +32,10 @@ krytyczne zamieniaj w hook/test/regułę lintera; nieaktualne usuwaj.
 
 ## UI
 
+- **Wybór przepisu dla posiłku: tylko przepisy z grupy posiłku, bez przełączania grup.** Grupa w szablonie to decyzja użytkownika o tym, co je w danym posiłku, a przełącznik grup ją obchodził. Regułę trzymaj w domenie, nie tylko w UI, bo Server Action to publiczny endpoint (uwaga użytkownika, 2026-12-02).
+
+- **Numery na marginesie (`MarginList`) tylko tam, gdzie kolejność jest treścią (kroki przepisu), nie w planie dnia.** Posiłek rozpoznaje się po nazwie i porze, a numer z czerwoną linią tylko zagracał ekran (uwaga użytkownika, 2026-12-02).
+
 - **Wartości liczone z pól formularza (makro na porcję, ostrzeżenia kcal) pokazuj na żywo, nie „po zapisie”.** Liczy domena przez klienckie wejście `@sano/core/preview`, nie kod w aplikacji. Dlaczego: przy „po zapisie” po dodaniu składnika kalorie stały w miejscu i wyglądało to na błąd (uwaga użytkownika, 2026-11-30). Propozycja „po zapisie” z pytania 3 była zgodą na skrót, którego użytkownik nie przetestował: przy wyborze między „po zapisie” a „na żywo” w formularzu domyślnie zakładaj „na żywo”.
 
 - **Makro w listach pokazuj w stałych kolumnach z etykietami (Kalorie, Białko, Tłuszcze, Węgle), nie w jednej linii ze skrótami B/T/W.** Makro składnika zawsze na 100 g. Dlaczego: linia „19 kcal, B: 1 g, T: 0 g…” małym szarym tekstem była nieczytelna (2026-11-27). Etykiety jak w makro na porcję, żeby oba miejsca czytało się tak samo. Zamienniki też tylko na 100 g, bez kcal dla danej ilości (decyzja z 2026-11-27).

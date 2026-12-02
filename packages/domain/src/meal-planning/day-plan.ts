@@ -119,15 +119,23 @@ export class DayPlan {
   }
 
   /**
-   * Wybór (albo zmiana) przepisu posiłku. Tylko przepis z listy w aplikacji (opublikowany);
-   * archiwalny może zostać w zapisanym dniu, ale nie da się go wybrać na nowo. Porcje zostają.
+   * Wybór (albo zmiana) przepisu posiłku. Tylko przepis z listy w aplikacji (opublikowany) i tylko
+   * z grupy posiłku (bez przełączania grup, decyzja 2026-12-02). Archiwalny przepis, albo taki,
+   * który później wypadł z grupy, może zostać w zapisanym dniu, ale nie da się go wybrać na nowo.
+   * Posiłek bez grupy (usunięta ze słownika) nie przyjmie nowego przepisu. Porcje zostają.
    */
   chooseRecipe(position: number, recipe: Recipe): DayPlan {
     invariant(
       recipe.isListedInApp(),
       `Przepisu „${recipe.name}” nie można wybrać: nie jest opublikowany`,
     );
-    return this.withMeal(position, (meal) => ({ ...meal, recipeId: recipe.id }));
+    return this.withMeal(position, (meal) => {
+      invariant(
+        meal.groupId !== undefined && recipe.groupIds.includes(meal.groupId),
+        `Przepisu „${recipe.name}” nie można wybrać: nie należy do grupy posiłku „${meal.name}”`,
+      );
+      return { ...meal, recipeId: recipe.id };
+    });
   }
 
   changeServings(position: number, servings: Servings): DayPlan {

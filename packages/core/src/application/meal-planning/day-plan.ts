@@ -246,7 +246,10 @@ const position = z.coerce.number().int().min(1).max(MAX_MEALS_PER_DAY);
 export const chooseMealRecipeInput = planContextInput.extend({ position, recipeId: z.uuid() });
 export type ChooseMealRecipeInput = z.input<typeof chooseMealRecipeInput>;
 
-/** Use case: wybór (zmiana) przepisu posiłku. Domena dopuszcza tylko przepis opublikowany. */
+/**
+ * Use case: wybór (zmiana) przepisu posiłku. Domena dopuszcza tylko przepis opublikowany z grupy
+ * posiłku.
+ */
 export class ChooseMealRecipe {
   constructor(
     private readonly deps: PlanDeps,
