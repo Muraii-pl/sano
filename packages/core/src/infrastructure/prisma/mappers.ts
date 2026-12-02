@@ -150,7 +150,6 @@ export function toDayPlan(record: DayPlanRecord): DayPlan {
       time: toMealTime(meal),
       groupId: (meal.groupId ?? undefined) as RecipeGroupId | undefined,
       recipeId: (meal.recipeId ?? undefined) as RecipeId | undefined,
-      servings: Servings.of(meal.servings),
       state: meal.state,
     })),
   });

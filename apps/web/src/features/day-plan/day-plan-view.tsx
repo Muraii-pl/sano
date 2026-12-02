@@ -1,4 +1,4 @@
-import { MAX_SERVINGS, type DayPlanDto, type ProfileDto } from "@sano/core";
+import type { DayPlanDto, ProfileDto } from "@sano/core";
 import { DaySummary } from "./day-summary";
 import { MealCard } from "./meal-card";
 import { planContextOf } from "./plan-context";
@@ -15,7 +15,7 @@ export function DayPlanView({ profile, day }: { profile: ProfileDto; day: DayPla
       <ul aria-label="Posiłki" className="divide-line flex flex-col divide-y">
         {day.meals.map((meal) => (
           <li key={meal.position} className="py-5 first:pt-0 last:pb-0">
-            <MealCard plan={plan} meal={meal} maxServings={MAX_SERVINGS} />
+            <MealCard plan={plan} meal={meal} canMarkEaten={day.canMarkEaten} />
           </li>
         ))}
       </ul>

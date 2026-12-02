@@ -3,8 +3,6 @@ import {
   DayPlan,
   MAX_MEALS_PER_DAY,
   MEAL_STATES,
-  MAX_SERVINGS,
-  Servings,
   compareWithKcalGoal,
   scaleRecipe,
   summarizeDay,
@@ -156,7 +154,6 @@ export class GetDayPlan {
           groupId: meal.groupId,
           groupName: meal.groupId ? groupNames.get(meal.groupId) : undefined,
           state: meal.state,
-          servings: meal.servings.value,
           recipe: recipe && {
             id: recipe.id,
             name: recipe.name,
@@ -266,24 +263,6 @@ export class ChooseMealRecipe {
     const recipe = await this.recipes.findById(input.recipeId as RecipeId);
     if (!recipe) throw new NotFoundError("Przepis", input.recipeId);
     await changeDay(this.deps, input, (plan) => plan.chooseRecipe(input.position, recipe));
-  }
-}
-
-export const changeMealServingsInput = planContextInput.extend({
-  position,
-  servings: z.coerce.number().int().min(1).max(MAX_SERVINGS),
-});
-export type ChangeMealServingsInput = z.input<typeof changeMealServingsInput>;
-
-/** Use case: liczba porcji posiłku (wartość bezwzględna, więc ponowienie jest bezpieczne). */
-export class ChangeMealServings {
-  constructor(private readonly deps: PlanDeps) {}
-
-  async execute(rawInput: ChangeMealServingsInput): Promise<void> {
-    const input = changeMealServingsInput.parse(rawInput);
-    await changeDay(this.deps, input, (plan) =>
-      plan.changeServings(input.position, Servings.of(input.servings)),
-    );
   }
 }
 

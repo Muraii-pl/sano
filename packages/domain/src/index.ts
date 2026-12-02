@@ -93,7 +93,7 @@ export {
   type MealSlot,
   type MealState,
 } from "./meal-planning/day-plan";
-export { summarizeDay, type DaySummary } from "./meal-planning/day-summary";
+export { MEAL_SERVINGS, summarizeDay, type DaySummary } from "./meal-planning/day-summary";
 export {
   addDays,
   isCalendarDate,

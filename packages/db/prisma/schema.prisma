@@ -211,7 +211,6 @@ model MealSlot {
   group     RecipeGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
   recipeId  String?      @db.Uuid
   recipe    Recipe?      @relation(fields: [recipeId], references: [id], onDelete: SetNull)
-  servings  Int          @default(1)
   state     MealState    @default(PLANNED)
 
   @@unique([dayPlanId, position])

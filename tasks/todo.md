@@ -1,6 +1,24 @@
+# Zrobione: plan dnia bez porcji (zawsze 1 porcja na posiłek)
+
+Decyzja użytkownika (2026-12-02): „w planie liczymy tylko 1 porcję, a zmiany porcji w przepisie służą tylko do policzenia, ile potrzebujemy rzeczy do przygotowania”. Wchodzi przed krokiem 4 planu B, bo zmienia podsumowanie dnia.
+
+## Plan
+
+- [x] 1. **Domena:** z `MealSlot` znika `servings`, z `DayPlan` metoda `changeServings`; `summarizeDay` liczy makro posiłku dla 1 porcji przepisu (`scaleRecipe(recipe, Servings.of(1))`). Zapisane dni z liczbą porcji większą niż 1 liczą się od teraz jako 1.
+- [x] 2. **Core:** usunięty use case `ChangeMealServings` (`day.changeServings`) i pole `MealDto.servings`; kolumna `MealSlot.servings` usunięta migracją `20261202120000_drop_meal_slot_servings` (decyzja użytkownika 2026-12-02).
+- [x] 3. **Web:** z karty posiłku znikają przyciski − N + (`meal-servings.tsx`, `changeServingsAction`, `maxServings`); makro z nagłówkiem „Na 1 porcję”; link do przepisu `/przepisy/<id>?porcje=1`, a tam liczba porcji zmienia się jak dziś (bez zapisu w planie).
+- [x] 4. **Dokumentacja:** `CLAUDE.md` (opis aplikacji), `docs/architecture.md` (MealSlot, przeliczanie), `apps/web/CLAUDE.md`, ADR 005 (dopisek o decyzji), krok 3 i P5 planu B.
+- [x] 5. **Weryfikacja:** skrypt core (makro dnia = suma przepisów na 1 porcję, brak `changeServings` w fasadzie), poprawione skrypty regresji, które wołają `changeServings`, Playwright karty posiłku (bez porcji, link `?porcje=1`, zmiana porcji na ekranie przepisu nie rusza planu), lint, typecheck, format.
+
+Przy okazji (uwagi użytkownika 2026-12-02): zjedzony i pominięty posiłek zwinięty z „Szczegóły” (`<details>`) na kcal i makro; na karcie kcal osobno i mniejsze makro (`MacroFacts`); Zmień / Pomiń / Zjedzony w jednej linii, rozciągnięte (`Button` `size: "fill"`) z ikonami (`SwapIcon`, `SkipIcon`, `CheckIcon` w `@sano/ui`).
+
+Wynik (2026-12-02): migracja zastosowana, klient wygenerowany, dev zrestartowany; `meal-state-core` 28/28, regresja `meal-core` 28/28 i `step9-core` 33/33 (bez sprawdzeń porcji; „brak planów w bazie” pada tylko przez własny dzień użytkownika 1.12 w profilu „Domowy”), `review-fixes` 17/17; Playwright `web-meal-state.mjs` 24/24 (390 px: kcal osobno, 3 kolumny makro, bez − N +, Zmień / Pomiń / Zjedzony w jednej linii po 114 px bez ucięć, link `?porcje=1`, zwijanie i rozwijanie); lint, typecheck, format czyste. Nie testowane osobno: ekran przepisu z `?porcje=N` (bez zmian w kodzie, niczego nie zapisuje).
+
+---
+
 # W toku: web — plan dnia (B): stany Zjedzony / Pomiń z cofnięciem, pełne podsumowanie dnia
 
-Status: **w toku** (2026-12-02): kroki 1–2 zrobione, krok 3 czeka na akceptację.
+Status: **w toku** (2026-12-02): kroki 1–3 zrobione, krok 4 czeka na akceptację.
 
 Odpowiedzi użytkownika (2026-12-02):
 
@@ -87,7 +105,7 @@ Na karcie posiłku są akcje **Pomiń** i **Zjedzony**, oba z cofnięciem. Podsu
 
   - Wynik (2026-12-02): `meal-state-core.mts` 27/27 (m.in. `canMarkEaten` przeszłość / dziś / przyszłość, Zjedzony bez przepisu i w przyszłości → `DomainError`, P6 po wyborze przepisu, wprost Zjedzony → Pominięty, `eaten` i `eatenVsGoal`, zły stan i pozycja → `ZodError`, stara wersja szablonu → `ConflictError`, dwie zmiany naraz, `EATEN` bez przepisu w bazie odczytany jako zaplanowany i naprawiony przy następnym zapisie dnia); regresja `meal-core` 30/30, `step9-core` 34/34, `review-fixes` 17/17; lint, typecheck, format czyste. `canMarkEaten` liczy funkcja domeny `canMarkEatenOn` (z kroku 1), nie core.
 
-- [ ] 3. **Web, karta posiłku:**
+- [x] 3. **Web, karta posiłku:**
   - `changeMealStateAction` (ten sam wzorzec co porcje: `PlanContext`, ciasteczko profilu, `refresh()`);
   - komponent `MealStateButtons` (P1, `submitWithoutReset`, błąd przy przyciskach);
   - `MealCard`: stany P4 i P5, znacznik ✓ przy porze, przycisk Zjedzony wyłączony w przyszłym dniu z podpowiedzią;
@@ -102,6 +120,8 @@ Na karcie posiłku są akcje **Pomiń** i **Zjedzony**, oba z cofnięciem. Podsu
   - pusty posiłek: tylko Pomiń;
   - dwuklik nie psuje stanu;
   - zrzut ekranu.
+
+  - Wynik (2026-12-02): `web-meal-state.mjs` 17/17 (390 px): Zjedzony → ✓ przy porze, drugi klik cofa, wprost Zjedzony → Pominięty, pominięty według odpowiedzi na P4 (pełna karta, treść wyszarzona `opacity-60`, „Zmień przepis” i porcje zostają, makro z dopiskiem „nie wlicza się do planu”, zaplanowane kcal maleją), pusty posiłek tylko z Pomiń, dwuklik bez błędu, stan po odświeżeniu, przyszły dzień: Zjedzony wyłączony z podpowiedzią (`aria-describedby`), Pomiń działa; przyciski 44 px; konsola czysta. Zrzuty `web-meal-eaten.png`, `web-meal-skipped.png`, `web-meal-future.png`; dane testowe usunięte. Pliki: `actions.ts` (`changeMealStateAction`), nowy `meal-state-buttons.tsx`, `meal-card.tsx`, `day-plan-view.tsx`.
 
 - [ ] 4. **Web, podsumowanie dnia:** `DaySummary` według P7, tekst do formatowania przez `@sano/core/format`, makro przez istniejące formatery i wspólny układ kolumn z `NutritionFacts`, jeśli pasuje.
 

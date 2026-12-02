@@ -42,10 +42,9 @@ export interface MealDto {
   groupId?: string;
   groupName?: string;
   state: MealState;
-  servings: number;
   /** Brak = „Wybierz przepis”. */
   recipe?: MealRecipeDto;
-  /** Makro dla liczby porcji posiłku (brak bez przepisu). */
+  /** Makro posiłku, czyli 1 porcji przepisu (brak bez przepisu). */
   nutrition?: NutritionValues;
 }
 

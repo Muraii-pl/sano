@@ -64,3 +64,52 @@ export function UserIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   );
 }
+
+/** Dwie strzałki w przeciwnych kierunkach: zamiana (np. zmiana przepisu posiłku). */
+export function SwapIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M4 8h14l-3-3" />
+      <path d="M20 16H6l3 3" />
+    </Icon>
+  );
+}
+
+/** Trójkąt „dalej” z kreską: pominięcie. */
+export function SkipIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M6 5l10 7-10 7V5z" />
+      <path d="M19 5v14" />
+    </Icon>
+  );
+}
+
+/** Ptaszek: zrobione (np. posiłek zjedzony). */
+export function CheckIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M4 12.5l5 5L20 6.5" />
+    </Icon>
+  );
+}
+
+/** Strzałka w lewo: wstecz (np. poprzedni tydzień). SVG zamiast znaku „←”, który fonty rysują różnie. */
+export function ArrowLeftIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M19 12H5" />
+      <path d="M11 6l-6 6 6 6" />
+    </Icon>
+  );
+}
+
+/** Strzałka w prawo: dalej (np. następny tydzień), lustrzane odbicie `ArrowLeftIcon`. */
+export function ArrowRightIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M5 12h14" />
+      <path d="M13 6l6 6-6 6" />
+    </Icon>
+  );
+}

@@ -6,7 +6,7 @@ import {
   formatKcalValue,
   formatWeekdayShort,
 } from "@sano/core/format";
-import { buttonStyles } from "@sano/ui";
+import { ArrowLeftIcon, ArrowRightIcon, buttonStyles } from "@sano/ui";
 import { selectDayAction } from "./actions";
 import { DatePicker } from "./date-picker";
 
@@ -20,7 +20,7 @@ export function WeekBar({ week }: { week: WeekDto }) {
     <nav aria-label="Dzień planu" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
         <DayButton date={week.previousWeek} label="Poprzedni tydzień" className={arrow}>
-          <span aria-hidden="true">←</span>
+          <ArrowLeftIcon />
         </DayButton>
         <div className="flex items-center gap-2">
           {week.selected !== week.today ? (
@@ -35,7 +35,7 @@ export function WeekBar({ week }: { week: WeekDto }) {
           <DatePicker selected={week.selected} min={MIN_PLAN_DATE} max={MAX_PLAN_DATE} />
         </div>
         <DayButton date={week.nextWeek} label="Następny tydzień" className={arrow}>
-          <span aria-hidden="true">→</span>
+          <ArrowRightIcon />
         </DayButton>
       </div>
       {/* -mx-2 i gap-0.5: na 360 px komórka dnia ma ≥ 44 px szerokości (cel dotyku). */}

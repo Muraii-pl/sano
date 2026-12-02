@@ -5,14 +5,14 @@
 Zasady ogólne: ../../CLAUDE.md. Tu tylko to, co dotyczy aplikacji użytkownika.
 
 - App Router. Domyślnie Server Components, a `"use client"` tylko tam, gdzie potrzebna jest interakcja (np. licznik porcji, rozwijanie zamienników).
-- Odczyt danych w Server Components, mutacje (plan dnia, wybór przepisu, porcje) przez Server Actions. Jedno i drugie przez use case'y z `@sano/core`.
+- Odczyt danych w Server Components, mutacje (plan dnia, wybór przepisu, stan posiłku) przez Server Actions. Posiłek w planie to zawsze 1 porcja; porcje zmienia się tylko na ekranie przepisu (`?porcje=`), bez zapisu. Jedno i drugie przez use case'y z `@sano/core`.
 - Przeliczeń porcji i makro nie implementuj w komponentach, używaj `packages/domain`.
 - Mobile-first: projektuj pod ekran telefonu.
 - Teksty UI po polsku.
 - Własny wygląd aplikacji: zrzuty z docs/reference/ to referencja układu, nie wzór graficzny.
 - PWA (planowane, dziś brak manifestu i service workera; `public/` jest pusty): manifest + service worker (TODO: biblioteka, np. Serwist). Offline ma działać dla zapisanego tygodnia, a zmiany z offline synchronizują się z bazą (zadanie w tasks/todo.md).
 - Komendy (z roota): `pnpm --filter @sano/web dev|build|lint|typecheck`. Port 7410.
-- Dane z bazy tylko przez `getWebCore()` z `@sano/core/web`: odczyt opublikowanych przepisów i grup, profile (`profiles.*`) i plan wybranego dnia (`day.resolve|get|week|chooseRecipe|changeServings`, zapis tylko w planowaniu, ADR 005). Operacje admina (`@sano/core/admin`) i `@sano/db` blokuje ESLint. Nowa potrzeba web = nowy use case wystawiony w fasadzie web (ADR 004). Komponent czytający bazę: `await connection()` + `<Suspense>` w stronie.
+- Dane z bazy tylko przez `getWebCore()` z `@sano/core/web`: odczyt opublikowanych przepisów i grup, profile (`profiles.*`) i plan wybranego dnia (`day.resolve|get|week|chooseRecipe|changeState`, zapis tylko w planowaniu, ADR 005). Operacje admina (`@sano/core/admin`) i `@sano/db` blokuje ESLint. Nowa potrzeba web = nowy use case wystawiony w fasadzie web (ADR 004). Komponent czytający bazę: `await connection()` + `<Suspense>` w stronie.
 - Profil (ADR 005): ciasteczko `sano-profile` (`features/profile/current-profile.ts`). Odczyt w Server Components przez `loadCurrentProfile()` (brak albo nieistniejący profil = `null` → wybór profilu, bez błędu), zapis i usunięcie ciasteczka tylko w Server Actions (usuwania samych profili nie ma). Akcje planu biorą profil z ciasteczka, nie z formularza.
 - Wybrany dzień: ciasteczko sesyjne `sano-day` (`features/day-plan/selected-day.ts`, poprawność daty sprawdza core: `day.resolve`). Formularze planu odsyłają `PlanContext` (profil, dzień, wersja szablonu) w ukrytych polach (`PlanContextFields`), żeby zmiana nie trafiła w inny dzień ani profil niż widoczny.
 - Ekrany: `/` (tydzień pon–nd z kalendarzem i plan wybranego dnia, albo wybór profilu), `/posilek/N` (wybór przepisu tylko z grupy posiłku, bez przełączania grup; wyszukiwarka w `?szukaj=`), `/profil` i `/profil/nowy` (cel kcal, szablon posiłków), `/przepisy/<id>?porcje=N`. Bez ogólnej listy przepisów i bez daty dnia w adresie. Dolny pasek zakładek: Dzień, Profil.

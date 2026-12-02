@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 
 export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
-export type ButtonSize = "md" | "sm" | "icon";
+export type ButtonSize = "md" | "sm" | "icon" | "fill";
 
 const base =
   "inline-flex items-center justify-center gap-2 rounded-control font-body font-bold " +
@@ -22,6 +22,9 @@ const sizes: Record<ButtonSize, string> = {
   // Kwadrat 44px na jeden znak (np. −/+). Bez tailwind-merge klasy w `className` nie nadpiszą
   // paddingu z rozmiaru, więc kwadratowy przycisk to osobny rozmiar, nie `px-0` z zewnątrz.
   icon: "size-11 text-xl",
+  // Przyciski dzielące jeden wiersz po równo (np. Zmień / Pomiń / Zjedzony na telefonie): 44px
+  // wysokości, mniejszy tekst i padding, żeby trzy z ikonami zmieściły się w 390 px.
+  fill: "min-h-11 min-w-0 flex-1 px-2 text-sm",
 };
 
 /**

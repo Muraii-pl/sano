@@ -1,7 +1,6 @@
 import type { Recipe } from "../recipes/recipe";
 import { invariant } from "../shared/domain-error";
 import type { DayPlanId, MealSlotId, ProfileId, RecipeGroupId, RecipeId } from "../shared/ids";
-import { Servings } from "../shared/servings";
 import type { MealTime } from "./meal-time";
 import { isCalendarDate } from "./calendar";
 import { MAX_MEALS_PER_DAY, MIN_MEALS_PER_DAY, type Profile } from "./profile";
@@ -36,7 +35,6 @@ export interface MealSlot {
   readonly groupId?: RecipeGroupId;
   /** Brak = posiłek jeszcze bez przepisu („Wybierz przepis”). */
   readonly recipeId?: RecipeId;
-  readonly servings: Servings;
   readonly state: MealState;
 }
 
@@ -97,7 +95,7 @@ export class DayPlan {
 
   /**
    * Nowy dzień z szablonu profilu: posiłki puste (bez losowania przepisów, decyzja 2026-12-01),
-   * 1 porcja, zaplanowane. Jeszcze niezapisany (`version` brak).
+   * zaplanowane. Jeszcze niezapisany (`version` brak).
    */
   static fromTemplate(
     id: DayPlanId,
@@ -115,7 +113,6 @@ export class DayPlan {
         name: meal.name,
         time: meal.time,
         groupId: meal.groupId,
-        servings: Servings.of(1),
         state: "PLANNED",
       })),
     });
@@ -151,7 +148,7 @@ export class DayPlan {
    * Wybór (albo zmiana) przepisu posiłku. Tylko przepis z listy w aplikacji (opublikowany) i tylko
    * z grupy posiłku (bez przełączania grup, decyzja 2026-12-02). Archiwalny przepis, albo taki,
    * który później wypadł z grupy, może zostać w zapisanym dniu, ale nie da się go wybrać na nowo.
-   * Posiłek bez grupy (usunięta ze słownika) nie przyjmie nowego przepisu. Porcje zostają.
+   * Posiłek bez grupy (usunięta ze słownika) nie przyjmie nowego przepisu.
    * Wybór przepisu dla pominiętego posiłku przywraca go do planu (posiłek jednak będzie);
    * zjedzony zostaje zjedzony (korekta tego, co faktycznie zjedzono).
    */
@@ -192,13 +189,6 @@ export class DayPlan {
         `Najpierw wybierz przepis, potem oznacz „${meal.name}” jako zjedzony`,
       );
       return { ...meal, state };
-    });
-  }
-
-  changeServings(position: number, servings: Servings): DayPlan {
-    return this.withMeal(position, (meal) => {
-      invariant(meal.recipeId !== undefined, "Najpierw wybierz przepis, potem porcje");
-      return { ...meal, servings };
     });
   }
 

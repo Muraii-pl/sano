@@ -39,7 +39,6 @@ export class PrismaDayPlanRepository implements DayPlanRepository {
                 ...mealTimeColumns(meal.time),
                 groupId: meal.groupId ?? null,
                 recipeId: meal.recipeId ?? null,
-                servings: meal.servings.value,
                 state: meal.state,
               })),
             },
@@ -65,7 +64,6 @@ export class PrismaDayPlanRepository implements DayPlanRepository {
           where: { id: meal.id },
           data: {
             recipeId: meal.recipeId ?? null,
-            servings: meal.servings.value,
             state: meal.state,
           },
         });

@@ -25,6 +25,8 @@ krytyczne zamieniaj w hook/test/regułę lintera; nieaktualne usuwaj.
 
 ## Model danych
 
+- **Posiłek w planie dnia to zawsze 1 porcja; liczba porcji istnieje tylko na ekranie przepisu** (do policzenia, ile składników przygotować). Nie dodawaj porcji do planu ani do makro dnia. Dlaczego: plan liczył makro na N porcji z przycisków − N +, a użytkownik planuje to, co sam zje, a gotuje na więcej osób osobno (uwaga użytkownika, 2026-12-02).
+
 - **Planowanie posiłków to planowanie tygodnia, nie tylko dnia dzisiejszego: dzień wybiera użytkownik (tydzień pon–nd na stronie głównej + kalendarz z dowolną datą).** Nie upraszczaj „najpierw tylko dziś, wybór dnia później”, kiedy referencja pokazuje pasek tygodnia na ekranie głównym. Dlaczego: część A zbudowana na „zawsze dziś” musiała zmienić use case'y i poprawki z review w trakcie domknięcia (uwaga użytkownika, 2026-12-02).
 
 - **Wartości, które admin wybiera wielokrotnie (np. nazwy miar: sztuka, łyżka, szklanka), trzymaj w słowniku w bazie, nie jako wolny tekst w formularzu.** Dlaczego: wolny tekst daje „łyżka” / „Łyżka” / „lyzka” jako trzy różne miary (uwaga użytkownika do formularza produktu, 2026-11-30). Wagę miary trzymamy przy produkcie, bo zależy od produktu (łyżka mąki ≠ łyżka oleju).

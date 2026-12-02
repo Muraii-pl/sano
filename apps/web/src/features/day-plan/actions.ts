@@ -1,6 +1,6 @@
 "use server";
 
-import { NotFoundError, ZodError } from "@sano/core";
+import { NotFoundError, ZodError, type MealState } from "@sano/core";
 import { getWebCore } from "@sano/core/web";
 import type { FormState } from "@sano/ui";
 import { refresh } from "next/cache";
@@ -13,8 +13,8 @@ import { DAY_COOKIE } from "./selected-day";
 /**
  * Server Actions planu dnia. To publiczne endpointy HTTP: profil z ciasteczka, a formularz odsyła
  * kontekst z ekranu (`PlanContext`: profil, dzień, wersja szablonu), żeby zmiana nie trafiła do
- * innego profilu ani dnia niż widoczny. Walidacja (pozycja, porcje 1–20, przepis opublikowany,
- * zgodność dnia i szablonu) w use case'ach i domenie.
+ * innego profilu ani dnia niż widoczny. Walidacja (pozycja, przepis opublikowany,
+ * stan posiłku, zgodność dnia i szablonu) w use case'ach i domenie.
  */
 
 type PlanContextInput = { profileId: string; date: string; profileVersion: string };
@@ -63,8 +63,12 @@ function planActionError(error: unknown): FormState | "choose-profile" {
   return toFormError(error);
 }
 
-/** Liczba porcji posiłku (wartość bezwzględna z przycisku, nie „+1”: dwuklik nie liczy podwójnie). */
-export async function changeServingsAction(
+/**
+ * Stan posiłku z przycisków Zjedzony / Pomiń. Przycisk wysyła stan docelowy (cofnięcie to
+ * `PLANNED`), nie „przełącz”, więc dwuklik niczego nie psuje. Reguły (Zjedzony tylko z przepisem,
+ * dziś i wstecz) w domenie.
+ */
+export async function changeMealStateAction(
   position: number,
   _prev: FormState,
   formData: FormData,
@@ -73,15 +77,14 @@ export async function changeServingsAction(
   if (isFormState(context)) return context;
   let failure: FormState | "choose-profile" | undefined;
   try {
-    await getWebCore().day.changeServings.execute({
+    await getWebCore().day.changeState.execute({
       ...context,
       position,
-      servings: String(formData.get("servings") ?? ""),
+      state: String(formData.get("state") ?? "") as MealState,
     });
   } catch (error) {
     failure = planActionError(error);
   }
-  // Poza try: `redirect` rzuca wyjątek sterujący, którego nie wolno złapać.
   if (failure === "choose-profile") redirect("/");
   if (failure) return failure;
   refresh();

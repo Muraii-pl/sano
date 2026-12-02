@@ -1,14 +1,7 @@
 import type { Repositories } from "../repositories";
 import type { Clock } from "./clock";
 import { CreateProfile, GetProfile, ListProfiles, UpdateProfile } from "./profiles";
-import {
-  ChangeMealServings,
-  ChangeMealState,
-  ChooseMealRecipe,
-  GetDayPlan,
-  GetWeek,
-  ResolveDay,
-} from "./day-plan";
+import { ChangeMealState, ChooseMealRecipe, GetDayPlan, GetWeek, ResolveDay } from "./day-plan";
 
 /** Kontekst planowania: profile z szablonem posiłków (zakłada je użytkownik w web, ADR 005). */
 export function createProfiles({
@@ -24,8 +17,8 @@ export function createProfiles({
 }
 
 /**
- * Kontekst planowania: plan wybranego dnia, tydzień do paska dni, wybór przepisu, porcje i stan
- * posiłku (Zjedzony / Pominięty).
+ * Kontekst planowania: plan wybranego dnia, tydzień do paska dni, wybór przepisu i stan posiłku
+ * (Zjedzony / Pominięty). Posiłek to zawsze 1 porcja, bez zmiany porcji w planie.
  */
 export function createDayPlanning(
   {
@@ -43,7 +36,6 @@ export function createDayPlanning(
     get: new GetDayPlan(deps, recipes, recipeGroups, products),
     week: new GetWeek(deps, recipes, products),
     chooseRecipe: new ChooseMealRecipe(deps, recipes),
-    changeServings: new ChangeMealServings(deps),
     changeState: new ChangeMealState(deps),
   };
 }
