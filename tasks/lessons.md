@@ -41,3 +41,5 @@ krytyczne zamieniaj w hook/test/regułę lintera; nieaktualne usuwaj.
 - **Makro w listach pokazuj w stałych kolumnach z etykietami (Kalorie, Białko, Tłuszcze, Węgle), nie w jednej linii ze skrótami B/T/W.** Makro składnika zawsze na 100 g. Dlaczego: linia „19 kcal, B: 1 g, T: 0 g…” małym szarym tekstem była nieczytelna (2026-11-27). Etykiety jak w makro na porcję, żeby oba miejsca czytało się tak samo. Zamienniki też tylko na 100 g, bez kcal dla danej ilości (decyzja z 2026-11-27).
 
 ## Workflow
+
+- **Kolejność po każdej funkcjonalności: zmiany w kodzie → `/review` → `/opisy`.** Opisów w `docs/learning/` nie aktualizuj przed review, bo poprawki z review zmieniają kod i opis byłby nieaktualny (uwaga użytkownika, 2026-12-02).

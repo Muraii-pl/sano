@@ -19,7 +19,7 @@ Wpisuj tylko to, co faktycznie obowiązuje.
 - `apps/*/src/app/`: tylko trasy (page, layout, not-found). Komponenty i ładowanie danych w `apps/*/src/features/<obszar>/`.
 - `packages/core/src/application/<kontekst>/`: use case'y; `infrastructure/prisma/`: repozytoria i mappery.
 - `packages/domain/src/<kontekst>/`: encje, value objects, serwisy, porty.
-- Server Actions: `apps/*/src/features/<obszar>/actions.ts`. Wspólne elementy formularzy (stan, mapowanie błędów, pola) w `apps/admin/src/features/forms/`.
+- Server Actions: `apps/*/src/features/<obszar>/actions.ts`. Wspólne elementy formularzy: stan `FormState`, pola i hooki w `@sano/ui` (`@sano/ui/form-hooks`), mapowanie błędów use case'a na stan (`toFormError`) w `apps/*/src/features/forms/action-result.ts`.
 
 ## UI
 
@@ -34,10 +34,10 @@ Wpisuj tylko to, co faktycznie obowiązuje.
 ## Obsługa błędów
 
 - Use case'y: `NotFoundError` (UI → `notFound()`), `DomainError` (reguła), `ZodError` (złe wejście).
-- Use case'y dodatkowo: `ConflictError` (np. zajęta nazwa, z polem formularza w `field`).
+- Use case'y dodatkowo: `ConflictError` (np. zajęta nazwa, z polem formularza w `field`) i `ValidationError` (reguła domeny przypisana do pól, np. `ingredients.2.measureId`, w `fieldErrors`).
 - Server Actions (potwierdzone przy formularzu produktu, 2026-11-30):
-  - zwracają `FormState` (`features/forms/form-state.ts`): `idle`, `saved` z komunikatem albo `error` z komunikatem i `fieldErrors` (klucz = ścieżka pola z zod, np. `measures.0.grams`); złych danych nie rzucają do klienta;
-  - błąd use case'a → stan przez `toFormError`: `ZodError` i `ConflictError` do pól, `DomainError` nad formularz, `NotFoundError` → `notFound()`, reszta leci dalej (awaria);
+  - zwracają `FormState` (`@sano/ui`, `packages/ui/src/forms/form-state.ts`): `idle`, `saved` z komunikatem albo `error` z komunikatem i `fieldErrors` (klucz = ścieżka pola z zod, np. `measures.0.grams`); złych danych nie rzucają do klienta;
+  - błąd use case'a → stan przez `toFormError`: `ZodError`, `ValidationError` i `ConflictError` do pól, `DomainError` nad formularz, `NotFoundError` → `notFound()`, reszta leci dalej (awaria);
   - FormData przekazują jako tekst, a liczby z przecinkiem („2,5”) parsuje schemat zod w use case'ie (`form-input.ts`), nie aplikacja;
   - po zapisie `refresh()` (dane czytane przez `connection()` odświeżają się na tej samej stronie) albo `redirect()` poza `try`;
   - kilka operacji jednego obiektu (np. publikuj / archiwizuj / usuń) to jedna akcja z polem `op`, żeby `useActionState` miał jeden stan i komunikat był z ostatniej operacji.

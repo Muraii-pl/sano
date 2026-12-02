@@ -42,6 +42,7 @@ Wszystkie z roota repo. Wymagają `.env`, którego wzór jest w `.env.example`.
 4. Po każdej korekcie użytkownika dopisz regułę do `tasks/lessons.md`.
 5. Na początku sesji przeczytaj `tasks/lessons.md`.
 6. Po implementacji: `/review` (subagent `reviewer`).
+7. Po review: `/opisy` (subagenty `business-analyst` i `functional-analyst`), żeby `docs/learning/` opisywało aktualny stan aplikacji. Funkcjonalność nie jest skończona bez tego kroku.
 
 ## Zasady
 

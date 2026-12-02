@@ -2,14 +2,14 @@
 
 ## Przegląd
 
-Monorepo w jednym stacku: Next.js (App Router) + TypeScript, bez osobnego backendu. `apps/web` to aplikacja użytkownika (PWA, mobile-first), która ma działać także offline dla zapisanego tygodnia i synchronizować zmiany z bazą po powrocie sieci (tasks/todo.md). `apps/admin` to panel do zarządzania przepisami, składnikami, zamiennikami i grupami. Obie aplikacje czytają i zapisują dane w PostgreSQL po stronie serwera (Server Components / Server Actions) przez wspólny pakiet `packages/db`. Przeliczanie porcji i makroskładników to czysta logika w `packages/domain`. Całość działa w Docker Compose na lokalnym serwerze, dostępnym tylko przez VPN.
+Monorepo w jednym stacku: Next.js (App Router) + TypeScript, bez osobnego backendu. `apps/web` to aplikacja użytkownika (mobile-first). Docelowo PWA, które działa także offline dla zapisanego tygodnia i synchronizuje zmiany z bazą po powrocie sieci; dziś nie ma jeszcze manifestu ani service workera (planowane, tasks/todo.md). `apps/admin` to panel do zarządzania przepisami, składnikami, zamiennikami i grupami. Obie aplikacje czytają i zapisują dane w PostgreSQL po stronie serwera (Server Components / Server Actions) przez fasady `packages/core` (`getWebCore()`, `getAdminCore()`, ADR 004); tylko core korzysta z klienta Prisma z `packages/db`. Przeliczanie porcji i makroskładników to czysta logika w `packages/domain`. Całość działa w Docker Compose na lokalnym serwerze, dostępnym tylko przez VPN.
 
 ## Moduły
 
 | Katalog                             | Odpowiedzialność                                                                                                                                                                                                     |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`                          | Next.js PWA: profil (ciasteczko, cel kcal, szablon posiłków), tydzień pon–nd z kalendarzem i plan wybranego dnia, wybór przepisu do posiłku przez grupy, szczegóły przepisu z podglądem zamienników                  |
-| `apps/admin`                        | Next.js: CRUD przepisów, składników (produktów), zamienników i grup; upload zdjęć. MVP bez logowania                                                                                                                 |
+| `apps/web`                          | Next.js (PWA planowane): profil (ciasteczko, cel kcal, szablon posiłków), tydzień pon–nd z kalendarzem i plan wybranego dnia, wybór przepisu do posiłku przez grupy, szczegóły przepisu z podglądem zamienników      |
+| `apps/admin`                        | Next.js: CRUD przepisów, składników (produktów), zamienników i grup (upload zdjęć planowany). MVP bez logowania                                                                                                      |
 | `packages/core`                     | Wspólny backend: use case'y w modułach kontekstów (application), repozytoria Prisma (infrastructure), fasady `@sano/core/web` i `@sano/core/admin` (ADR 004), `@sano/core/format` i `@sano/core/preview` dla klienta |
 | `packages/domain`                   | Domena DDD: konteksty catalog, recipes, meal-planning; value objects; serwis `scaleRecipe`; porty repozytoriów                                                                                                       |
 | `packages/db`                       | Schemat Prisma, migracje, klient, seed                                                                                                                                                                               |
@@ -39,7 +39,7 @@ Wyprowadzony z wymagań i zrzutów w `docs/reference/screens/`. Nazwy encji mog�
 - **Profile (profil, decyzja 2026-12-01, ADR 005)**: osoba planująca posiłki, bez logowania: nazwa, **dzienny cel kcal**, **szablon posiłków**. Zakłada i przełącza go użytkownik w web; wybrany profil w ciasteczku.
 - **Szablon posiłków (`ProfileMeal`)**: posiłki profilu w kolejności (1–8), każdy z **nazwą** (np. „Śniadanie”), **porą** i **wymaganą grupą przepisów** (z niej „Wybierz przepis”). Nowy dzień powstaje z szablonu przy pierwszej zmianie; zmiana szablonu nie rusza zapisanych dni.
 - **DayPlan (plan dnia)**: profil × data (unikalne), posiłki skopiowane z szablonu. Suma kcal porównywana z celem kcal profilu. Dzień wybiera użytkownik (decyzja 2026-12-02): strona główna pokazuje tydzień pon–nd z zaplanowanymi kcal i kalendarz z dowolną datą; przeszłe dni są edytowalne. Data nie trafia do adresu (wybrany dzień w ciasteczku sesyjnym, domyślnie „dziś” w strefie `Europe/Warsaw`). Zmiany planu odsyłają dzień, profil i wersję szablonu z ekranu, więc nie trafią w inny dzień ani profil niż widoczny.
-- **MealSlot (posiłek)**: pozycja w dniu, kopia nazwy, pory i grupy z szablonu, wybrany przepis (pusty, dopóki użytkownik nie wybierze: bez losowania), **liczba porcji**, **stan** (zaplanowany / zjedzony / pominięty, z cofnięciem). **Pora** (`MealTime`): przedział od–do, w którym należy zjeść, konkretna godzina albo „dowolna pora dnia”. „Spożyte kcal” liczymy tylko z posiłków zjedzonych.
+- **MealSlot (posiłek)**: pozycja w dniu, kopia nazwy, pory i grupy z szablonu, wybrany przepis (pusty, dopóki użytkownik nie wybierze: bez losowania), **liczba porcji**, **stan** (zaplanowany / zjedzony / pominięty, z cofnięciem; w toku: kolumna w bazie i reguły w domenie są, use case i przyciski w web jeszcze nie, tasks/todo.md). **Pora** (`MealTime`): przedział od–do, w którym należy zjeść, konkretna godzina albo „dowolna pora dnia”. „Spożyte kcal” liczymy tylko z posiłków zjedzonych.
 - **Dzienny cel kcal**: na profil (decyzja 2026-12-01), ustawiany w web na ekranie profilu.
 - Referencja UX: `docs/reference/screens/08-day-plan.png` (decyzje zakresu z 2026-11-26: pasek tygodnia, cel kcal, Zjedzony/Pomiń, pora posiłku; lista zakupów po MVP; aktywność, nawodnienie i kroki poza zakresem).
 - Dane użytkownika (później): ulubione przepisy, prywatna notatka do przepisu, ocena przepisu.
@@ -75,14 +75,14 @@ packages/domain (reguły, przeliczenia)   infrastructure/prisma → PostgreSQL
 
 - Odczyt: Server Component → fasada → use case → repozytorium → PostgreSQL. Obliczenia przez `packages/domain`.
 - Zapis: formularz / komponent kliencki → Server Action (publiczny endpoint `POST`) → fasada → use case (walidacja zod, reguły domeny) → repozytorium.
-- Route Handlers (`app/api/*`) tylko tam, gdzie potrzebny jest zwykły endpoint HTTP (np. upload zdjęć, dane dla service workera).
+- Route Handlers (`app/api/*`) tylko tam, gdzie potrzebny jest zwykły endpoint HTTP (np. upload zdjęć, dane dla service workera; oba planowane, dziś żadnego Route Handlera nie ma).
 - Admin to osobna aplikacja i osobny kontener, więc da się go zabezpieczyć niezależnie od web.
   TODO: autoryzacja (użytkownicy i admin), strategia cache/offline w PWA.
 
 ## Wdrożenie
 
 - Docker Compose na lokalnym serwerze, dostęp tylko po VPN (docs/decisions/002-docker-deployment.md).
-- Dane Postgresa i zdjęcia trzymamy na wolumenach.
+- Dane Postgresa trzymamy na wolumenie `postgres-data`. Wolumen na zdjęcia dojdzie razem z uploadem zdjęć (planowane).
 - Konfiguracja przez zmienne środowiskowe, wzór w `.env.example`.
 
 ## Integracje zewnętrzne
