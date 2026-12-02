@@ -170,7 +170,8 @@ const recipes: RecipeSeed[] = [
 
 async function main(): Promise<void> {
   await prisma.$transaction([
-    prisma.dayPlan.deleteMany(),
+    // Profile przed grupami: szablon profilu blokuje usunięcie grupy (Restrict). Plany usuwa kaskada.
+    prisma.profile.deleteMany(),
     prisma.recipe.deleteMany(),
     prisma.recipeGroup.deleteMany(),
     prisma.product.deleteMany(),
@@ -254,8 +255,44 @@ async function main(): Promise<void> {
     });
   }
 
+  // Profil z szablonem dnia: pora jako przedział, godzina i „dowolna pora dnia” (minuty od północy).
+  await prisma.profile.create({
+    data: {
+      name: "Domowy",
+      dailyKcalGoal: 2000,
+      meals: {
+        create: [
+          {
+            position: 1,
+            name: "Śniadanie",
+            timeKind: "RANGE",
+            timeFrom: 7 * 60,
+            timeTo: 9 * 60,
+            groupId: id(groupIds, "Śniadania"),
+          },
+          {
+            position: 2,
+            name: "Obiad",
+            timeKind: "RANGE",
+            timeFrom: 13 * 60,
+            timeTo: 15 * 60,
+            groupId: id(groupIds, "Obiady"),
+          },
+          {
+            position: 3,
+            name: "Przekąska",
+            timeKind: "AT",
+            timeFrom: 16 * 60,
+            groupId: id(groupIds, "Do 450 kcal"),
+          },
+          { position: 4, name: "Kolacja", timeKind: "ANY", groupId: id(groupIds, "Do 450 kcal") },
+        ],
+      },
+    },
+  });
+
   console.log(
-    `Seed: ${products.length} produktów, ${groups.length} grupy, ${recipes.length} przepisy`,
+    `Seed: ${products.length} produktów, ${groups.length} grupy, ${recipes.length} przepisy, 1 profil`,
   );
 }
 

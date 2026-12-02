@@ -61,9 +61,12 @@ model HouseholdMeasure {
 
 /// Grupa przepisów (słownik etykiet, np. „Śniadania”, „Do 400 kcal”). Przepis ma co najmniej jedną.
 model RecipeGroup {
-  id      String              @id @default(uuid()) @db.Uuid
-  name    String              @unique
-  members RecipeGroupMember[]
+  id           String              @id @default(uuid()) @db.Uuid
+  name         String              @unique
+  members      RecipeGroupMember[]
+  /// Szablony profili blokują usunięcie grupy; zapisane dni tylko ją odpinają.
+  profileMeals ProfileMeal[]
+  mealSlots    MealSlot[]
 }
 
 /// Przypisanie przepisu do grupy (wiele do wielu). Usunięcie przepisu albo grupy usuwa przypisanie;
@@ -138,21 +141,78 @@ model IngredientSubstitute {
 
 // ---------- Meal planning ----------
 
-/// Plan dnia. MVP bez użytkowników: jeden plan na datę.
+/// Osoba planująca posiłki, bez logowania (ADR 005). Wybrany profil web trzyma w ciasteczku.
+model Profile {
+  id            String        @id @default(uuid()) @db.Uuid
+  /// Unikalna; bez rozróżniania wielkości liter pilnuje use case.
+  name          String        @unique
+  dailyKcalGoal Int
+  meals         ProfileMeal[]
+  dayPlans      DayPlan[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+/// Pora posiłku: dowolna, o godzinie (`timeFrom`) albo przedział (`timeFrom`–`timeTo`).
+/// Czasy w minutach od północy; spójność z rodzajem pilnuje domena (`MealTime`).
+enum MealTimeKind {
+  ANY
+  AT
+  RANGE
+}
+
+/// Szablon posiłków profilu: z niego powstaje każdy nowy dzień (kopia nazwy, pory i grupy).
+model ProfileMeal {
+  id        String       @id @default(uuid()) @db.Uuid
+  profileId String       @db.Uuid
+  profile   Profile      @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  position  Int
+  name      String
+  timeKind  MealTimeKind
+  timeFrom  Int?
+  timeTo    Int?
+  groupId   String       @db.Uuid
+  group     RecipeGroup  @relation(fields: [groupId], references: [id], onDelete: Restrict)
+
+  @@unique([profileId, position])
+}
+
+/// Stan posiłku w dniu: zaplanowany → zjedzony / pominięty (z cofnięciem).
+enum MealState {
+  PLANNED
+  EATEN
+  SKIPPED
+}
+
+/// Plan dnia profilu (profil × data). Posiłki to kopia szablonu z dnia utworzenia planu.
 model DayPlan {
-  id    String     @id @default(uuid()) @db.Uuid
-  date  DateTime   @unique @db.Date
-  meals MealSlot[]
+  id        String     @id @default(uuid()) @db.Uuid
+  profileId String     @db.Uuid
+  profile   Profile    @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  date      DateTime   @db.Date
+  meals     MealSlot[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([profileId, date])
 }
 
 model MealSlot {
-  id        String  @id @default(uuid()) @db.Uuid
-  dayPlanId String  @db.Uuid
-  dayPlan   DayPlan @relation(fields: [dayPlanId], references: [id], onDelete: Cascade)
+  id        String       @id @default(uuid()) @db.Uuid
+  dayPlanId String       @db.Uuid
+  dayPlan   DayPlan      @relation(fields: [dayPlanId], references: [id], onDelete: Cascade)
   position  Int
-  recipeId  String? @db.Uuid
-  recipe    Recipe? @relation(fields: [recipeId], references: [id], onDelete: SetNull)
-  servings  Int     @default(1)
+  /// Kopia z szablonu z dnia utworzenia planu: zmiana szablonu nie przepisuje zapisanych dni.
+  name      String
+  timeKind  MealTimeKind
+  timeFrom  Int?
+  timeTo    Int?
+  groupId   String?      @db.Uuid
+  group     RecipeGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  recipeId  String?      @db.Uuid
+  recipe    Recipe?      @relation(fields: [recipeId], references: [id], onDelete: SetNull)
+  servings  Int          @default(1)
+  state     MealState    @default(PLANNED)
 
   @@unique([dayPlanId, position])
 }
