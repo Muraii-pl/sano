@@ -1,8 +1,8 @@
 "use client";
 
+import { IDLE } from "@sano/ui";
 import type { ProductDetailsDto } from "@sano/core";
 import { useActionState } from "react";
-import { IDLE } from "@/features/forms/form-state";
 import { Confirm, OpButton, StatusMessage } from "@/features/status/status-controls";
 import { changeProductStatusAction } from "./actions";
 

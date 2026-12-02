@@ -1,11 +1,11 @@
 "use server";
 
+import { type FormState } from "@sano/ui";
 import { ValidationError, type RecipeDetailsInput } from "@sano/core";
 import { getAdminCore } from "@sano/core/admin";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { toFormError } from "@/features/forms/action-result";
-import type { FormState } from "@/features/forms/form-state";
 
 /**
  * Server Actions przepisów. To publiczne endpointy HTTP (admin bez logowania, tylko w VPN),

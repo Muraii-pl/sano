@@ -1,7 +1,7 @@
 import "server-only";
 import { ConflictError, DomainError, NotFoundError, ValidationError, ZodError } from "@sano/core";
 import { notFound } from "next/navigation";
-import type { FormState } from "./form-state";
+import type { FormState } from "@sano/ui";
 
 /**
  * Błąd use case'a → stan formularza. Błędy zod i konflikty trafiają do pól (po ścieżce, np.

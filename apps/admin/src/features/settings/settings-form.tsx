@@ -1,12 +1,10 @@
 "use client";
 
+import { submitWithoutReset } from "@sano/ui/form-hooks";
 import type { AppSettingsDto } from "@sano/core";
 import { formatKcal } from "@sano/core/format";
-import { Button } from "@sano/ui";
+import { Button, IDLE, TextField, fieldError } from "@sano/ui";
 import { useActionState, useState } from "react";
-import { fieldError, IDLE } from "@/features/forms/form-state";
-import { submitWithoutReset } from "@/features/forms/submit-without-reset";
-import { TextField } from "@/features/forms/text-field";
 import { updateSettingsAction } from "./actions";
 
 /** Formularz ustawień aplikacji. Pola kontrolowane, żeby po błędzie wpisana wartość została. */

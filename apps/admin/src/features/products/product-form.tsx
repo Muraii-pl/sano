@@ -1,13 +1,10 @@
 "use client";
 
+import { submitWithoutReset } from "@sano/ui/form-hooks";
 import type { MeasureUnitDto, ProductDetailsDto } from "@sano/core";
-import { Button } from "@sano/ui";
+import { Button, IDLE, SelectField, TextField, fieldError, type FormState } from "@sano/ui";
 import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
-import { fieldError, IDLE, type FormState } from "@/features/forms/form-state";
-import { SelectField } from "@/features/forms/select-field";
-import { submitWithoutReset } from "@/features/forms/submit-without-reset";
-import { TextField } from "@/features/forms/text-field";
 import { createProductAction, updateProductAction } from "./actions";
 
 export interface ProductFormLimits {

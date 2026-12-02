@@ -1,9 +1,16 @@
 "use client";
 
-import { Button, buttonStyles, TrashIcon } from "@sano/ui";
+import {
+  Button,
+  buttonStyles,
+  TrashIcon,
+  IDLE,
+  TextField,
+  fieldError,
+  stateTime,
+  type FormState,
+} from "@sano/ui";
 import { useActionState, useRef, useState } from "react";
-import { fieldError, IDLE, stateTime, type FormState } from "@/features/forms/form-state";
-import { TextField } from "@/features/forms/text-field";
 
 /**
  * Wspólny edytor słownika (miary, grupy przepisów): dodawanie, tabela z nazwą do edycji,

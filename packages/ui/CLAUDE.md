@@ -2,7 +2,7 @@
 
 Zasady ogólne: ../../CLAUDE.md. Decyzje i paleta: docs/decisions/003-ui-theme.md.
 
-- Wejścia: `@sano/ui/theme.css` (tokeny Tailwind 4, warstwa base), `@sano/ui/fonts` (`fontVariables` na `<html>`), `@sano/ui` (komponenty: `NotebookHeader`, `MarginList`, `Button`/`buttonStyles`, `SkipLink`, ikony `TrashIcon`, stałe `MAIN_CONTENT_ID`, `THEME_COLOR`).
+- Wejścia: `@sano/ui/theme.css` (tokeny Tailwind 4, warstwa base), `@sano/ui/fonts` (`fontVariables` na `<html>`), `@sano/ui` (komponenty: `NotebookHeader`, `MarginList`, `Button`/`buttonStyles`, `SkipLink`, pola formularzy `TextField`/`SelectField` i stan `FormState`/`IDLE`/`fieldError`, ikony `TrashIcon`, `WarningIcon`, `CalendarIcon`, `UserIcon`, stałe `MAIN_CONTENT_ID`, `THEME_COLOR`), `@sano/ui/form-hooks` (`"use client"`: `useRowErrors`, `submitWithoutReset`). `toFormError` zostaje w aplikacjach (zależy od Next i błędów core).
 - Tylko tokeny z `theme.css`. Domyślna paleta Tailwinda jest wyłączona, więc `stone-500` czy `white` po cichu nie zadziałają.
 - Nowy kolor: dodaj token w `theme.css` i w ADR 003, policz kontrast na `paper` (tekst ≥ 4,5:1).
 - Własne `@utility` z prefiksem (`notebook-*`, `margin-*`), nigdy w kształcie `bg-<token>` / `text-<token>`.
