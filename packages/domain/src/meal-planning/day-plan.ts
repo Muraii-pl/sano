@@ -1,31 +1,48 @@
+import type { Recipe } from "../recipes/recipe";
 import { invariant } from "../shared/domain-error";
-import type { DayPlanId, MealSlotId, RecipeId } from "../shared/ids";
-import type { Servings } from "../shared/servings";
+import type { DayPlanId, MealSlotId, ProfileId, RecipeGroupId, RecipeId } from "../shared/ids";
+import { Servings } from "../shared/servings";
+import type { MealTime } from "./meal-time";
+import { isCalendarDate } from "./calendar";
+import { MAX_MEALS_PER_DAY, MIN_MEALS_PER_DAY, type Profile } from "./profile";
 
-export const MIN_MEALS_PER_DAY = 1;
-export const MAX_MEALS_PER_DAY = 8;
+/** Stan posiłku: zaplanowany → zjedzony / pominięty, z cofnięciem (przejścia w części B). */
+export const MEAL_STATES = ["PLANNED", "EATEN", "SKIPPED"] as const;
+export type MealState = (typeof MEAL_STATES)[number];
 
-/** Posiłek w planie dnia: pozycja (Posiłek 1..N), wybrany przepis i liczba porcji. */
+/**
+ * Posiłek w planie dnia. Nazwa, pora i grupa to kopia z szablonu profilu z dnia utworzenia planu,
+ * więc zmiana szablonu nie przepisuje zapisanych dni. Grupa może zniknąć (usunięta ze słownika).
+ */
 export interface MealSlot {
   readonly id: MealSlotId;
+  /** 1..N, kolejność w dniu. */
   readonly position: number;
+  readonly name: string;
+  readonly time: MealTime;
+  readonly groupId?: RecipeGroupId;
+  /** Brak = posiłek jeszcze bez przepisu („Wybierz przepis”). */
   readonly recipeId?: RecipeId;
   readonly servings: Servings;
+  readonly state: MealState;
 }
 
 export interface DayPlanProps {
   readonly id: DayPlanId;
-  /** Data w formacie RRRR-MM-DD. */
+  readonly profileId: ProfileId;
+  /** Data w formacie RRRR-MM-DD (dzień kalendarzowy w strefie aplikacji). */
   readonly date: string;
   readonly meals: readonly MealSlot[];
+  /** Znacznik zapisanej wersji (z bazy); brak = plan jeszcze niezapisany (podgląd z szablonu). */
+  readonly version?: string;
 }
 
-/** Agregat: plan posiłków na jeden dzień. MVP bez użytkowników, jeden plan na datę. */
+/** Agregat: plan posiłków profilu na jeden dzień. Niemutowalny: zmiany zwracają nowy obiekt. */
 export class DayPlan {
   private constructor(private readonly props: DayPlanProps) {}
 
   static create(props: DayPlanProps): DayPlan {
-    invariant(/^\d{4}-\d{2}-\d{2}$/.test(props.date), `Niepoprawna data planu: ${props.date}`);
+    invariant(isCalendarDate(props.date), `Niepoprawna data planu: ${props.date}`);
     invariant(
       props.meals.length >= MIN_MEALS_PER_DAY && props.meals.length <= MAX_MEALS_PER_DAY,
       `Liczba posiłków musi być od ${MIN_MEALS_PER_DAY} do ${MAX_MEALS_PER_DAY}`,
@@ -35,16 +52,96 @@ export class DayPlan {
       positions.every((p, i) => p === i + 1),
       "Posiłki muszą mieć kolejne pozycje od 1",
     );
+    for (const meal of props.meals) {
+      invariant(MEAL_STATES.includes(meal.state), `Nieznany stan posiłku: ${meal.state}`);
+    }
     return new DayPlan(props);
+  }
+
+  /** Odtworzenie z bazy: tylko twarde sprawdzenia (znany stan), bez reguł liczby posiłków. */
+  static restore(props: DayPlanProps): DayPlan {
+    for (const meal of props.meals) {
+      invariant(MEAL_STATES.includes(meal.state), `Nieznany stan posiłku: ${meal.state}`);
+    }
+    return new DayPlan(props);
+  }
+
+  /**
+   * Nowy dzień z szablonu profilu: posiłki puste (bez losowania przepisów, decyzja 2026-12-01),
+   * 1 porcja, zaplanowane. Jeszcze niezapisany (`version` brak).
+   */
+  static fromTemplate(
+    id: DayPlanId,
+    profile: Profile,
+    date: string,
+    newMealId: () => MealSlotId,
+  ): DayPlan {
+    return DayPlan.create({
+      id,
+      profileId: profile.id,
+      date,
+      meals: profile.meals.map((meal, index) => ({
+        id: newMealId(),
+        position: index + 1,
+        name: meal.name,
+        time: meal.time,
+        groupId: meal.groupId,
+        servings: Servings.of(1),
+        state: "PLANNED",
+      })),
+    });
   }
 
   get id(): DayPlanId {
     return this.props.id;
   }
+  get profileId(): ProfileId {
+    return this.props.profileId;
+  }
   get date(): string {
     return this.props.date;
   }
+  get version(): string | undefined {
+    return this.props.version;
+  }
+  /** Czy plan jest już w bazie (inaczej to podgląd z szablonu). */
+  get isSaved(): boolean {
+    return this.props.version !== undefined;
+  }
   get meals(): readonly MealSlot[] {
     return [...this.props.meals].sort((a, b) => a.position - b.position);
+  }
+
+  meal(position: number): MealSlot {
+    const meal = this.props.meals.find((m) => m.position === position);
+    invariant(meal !== undefined, `Nie ma posiłku ${position} w planie dnia`);
+    return meal;
+  }
+
+  /**
+   * Wybór (albo zmiana) przepisu posiłku. Tylko przepis z listy w aplikacji (opublikowany);
+   * archiwalny może zostać w zapisanym dniu, ale nie da się go wybrać na nowo. Porcje zostają.
+   */
+  chooseRecipe(position: number, recipe: Recipe): DayPlan {
+    invariant(
+      recipe.isListedInApp(),
+      `Przepisu „${recipe.name}” nie można wybrać: nie jest opublikowany`,
+    );
+    return this.withMeal(position, (meal) => ({ ...meal, recipeId: recipe.id }));
+  }
+
+  changeServings(position: number, servings: Servings): DayPlan {
+    return this.withMeal(position, (meal) => {
+      invariant(meal.recipeId !== undefined, "Najpierw wybierz przepis, potem porcje");
+      return { ...meal, servings };
+    });
+  }
+
+  private withMeal(position: number, change: (meal: MealSlot) => MealSlot): DayPlan {
+    this.meal(position); // niezmiennik: posiłek istnieje
+    return DayPlan.create({
+      ...this.props,
+      meals: this.props.meals.map((m) => (m.position === position ? change(m) : m)),
+    });
   }
 }

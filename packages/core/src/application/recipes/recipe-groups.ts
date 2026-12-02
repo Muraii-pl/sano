@@ -67,16 +67,30 @@ export class DeleteRecipeGroup {
 
   async execute(rawInput: RecipeGroupIdInput): Promise<void> {
     const group = await load(this.groups, recipeGroupIdInput.parse(rawInput).groupId);
-    const orphans = await this.groups.deleteKeepingRecipesGrouped(group.id);
-    if (orphans.length === 0) return;
-    const listed = orphans.slice(0, MAX_LISTED_RECIPES).map((r) => `„${r.name}”`);
-    const rest = orphans.length - listed.length;
-    const names =
-      rest > 0 ? `${listed.join(", ")} i ${formatCount(rest, OTHERS)}` : listed.join(", ");
-    throw new DomainError(
-      `Nie można usunąć grupy „${group.name}”: to jedyna grupa ${orphans.length === 1 ? "przepisu" : "przepisów"} ${names}.`,
-    );
+    const blockers = await this.groups.deleteIfUnused(group.id);
+    const reasons: string[] = [];
+    if (blockers.recipes.length > 0) {
+      const count = blockers.recipes.length;
+      reasons.push(
+        `to jedyna grupa ${count === 1 ? "przepisu" : "przepisów"} ${listNames(blockers.recipes)}`,
+      );
+    }
+    if (blockers.profiles.length > 0) {
+      const count = blockers.profiles.length;
+      reasons.push(
+        `jest w szablonie posiłków ${count === 1 ? "profilu" : "profili"} ${listNames(blockers.profiles)}`,
+      );
+    }
+    if (reasons.length === 0) return;
+    throw new DomainError(`Nie można usunąć grupy „${group.name}”: ${reasons.join("; ")}.`);
   }
+}
+
+/** „„A”, „B”, „C” i 2 innych” (najwyżej `MAX_LISTED_RECIPES` nazw). */
+function listNames(items: readonly { name: string }[]): string {
+  const listed = items.slice(0, MAX_LISTED_RECIPES).map((item) => `„${item.name}”`);
+  const rest = items.length - listed.length;
+  return rest > 0 ? `${listed.join(", ")} i ${formatCount(rest, OTHERS)}` : listed.join(", ");
 }
 
 async function load(groups: RecipeGroupRepository, id: string): Promise<RecipeGroup> {

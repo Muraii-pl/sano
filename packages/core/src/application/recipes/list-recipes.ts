@@ -12,6 +12,8 @@ import { loadProductsFor } from "./product-lookup";
 
 export const listRecipesInput = z.object({
   groupId: z.uuid().optional(),
+  /** Fragment nazwy (wybór przepisu dla posiłku). */
+  query: z.string().trim().max(100).optional(),
 });
 export type ListRecipesInput = z.input<typeof listRecipesInput>;
 
@@ -32,6 +34,7 @@ export class ListRecipes {
       this.recipes.findAll({
         status: LISTED_RECIPE_STATUS,
         groupId: input.groupId as RecipeGroupId | undefined,
+        query: input.query || undefined,
       }),
       this.groups.findAll(),
     ]);

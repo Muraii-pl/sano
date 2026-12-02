@@ -34,8 +34,19 @@ export function formatMacroPrecise(grams: number): string {
 const plPercent = new Intl.NumberFormat("pl-PL", { style: "percent", maximumFractionDigits: 0 });
 
 /** Ułamek jako procent, zaokrąglony do całości: 0,163 → „16%” (pl-PL: z twardą spacją, „16 %”). */
-export function formatPercent(fraction: number): string {
-  return plPercent.format(fraction).replace(/\s/g, NBSP);
+export function formatPercent(
+  fraction: number,
+  /** Kierunek zaokrąglenia, np. „floor” przy „zostało do celu”, żeby 99,6% nie wyglądało na 100%. */
+  rounding: "halfExpand" | "floor" | "ceil" = "halfExpand",
+): string {
+  // Do pełnych procentów w wybranym kierunku, potem zwykłe formatowanie (bez dalszego zaokrąglania).
+  const percent =
+    rounding === "floor"
+      ? Math.floor(fraction * 100)
+      : rounding === "ceil"
+        ? Math.ceil(fraction * 100)
+        : fraction * 100;
+  return plPercent.format(percent / 100).replace(/\s/g, NBSP);
 }
 
 export function formatMinutes(minutes: number): string {
@@ -66,6 +77,14 @@ export function formatServings(servings: number): string {
   return formatCount(servings, { one: "porcja", few: "porcje", many: "porcji" });
 }
 
+/**
+ * „dla 1 porcji”, „dla 2 porcji”, „dla 5 porcji”: dopełniacz ma jedną formę dla każdej liczby
+ * (w przeciwieństwie do mianownika z `formatServings`).
+ */
+export function formatForServings(servings: number): string {
+  return `dla ${withUnit(plInteger.format(servings), "porcji")}`;
+}
+
 /** Ilość miar domowych zaokrąglona do 0,5, np. „1,5 x łyżeczka”. */
 export function formatMeasure(quantity: number, name: string): string {
   const rounded = Math.max(0.5, Math.round(quantity * 2) / 2);
@@ -80,4 +99,74 @@ export function formatIngredientAmount(
   return measure
     ? `${formatMeasure(measure.quantity, measure.name)} (${formatGrams(grams)})`
     : formatGrams(grams);
+}
+
+/** Minuty od północy → „7:30” (godzina bez zera wiodącego, jak w polskich rozkładach). */
+export function formatClock(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  return `${hours}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/** Minuty od północy → „07:30” (wartość pola `type="time"`). */
+export function formatClockInput(minutes: number): string {
+  return formatClock(minutes).padStart(5, "0");
+}
+
+/** Pora posiłku: „7:00–9:00”, „16:00” albo „dowolna pora dnia”. */
+export function formatMealTime(time: {
+  kind: "ANY" | "AT" | "RANGE";
+  from?: number;
+  to?: number;
+}): string {
+  if (time.kind === "ANY" || time.from === undefined) return "dowolna pora dnia";
+  if (time.kind === "AT" || time.to === undefined) return formatClock(time.from);
+  return `${formatClock(time.from)}–${formatClock(time.to)}`;
+}
+
+/** Dzień RRRR-MM-DD jako data w UTC (bez przesunięć strefy przy formatowaniu). */
+function calendarDay(date: string): Date {
+  return new Date(`${date}T12:00:00Z`);
+}
+
+const plDayTitle = new Intl.DateTimeFormat("pl-PL", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+const plWeekdayShort = new Intl.DateTimeFormat("pl-PL", { weekday: "short", timeZone: "UTC" });
+const plDayOfMonth = new Intl.DateTimeFormat("pl-PL", { day: "numeric", timeZone: "UTC" });
+
+/** „środa, 3 grudnia” (tytuł planu dnia innego niż dziś). */
+export function formatDayTitle(date: string): string {
+  return plDayTitle.format(calendarDay(date));
+}
+
+/** „pon.”, „wt.” (pasek tygodnia). */
+export function formatWeekdayShort(date: string): string {
+  return plWeekdayShort.format(calendarDay(date));
+}
+
+/** „3” (dzień miesiąca w pasku tygodnia). */
+export function formatDayOfMonth(date: string): string {
+  return plDayOfMonth.format(calendarDay(date));
+}
+
+/** Kcal bez jednostki, np. „826” (wąska kolumna paska tygodnia; jednostka w etykiecie). */
+export function formatKcalValue(kcal: number): string {
+  return plInteger.format(kcal).replace(/\s/g, NBSP);
+}
+
+/** „środa, 9 grudnia”, z rokiem, gdy inny niż bieżący („wtorek, 5 stycznia 2027”). */
+export function formatDayLabel(date: string, today: string): string {
+  return date.slice(0, 4) === today.slice(0, 4)
+    ? formatDayTitle(date)
+    : `${formatDayTitle(date)} ${date.slice(0, 4)}`;
+}
+
+/** Tytuł dnia planu: „Dziś” albo „Środa, 9 grudnia” (z rokiem, gdy inny niż bieżący). */
+export function formatDayHeading(date: string, today: string): string {
+  if (date === today) return "Dziś";
+  const label = formatDayLabel(date, today);
+  return label.charAt(0).toUpperCase() + label.slice(1);
 }

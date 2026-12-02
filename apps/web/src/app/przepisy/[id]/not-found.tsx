@@ -8,7 +8,7 @@ export default function RecipeNotFound() {
       <main id={MAIN_CONTENT_ID} className="mx-auto w-full max-w-md flex-1 px-4 py-6">
         <p className="mb-6">Przepis mógł zostać usunięty albo link jest niepełny.</p>
         <Link href="/" className={buttonStyles({ variant: "secondary" })}>
-          Wróć do listy przepisów
+          Wróć do planu dnia
         </Link>
       </main>
     </>

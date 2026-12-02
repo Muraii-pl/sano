@@ -14,8 +14,7 @@ const eslintConfig = defineConfig([
           paths: [
             {
               name: "@sano/core/admin",
-              message:
-                'web ma tylko odczyt opublikowanych przepisów: getWebCore() z "@sano/core/web".',
+              message: 'web korzysta tylko z getWebCore() z "@sano/core/web" (ADR 004/005).',
             },
             {
               name: "@sano/db",

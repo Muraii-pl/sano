@@ -1,6 +1,103 @@
-# Bieżące zadanie: core podzielony na konteksty i fasady aplikacji
+# Zakończone: web — plan dnia (A): profil, szablon posiłków, tydzień i plan wybranego dnia z wyborem przepisu (2026-12-02)
 
-Status: **zrobione, czeka na akceptację** (2026-12-01): kroki 1–6, review poprawione. Niezacommitowane. Kierunek wybrany przez użytkownika: „Konteksty + osobne fasady”.
+Status: **zakończone** (2026-12-02), kroki 1–9, dwa review poprawione. Część B (stany Zjedzony / Pomiń, pełne podsumowanie) w „Kolejne zadania”.
+
+## Cel
+
+Ekran startowy web to dzisiejszy plan wybranego profilu (referencja układu: `docs/reference/screens/08-day-plan.png`): posiłki w kolejności z nazwą i porą (przedział godzin, w którym należy zjeść, konkretna godzina albo „dowolna pora dnia”), na posiłku przepis z makro i kcal dla liczby porcji, porcje +/−, pusty posiłek z „Wybierz przepis”, zmiana przepisu przez grupy przepisów. Profil bez logowania (wybór w web, ciasteczko) z celem kcal i szablonem posiłków. Dolny pasek zakładek: Dzień, Profil. Ogólna lista przepisów znika z web.
+
+## Ustalone (odpowiedzi użytkownika 2026-12-01)
+
+1. **Profile bez logowania**, zapamiętane po stronie przeglądarki. Wybór: **ciasteczko** (serwer renderuje plan od razu; `localStorage` widzi tylko klient, więc pierwszy render byłby pusty).
+2. **Szablon posiłków na profil** (liczba posiłków, pora i grupa każdego); nowy dzień powstaje z szablonu, zmiana szablonu nie rusza zapisanych dni.
+3. **Nowy dzień: posiłki puste** z „Wybierz przepis”, bez losowania.
+4. **Stany Zjedzony / Pomiń z cofnięciem**, „spożyte” tylko z zjedzonych (zadanie B; kolumna stanu już w migracji A).
+5. **Cel kcal na profil**, ustawiany w `/profil`.
+6. **Dni nie w adresie.** ~~W A plan jest zawsze na dziś~~ → **zmiana 2026-12-02:** dzień wybiera użytkownik; strona główna zawsze pokazuje tydzień pon–nd (planowanie posiłków na cały tydzień) i kalendarz z dowolną datą; wybrany dzień w ciasteczku sesyjnym (po zamknięciu przeglądarki wraca dziś); przeszłe dni edytowalne; w pasku pod datą zaplanowane kcal, dni z przepisem wyróżnione.
+7. **Bez ogólnej listy przepisów w web.** Zakładki: Dzień, Profil. Grupy przepisów dostępne tylko z wyboru przepisu dla posiłku (domyślnie grupa posiłku, możliwość przejścia do innych grup). Strona szczegółów `/przepisy/<id>` zostaje (link z posiłku).
+8. **Dwa zadania:** A (to) i B (stany, podsumowanie, pasek tygodnia).
+9. **Profile zakłada użytkownik w web** (ekran wyboru: lista profili + „Nowy profil”); admin bez zarządzania profilami.
+10. **Posiłek w szablonie ma nazwę** (np. „Śniadanie”) **i porę**: przedział godzin (od–do), w którym należy go zjeść, konkretna godzina albo „dowolna pora dnia” (wszystkie trzy warianty, 2026-12-01).
+11. **Grupa posiłku w szablonie jest wymagana.**
+
+## Stan dziś
+
+- Baza: `DayPlan { id, date @unique }`, `MealSlot { position, recipeId?, servings }`: bez profilu, pory, grupy i stanu. Danych planów brak (seed je czyści).
+- Domena: `DayPlan` (1–8 posiłków, kolejne pozycje), port `DayPlanRepository` bez implementacji.
+- Web: `/` = tymczasowa lista przepisów, `/przepisy/<id>` = szczegóły z `?porcje=`; fasada `getWebCore()` tylko z odczytem (ADR 004).
+
+## Plan (zadanie A)
+
+- [x] 1. **Decyzje i model:** `docs/architecture.md` (Profil, szablon, DayPlan, MealSlot, pora, stan; „Dzienny cel kcal” na profil zamiast jednej wartości) i ADR 005: profile bez logowania w ciasteczku; web dostaje zapis w kontekście planowania i profili (zmiana zasady „web tylko odczyt” z ADR 004, granica: nadal nic z katalogu i przepisów).
+- [x] 2. **Baza (zmiana schematu, zaakceptowana 2026-12-01):** `Profile { name, dailyKcalGoal }`, `ProfileMeal { profileId, position, name, timeKind, timeFrom?, timeTo?, groupId }` (szablon; `timeKind`: `ANY | AT | RANGE`, czasy w minutach od północy: `AT` tylko `timeFrom`, `RANGE` oba, `ANY` żaden; grupa wymagana, usunięcie grupy użytej w szablonie blokowane), `DayPlan { profileId, date, @@unique([profileId, date]) }`, `MealSlot` + kopia z szablonu: `name`, `timeKind`, `timeFrom?`, `timeTo?`, `groupId?` (`SetNull` przy usunięciu grupy: zapisany dzień nie blokuje słownika), `state` (`PLANNED | EATEN | SKIPPED`, domyślnie `PLANNED`, używany w B). Jedna migracja dla A i B; danych do przeniesienia brak. Seed: profil „Domowy” z szablonem 4 posiłków (śniadania / obiady / … z istniejących grup).
+  - Weryfikacja: migracja, generate, seed, restart dev; `\d` tabel.
+  - Wynik: migracja `20261201090000_meal_planning` (SQL z `prisma migrate diff`, zastosowana `migrate deploy`, bo `migrate dev` wymaga trybu interaktywnego przy ostrzeżeniu o nowej unikalności; tabele planów były puste); seed: profil „Domowy”, cel 2000 kcal, 4 posiłki (Śniadanie 7:00–9:00, Obiad 13:00–15:00, Przekąska 16:00, Kolacja dowolna pora); restart dev, strony 200, typecheck czysty. **Do naprawy w kroku 4:** usunięcie grupy użytej w szablonie profilu kończy się błędem FK (`ProfileMeal_groupId_fkey`) zamiast komunikatu (dane bezpieczne, ale admin pokazuje ekran błędu).
+- [x] 3. **Domena (`meal-planning`):** `Profile` (nazwa 1–40 znaków, cel kcal 800–6000), `MealTime` (value object: dowolna pora / o godzinie / przedział od–do z `od < do`, w obrębie doby), `MealTemplate` (1–8 posiłków: nazwa 1–40 znaków, pora, grupa), `DayPlan.fromTemplate(profile, date)`, `chooseRecipe(position, recipeId)`, `changeServings(position, servings)`; makro posiłku = makro przepisu na porcję × porcje (reguła `scaleRecipe`). Porty `ProfileRepository`, `DayPlanRepository` (po profilu i dacie).
+  - Weryfikacja: skrypt (szablon → dzień z kopią pór i grup, wybór przepisu, porcje 1–20, przedział z `od ≥ do` i godzina poza dobą odrzucone, posiłek bez nazwy / grupy odrzucony, szablon z 0 / 9 posiłkami odrzucony).
+  - Wynik: `meal-time.ts` (`MealTime`: ANY / AT / RANGE, minuty 0–1439), `profile.ts` (`Profile` z szablonem `TemplateMeal[]`, stałe limitów, `MIN/MAX_MEALS_PER_DAY` przeniesione tutaj), `day-plan.ts` (przepisany: profil, kopia nazwy / pory / grupy, stan, `fromTemplate`, `chooseRecipe(position, recipe)` tylko dla opublikowanego, `changeServings` tylko z przepisem, `isSaved` / `version`), `day-summary.ts` (`summarizeDay`: posiłek = `scaleRecipe(…).totalNutrition`, zaplanowane bez pominiętych, spożyte tylko zjedzone), porty `ProfileRepository`, `DayPlanRepository`; `ProfileId`. Skrypt `meal-domain.mts` 36/36, typecheck, lint, format czyste.
+- [x] 4. **Core** (+ admin: usunięcie grupy z szablonu profilu → komunikat „grupa jest w szablonie profilu X”, sprawdzane w tej samej transakcji co przepisy): moduł `meal-planning-module.ts` dla fasady web: `profiles.{list, create, get, update}` (nazwa, cel, szablon), `day.get(profileId)` (zapisany plan na dziś albo podgląd z szablonu; odczyt niczego nie zapisuje), `day.chooseRecipe`, `day.changeServings` (pierwsza zmiana zapisuje dzień z szablonu; dwie karty naraz → unikalność `[profileId, date]` obsłużona jako „odśwież”), `recipeChoice.{groups, list(groupId, query)}` (opublikowane przepisy grupy z kcal na porcję). „Dziś” w strefie `Europe/Warsaw` (zmienna w `.env.example`), nie z zegara serwera.
+  - Weryfikacja: skrypt na bazie (dwa profile niezależne, dzień z szablonu, wybór, porcje, archiwalny przepis w zapisanym dniu, szkic nie do wybrania), sprzątanie.
+  - Wynik: repozytoria `PrismaProfileRepository` (szablon zastępowany w całości, wersja po `updatedAt`, nazwa unikalna → konflikt pola) i `PrismaDayPlanRepository` (utworzenie dnia; drugi zapis tego samego dnia → konflikt; zmiana z kontrolą wersji, posiłki po id); `Clock` + `zonedClock(APP_TIME_ZONE)`, domyślnie `Europe/Warsaw` (`.env.example`, `docker-compose.yml`); use case'y `profiles.{list,get,create,update}` (zod: pory „GG:MM” → minuty, ścieżki `meals.N.timeTo` itd., grupy sprawdzane w bazie), `day.{today,chooseRecipe,changeServings}` (odczyt = podgląd z szablonu bez zapisu; pierwsza zmiana zapisuje dzień; konflikt ponawiany raz, bo zmiany są bezwzględne); `recipes.list({ groupId, query })`; fasada web: `profiles`, `day`; `formatMealTime`, `formatClock`, `formatClockInput`. Admin: port `deleteIfUnused` zwraca blokujące przepisy **i profile**, komunikat łączy oba powody. Skrypt `meal-core.mts` 30/30 (m.in. dwie karty naraz: obie zmiany zapisane, jeden dzień), lint, typecheck, format czyste.
+- [x] 5. **Web, szkielet:** layout z dolnym paskiem zakładek (Dzień, Profil; `aria-current`, cele ≥ 44 px, safe-area na telefonie); `/` bez listy przepisów; wybór / założenie profilu przy pierwszym wejściu (ciasteczko `httpOnly`, `SameSite=Lax`); `/profil`: przełączenie profilu, nazwa, cel kcal, szablon (dodaj / usuń / ↑↓ posiłek: nazwa, pora: dowolna / o godzinie / od–do, grupa).
+  - Weryfikacja: Playwright 390 px: pierwszy start → założenie profilu → Dzień; edycja szablonu i celu; przełączenie profilu.
+  - Wynik: `TextField`, `SelectField`, `FormState` przeniesione z admina do `@sano/ui` (bez stanu), `useRowErrors` i `submitWithoutReset` do `@sano/ui/form-hooks` (`"use client"`); `toFormError` zostaje w aplikacjach (zależy od Next i błędów core). Web: ciasteczko `sano-profile` (`httpOnly`, `SameSite=Lax`, rok; bez `secure`, bo HTTP w VPN), `loadCurrentProfile` (nieistniejący profil = wybór, bez błędu), akcje wyboru / utworzenia / zapisu / „Zmień profil”, `ProfileChooser`, `ProfileForm` (nazwa, cel, szablon: nazwa, pora przedział / godzina / dowolna z polami `type="time"`, grupa, ↑↓ Usuń, domyślny szablon 3 posiłków), dolny pasek zakładek Dzień / Profil, ikony `CalendarIcon`, `UserIcon`; `/` = wybór profilu albo prosta lista dzisiejszych posiłków (karty w kroku 6); usunięta ogólna lista przepisów; powrót ze strony przepisu „Plan dnia”. Playwright 390 px `web-step5.mjs` 18/18, konsola czysta; zrzuty `web-chooser.png`, `web-new-profile.png`, `web-profile.png`.
+  - Do kroku 8 (dostępność): przyciski ↑ / ↓ / Usuń w szablonie mają 36 px (rozmiar `sm`), mniej niż 44 px celu dotyku na telefonie.
+- [x] 6. **Web, dzisiejszy plan** (`/`): karty posiłków: nazwa + pora (np. „Śniadanie · 7:00–9:00”, „Przekąska · 16:00”, „Kolacja · dowolna pora dnia”), przepis (nazwa, makro i kcal dla porcji, link do `/przepisy/<id>?porcje=`), porcje +/−, „Zmień przepis”; pusty posiłek: „Wybierz przepis”. Prosta suma kcal zaplanowanych (pełne podsumowanie w B).
+  - Weryfikacja: Playwright 390 px: dzień z szablonu, porcje zmieniają kcal i link, dzień zapisuje się dopiero przy pierwszej zmianie.
+  - Wynik: `TodayPlan` (podsumowanie + `MarginList` posiłków), `MealCard` (nazwa i pora, przepis z linkiem `?porcje=N`, makro dla porcji w kolumnach z etykietami, „Zmień przepis” / „Wybierz przepis” → `/posilek/N`, informacja o przepisie wycofanym z aplikacji), `MealServings` („− N +”: przycisk wysyła docelową liczbę porcji, więc dwuklik nie liczy podwójnie), `DaySummary` (zaplanowane kcal na tle celu, pasek, „zostało / ponad cel”), wspólne `NutritionFacts` (też strona przepisu), `formatForServings` („dla 2 porcji”, zamiast „Na 1 porcja”), `NutritionValues` w `@sano/core`. Playwright 390 px `web-step6.mjs` 14/14 (dwa przebiegi; pierwszy przebieg po dodaniu akcji czekał na kompilację dev), zrzut `web-today.png`. Linki do `/posilek/N` dają 404 do kroku 7.
+- [x] 7. **Web, wybór przepisu** (`/posilek/N`, bez daty w adresie): grupa posiłku na start (zawsze jest), przejście do innych grup, lista opublikowanych przepisów grupy (nazwa, kcal i makro na porcję), wyszukiwarka po nazwie, wybór → powrót do planu. Jedyne wejście do grup przepisów w web.
+  - Weryfikacja: Playwright: wybór, zmiana przepisu, inna grupa, posiłek w zapisanym dniu, którego grupę usunięto.
+  - Wynik: `/posilek/[n]` (`?grupa=&szukaj=`: filtry, nie data) z `RecipeChoice`: przyciski grup w poziomym pasku (bieżąca `aria-current`, grupa posiłku oznaczona dla czytnika), wyszukiwarka GET (`next/form`), karty przepisów z czasem i makro na porcję (`NutritionFacts`), „Zobacz przepis”, „Wybierz” (`ChooseRecipeButton`, akcja `chooseRecipeAction` → zapis i powrót na „Dziś”, błąd przy przycisku), bieżący przepis „W posiłku”; nagłówek „Wybierz / Zmień przepis” + „Obiad · 13:30”; zła grupa w adresie → grupa posiłku; zły numer posiłku → `not-found`; bez profilu → wybór profilu. Playwright 390 px `web-step7.mjs` 20/20, zrzut `web-choice.png`. Przypadek „grupa posiłku usunięta w zapisanym dniu” obsłużony w kodzie (start od pierwszej grupy), sprawdzę w kroku 8.
+- [x] 9. **Wybrany dzień i tydzień (zmiana zakresu 2026-12-02):** domena: tydzień pon–nd dla daty (`weekOf`, `addDays`); port `DayPlanRepository.findInRange`; core: `day.get({ profileId, date })` zamiast „dziś”, `day.week({ profileId, date? })` → dziś, wybrany dzień, 7 dni z zaplanowanymi kcal i znacznikiem „ma przepis”; zmiany planu na dacie z formularza (dzień z ekranu), kontrola profilu i wersji szablonu zostaje; web: ciasteczko sesyjne `sano-day`, akcja wyboru dnia, pasek tygodnia (← / → tydzień, „Dziś”, pole daty z kalendarzem telefonu), tytuł „Dziś” albo data, `/posilek/N` dla wybranego dnia.
+  - Weryfikacja: skrypt (tydzień przez granicę miesiąca / roku, kcal dni), Playwright 390 px (wybór dnia, inny tydzień, data z kalendarza, plan innego dnia niezależny od dzisiejszego, odświeżenie zachowuje dzień).
+  - Wynik: domena `calendar.ts` (`weekOf`, `addDays`, `isCalendarDate`), `kcal-goal.ts` (`compareWithKcalGoal`: UNDER / MET / OVER, MET przy |różnicy| < 0,5 kcal); port `findInRange`; core `day-plan.ts` (zamiast `today-plan.ts`): `day.resolve` (data z ciasteczka albo dziś; zła data = dziś), `day.get({ profileId, date })`, `day.week` (7 dni z kcal i „ma przepis”, `previousWeek` / `nextWeek`), zmiany na dacie z ekranu + kontrola wersji szablonu dla niezapisanego dnia; `DayPlanDto.today`, `profileVersion`, `plannedVsGoal`; formatery `formatDayTitle`, `formatWeekdayShort`, `formatDayOfMonth`, `formatKcalValue`. Web: ciasteczko sesyjne `sano-day`, `selectDayAction`, `WeekBar` (← / → tydzień, „Dziś”, `DatePicker` z kalendarzem telefonu, 7 dni z kcal, wybrany `aria-current="date"`, dziś podkreślony), tytuł „Dziś” albo „Środa, 9 grudnia”, `/posilek/N` dla wybranego dnia (data w nagłówku). Skrypt `step9-core.mts` 23/23, Playwright `web-step9.mjs` 14/14, zrzuty `web-week.png`, `web-week-other.png`.
+- [x] 8. **Domknięcie:** dokumentacja (architecture, `apps/web/CLAUDE.md`, ADR 004/005), lint, typecheck, build bez bazy, zrzuty 390 px, `/review`.
+  - Wynik (2026-12-02, przed review): dokumentacja (`apps/web/CLAUDE.md`: fasada, ciasteczko profilu, ekrany, formularze z `@sano/ui`, cele ≥ 44 px; `packages/ui/CLAUDE.md`: pola formularzy i `@sano/ui/form-hooks`; `packages/core/CLAUDE.md`: moduły planowania i `Clock`; `architecture.md`: opis `apps/web`; ADR 004: fasada web rozszerzona przez ADR 005). Szablon profilu: ↑/↓ `icon` (44×44), „Usuń” / „Dodaj posiłek” `md` (44 px). Posiłek, którego grupę usunięto po zapisaniu dnia: karta „Bez przepisu.” + „Wybierz przepis”, wybór startuje od pierwszej grupy, konsola czysta. Lint, typecheck, format czyste; `next build` admina i web z błędnym `DATABASE_URL` przechodzi. Regresja: `meal-domain` 36/36, `meal-core` 30/30, `facades` 6/6 (web: 10 operacji, admin: 24), `review-fixes` 17/17, web: `web-step5` 18/18, `web-step6` 14/14, `web-step7` 20/20; admin (pola formularzy przeniesione do `@sano/ui`): `step4` 18/18, `step5` 25/25, `step6` 24/24, `live` 14/14, `step7` 21/21. Testy `web-step5`, `step4`, `step7` zaktualizowane do zamierzonych zmian (karty zamiast listy, id grupy z listy zamiast stałego, brak ogólnej listy przepisów w web). Review (2026-12-02): bez błędów psujących dane; poprawione:
+    - R1: formularze planu odsyłają `PlanContext` (profil, dzień, wersja szablonu); akcja porównuje profil z ciasteczkiem, use case pracuje na dniu z ekranu i odrzuca zmianę niezapisanego dnia przy innym szablonie (po zmianie zakresu „nowy dzień po północy” znika: dzień jest jawny).
+    - R2: „Zmień przepis”, „Wybierz”, „Dziś” w rozmiarze 44 px.
+    - R3: porównanie z celem w domenie (`compareWithKcalGoal`), `DaySummary` tylko formatuje.
+    - R4: zapis profilu tylko dla profilu z ciasteczka.
+    - D1: `NotFoundError.resource`; brak profilu / zepsute ciasteczko w akcjach planu → wybór profilu, brak przepisu → komunikat przy przycisku. D2: zła wartość przy wyborze profilu → powrót do wyboru. D4–D7, D11: komentarz w schemacie (nad `DayPlan`), JSDoc `deleteIfUnused`, komunikat ESLint, `architecture.md`, „Najwyżej 8 posiłków”. D9: zegar z `formatToParts`. D3 → kolejka po MVP. D8, D10 bez zmian (świadomie).
+  - Regresja po poprawkach i kroku 9: `meal-domain` 36/36, `meal-core` 30/30, `step9-core` 23/23, `facades` 6/6, web `web-step5` 18/18, `web-step6` 14/14, `web-step7` 20/20, `web-step9` 14/14; lint, typecheck, format, `next build` obu aplikacji bez bazy czyste. Review kroku 9 (2026-12-02), poprawione:
+    - Błąd: daty z końca zakresu JS (rok 9999) wywracały stronę główną bez wyjścia. Domena: techniczny zakres planu 1900–2999 (`isPlanDate`, `MIN/MAX_PLAN_DATE`), `addDays` sprawdza wynik; zod w core odrzuca daty spoza zakresu; `DatePicker` z `min` / `max`.
+    - Błąd: na telefonie / w PWA ciasteczko sesyjne żyje tygodniami, więc następnego dnia aplikacja otwierałaby się na wczoraj. Ciasteczko `data@dzieńWyboru`, `day.resolve` uznaje wybór tylko w dniu wyboru; wybór „dziś” usuwa ciasteczko.
+    - Ryzyka: `DatePicker` wysyła tylko pełną datę w zakresie (wpisywanie roku z klawiatury nie odpala 4 zapisów); `RecipeRepository.findByIds` (jeden odczyt na tydzień); tytuł z rokiem, gdy inny niż bieżący (`formatDayHeading`, `formatDayLabel`); `NotFoundError.resource` jako zamknięta unia typów.
+    - Drobne: komentarz `PlanContext`, tekst `not-found`, `architecture.md`, ADR 005 (zmiana 2026-12-02), wielka litera tytułu w formatterze zamiast w aplikacji, tolerancja celu zgodna z zaokrągleniem (MET dla −0,5 ≤ różnica < 0,5), procent celu w dół / w górę (bez „zostało… (100%)”), pasek tygodnia: komórki ≥ 44 px na 360 px, `text-xs`, nazwa przycisku zawiera widoczny tekst (opis dla czytnika dopisany, WCAG 2.5.3).
+    - Świadomie bez zmian: „dziś” liczone osobno w `resolve` / `week` / `get` (rozjazd możliwy tylko w sekundzie północy), szerokość paska postępu w komponencie (prezentacja).
+  - Regresja końcowa: `meal-domain` 36/36, `meal-core` 30/30, `step9-core` 31/31, `facades` 6/6, `review-fixes` 17/17; web `web-step5` 18/18, `web-step6` 14/14, `web-step7` 20/20, `web-step9` 20/20; admin `step7` 21/21; lint, typecheck, format, `next build` obu aplikacji bez bazy czyste.
+
+## Pliki
+
+- baza: `schema.prisma`, migracja `*_meal_planning`, `seed.ts`
+- domena: `meal-planning/{profile.ts,meal-time.ts,meal-template.ts,day-plan.ts,profile-repository.ts,day-plan-repository.ts}`, `index.ts`
+- core: `application/meal-planning/*` (use case'y, zod, DTO), `meal-planning-module.ts`, `infrastructure/prisma/{prisma-profile-repository.ts,prisma-day-plan-repository.ts,mappers.ts,repositories.ts}`, `application/repositories.ts`, `composition/web.ts`, `presentation/format.ts` (pora posiłku)
+- web: `app/layout.tsx`, `app/page.tsx`, `app/profil/page.tsx`, `app/posilek/[n]/page.tsx`, `features/{day-plan,profile,recipe-choice,navigation}/*`; usunięta lista przepisów (`features/recipes/recipe-list.tsx`)
+- docs: `architecture.md`, `apps/web/CLAUDE.md`, ADR 005, ADR 004 (status)
+
+## Ryzyka
+
+- **Web dostaje zapis:** zmiana zasady z ADR 004. Granica: web zapisuje tylko planowanie i profile; katalog i przepisy nadal tylko admin.
+- **Profil bez logowania:** każdy w VPN może przełączyć się na cudzy profil. Na MVP akceptowalne (zaufani domownicy), logowanie później.
+- **Ciasteczko z nieistniejącym profilem** (usunięty, inna baza): traktować jak brak profilu → ekran wyboru, bez błędu.
+- **Strefa czasu „dziś”:** serwer w Dockerze ma zwykle UTC; „dziś” liczone w `Europe/Warsaw`.
+- **Edycja opublikowanego przepisu** zmienia kcal w zapisanych dniach (plan wskazuje przepis, nie kopię). Na MVP akceptowalne.
+
+## Weryfikacja
+
+- [ ] lint, typecheck, format; `next build` web i admin bez bazy
+- [ ] skrypty domeny i use case'ów (scratchpad, przez `composition/web.ts`)
+- [ ] Playwright 390 px: pierwszy start, profil i szablon, dzisiejszy plan (porcje, kcal), wybór przepisu przez grupy, zakładki; konsola bez błędów
+- [ ] zrzuty 390 px: plan dnia, wybór przepisu, profil
+
+## Pytania
+
+Brak (wszystkie rozstrzygnięte 2026-12-01).
+
+---
+
+# Zakończone: core podzielony na konteksty i fasady aplikacji (2026-12-01)
+
+Status: **zakończone**, zacommitowane (`7c3cedd`, razem z CRUD przepisów). Kierunek wybrany przez użytkownika: „Konteksty + osobne fasady”.
 
 ## Cel
 
@@ -49,7 +146,7 @@ Status: **zrobione, czeka na akceptację** (2026-12-01): kroki 1–6, review pop
 
 # Zakończone: CRUD przepisów w adminie (2026-11-30)
 
-Wszystkie kroki zrobione, review przeprowadzone i poprawione (krok 8). Niezacommitowane.
+Wszystkie kroki zrobione, review przeprowadzone i poprawione (krok 8). Zacommitowane: `b139096` (migracja), `7c3cedd`.
 
 ## Cel
 
@@ -293,7 +390,9 @@ Weryfikacja: lint i typecheck czyste, `next build` bez dostępu do bazy, `docker
 ## Kolejne zadania (propozycja kolejności)
 
 - [x] Web: szczegóły przepisu (porcje +/-, składniki z miarami, zamienniki w podglądzie, kroki, wskazówki)
-- [ ] Web: plan dnia jako **ekran startowy** (lista przepisów przenosi się pod osobny adres). Zakres: pasek tygodnia, cel kcal dnia z podsumowaniem, posiłki z porą (godzina / przedział / dowolna), wybór i „Zamień” przepisu, porcje, stany Zjedzony / Pomiń. Referencja: `docs/reference/screens/08-day-plan.png`. Do tego **menu w web** (decyzja 2026-11-30): dolny pasek zakładek, bo dziś web ma tylko link „← Przepisy” na ekranie przepisu. **Przepływ (2026-11-30):** web nie ma ogólnej listy przepisów; ekran główny to menu dnia **danego użytkownika** z podziałem na posiłki; każdy posiłek ma (konfigurowalne per użytkownik) grupę przepisów, a „Zmień przepis” pokazuje przepisy z tej grupy (`listRecipes({ groupId })`). Wymaga pojęcia użytkownika w web (dziś brak) — do ustalenia przy planowaniu
+- [x] Web: plan dnia, część A (profil, szablon, tydzień i plan wybranego dnia z wyborem przepisu): zakończone 2026-12-02.
+- [ ] Web: plan dnia, część B: stany Zjedzony / Pomiń z cofnięciem, pełne podsumowanie kcal (spożyte / cel, zaplanowane, makro). Pasek tygodnia przeniesiony do A (krok 9, 2026-12-02). Referencja: `docs/reference/screens/08-day-plan.png`.
+- [ ] Po MVP: unikalność nazwy profilu bez rozróżniania wielkości liter w bazie (indeks na `lower(name)`, zmiana schematu do akceptacji; dziś pilnuje tylko use case, review A, D3, 2026-12-02)
 - [ ] Po MVP: lint dla `packages/core` i `packages/domain` z regułami kierunku zależności (`application/**` nie importuje `infrastructure/`, `composition/`, `@sano/db`; domena nie importuje core ani db), zgodnie z zasadą „krytyczne reguły → lint” (review refaktoru core, D6, 2026-12-01)
 - [ ] Po MVP: lista zakupów z planu (suma składników z wybranych dni, przeliczona na porcje)
 - [x] Admin: CRUD produktów (makro na 100 g, miary domowe ze słownika, cykl życia, ustawienia) — 2026-11-30

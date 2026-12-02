@@ -5,6 +5,7 @@ name: sano
 
 x-app-env: &app-env
   DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+  APP_TIME_ZONE: ${APP_TIME_ZONE:-Europe/Warsaw}
 
 services:
   postgres:

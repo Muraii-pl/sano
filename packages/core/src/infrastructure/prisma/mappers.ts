@@ -1,11 +1,17 @@
 import {
+  DayPlan,
   Grams,
+  MealTime,
+  Profile,
   Nutrition,
   Product,
   Recipe,
   Servings,
   type HouseholdMeasureId,
+  type DayPlanId,
   type IngredientSubstituteId,
+  type MealSlotId,
+  type ProfileId,
   type MeasureUnitId,
   type ProductId,
   type RecipeGroupId,
@@ -78,6 +84,74 @@ export function toRecipe(record: RecipeRecord): Recipe {
         grams: Grams.of(s.grams),
         measureId: (s.measureId ?? undefined) as HouseholdMeasureId | undefined,
       })),
+    })),
+  });
+}
+
+/** Pora posiłku z kolumn (`timeKind`, `timeFrom`, `timeTo`; null → brak). */
+function toMealTime(record: {
+  timeKind: MealTime["kind"];
+  timeFrom: number | null;
+  timeTo: number | null;
+}): MealTime {
+  return MealTime.of({
+    kind: record.timeKind,
+    from: record.timeFrom ?? undefined,
+    to: record.timeTo ?? undefined,
+  });
+}
+
+/** Pora posiłku do kolumn. */
+export function mealTimeColumns(time: MealTime) {
+  return { timeKind: time.kind, timeFrom: time.from ?? null, timeTo: time.to ?? null };
+}
+
+export const profileInclude = {
+  meals: { orderBy: { position: "asc" } },
+} satisfies Prisma.ProfileInclude;
+type ProfileRecord = Prisma.ProfileGetPayload<{ include: typeof profileInclude }>;
+
+export function toProfile(record: ProfileRecord): Profile {
+  // `restore`: dane z bazy bez reguł formularza (patrz Profile.restore).
+  return Profile.restore({
+    id: record.id as ProfileId,
+    name: record.name,
+    dailyKcalGoal: record.dailyKcalGoal,
+    // Wersja do kontroli równoległych zapisów (patrz `ProfileRepository.save`).
+    version: record.updatedAt.toISOString(),
+    meals: record.meals.map((meal) => ({
+      name: meal.name,
+      time: toMealTime(meal),
+      groupId: meal.groupId as RecipeGroupId,
+    })),
+  });
+}
+
+export const dayPlanInclude = {
+  meals: { orderBy: { position: "asc" } },
+} satisfies Prisma.DayPlanInclude;
+type DayPlanRecord = Prisma.DayPlanGetPayload<{ include: typeof dayPlanInclude }>;
+
+/** Kolumna `@db.Date` ↔ RRRR-MM-DD (północ UTC, bez przesunięć strefy). */
+export function toDbDate(date: string): Date {
+  return new Date(`${date}T00:00:00Z`);
+}
+
+export function toDayPlan(record: DayPlanRecord): DayPlan {
+  return DayPlan.restore({
+    id: record.id as DayPlanId,
+    profileId: record.profileId as ProfileId,
+    date: record.date.toISOString().slice(0, 10),
+    version: record.updatedAt.toISOString(),
+    meals: record.meals.map((meal) => ({
+      id: meal.id as MealSlotId,
+      position: meal.position,
+      name: meal.name,
+      time: toMealTime(meal),
+      groupId: (meal.groupId ?? undefined) as RecipeGroupId | undefined,
+      recipeId: (meal.recipeId ?? undefined) as RecipeId | undefined,
+      servings: Servings.of(meal.servings),
+      state: meal.state,
     })),
   });
 }

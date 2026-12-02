@@ -6,7 +6,7 @@ Zasady ogólne: ../../CLAUDE.md. Tu tylko to, co dotyczy warstwy aplikacji i inf
 - `src/infrastructure/prisma/`: implementacje portów z `@sano/domain`. Mapowanie rekord ↔ encja tylko w `mappers.ts`.
 - Struktura (ADR 004):
   - `src/application/repositories.ts`: zestaw portów (`Repositories`); moduły biorą z niego tylko potrzebne (`Pick<Repositories, …>`).
-  - `src/application/<kontekst>/*-module.ts`: fabryki modułów kontekstów (`createCatalogModule`, `createPublishedRecipes`, `createRecipeAdministration`, `createRecipeGroupsReading`, `createRecipeGroups`, `createSettingsModule`). Część dla web trzymaj w osobnym pliku niż część admina, żeby fasada web nie ładowała kodu admina.
+  - `src/application/<kontekst>/*-module.ts`: fabryki modułów kontekstów (`createCatalogModule`, `createPublishedRecipes`, `createRecipeAdministration`, `createRecipeGroupsReading`, `createRecipeGroups`, `createSettingsModule`, `createProfiles`, `createDayPlanning`). „Dziś” z portu `Clock` (`zonedClock(APP_TIME_ZONE)`), nie z `new Date()` w use case'ach. Część dla web trzymaj w osobnym pliku niż część admina, żeby fasada web nie ładowała kodu admina.
   - `src/infrastructure/prisma/repositories.ts`: jedyne miejsce, które łączy porty z klasami Prisma.
   - `src/composition/`: fasady aplikacji (`getWebCore()`, `getAdminCore()`) i wspólne, leniwe repozytoria. Wejścia pakietu: `@sano/core/web`, `@sano/core/admin`.
 - Nowy use case: klasa w `application/<kontekst>/`, rejestracja w module kontekstu, wystawienie tylko w fasadzie aplikacji, która go potrzebuje (web nie dostaje operacji admina).

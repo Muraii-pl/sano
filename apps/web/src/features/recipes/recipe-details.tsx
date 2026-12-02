@@ -52,7 +52,7 @@ function BackLink() {
       className="text-ink -ml-1 inline-flex min-h-11 items-center gap-1 self-start px-1 text-sm font-bold underline-offset-4 hover:underline"
     >
       <span aria-hidden="true">←</span>
-      Przepisy
+      Plan dnia
     </Link>
   );
 }

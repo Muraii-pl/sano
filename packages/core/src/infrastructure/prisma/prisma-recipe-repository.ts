@@ -18,6 +18,15 @@ export class PrismaRecipeRepository implements RecipeRepository {
     return record ? toRecipe(record) : null;
   }
 
+  async findByIds(ids: readonly RecipeId[]): Promise<Recipe[]> {
+    if (ids.length === 0) return [];
+    const records = await this.prisma.recipe.findMany({
+      where: { id: { in: [...ids] } },
+      include: recipeInclude,
+    });
+    return records.map(toRecipe);
+  }
+
   async findAll(filter: RecipeFilter = {}): Promise<Recipe[]> {
     const query = filter.query?.trim();
     const records = await this.prisma.recipe.findMany({

@@ -7,7 +7,7 @@ export const RECIPE_GROUP_NAME_MAX_LENGTH = 50;
  * Grupa przepisów (słownik etykiet), np. „Śniadania”, „Do 450 kcal”. Przepis ma co najmniej jedną
  * grupę i może mieć kilka. Bez cyklu życia i bez ustawianej kolejności (lista po nazwie).
  * Usunięcie odpina grupę od przepisów, o ile każdy zachowa inną
- * (`RecipeGroupRepository.deleteKeepingRecipesGrouped`).
+ * (`RecipeGroupRepository.deleteIfUnused`).
  */
 export class RecipeGroup {
   private constructor(

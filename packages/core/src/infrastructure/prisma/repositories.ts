@@ -1,7 +1,9 @@
 import type { PrismaClient } from "@sano/db";
 import type { Repositories } from "../../application/repositories";
+import { PrismaDayPlanRepository } from "./prisma-day-plan-repository";
 import { PrismaMeasureUnitRepository } from "./prisma-measure-unit-repository";
 import { PrismaProductRepository } from "./prisma-product-repository";
+import { PrismaProfileRepository } from "./prisma-profile-repository";
 import { PrismaRecipeGroupRepository } from "./prisma-recipe-group-repository";
 import { PrismaRecipeRepository } from "./prisma-recipe-repository";
 import { PrismaSettingsRepository } from "./prisma-settings-repository";
@@ -14,5 +16,7 @@ export function createPrismaRepositories(prisma: PrismaClient): Repositories {
     recipes: new PrismaRecipeRepository(prisma),
     recipeGroups: new PrismaRecipeGroupRepository(prisma),
     settings: new PrismaSettingsRepository(prisma),
+    profiles: new PrismaProfileRepository(prisma),
+    dayPlans: new PrismaDayPlanRepository(prisma),
   };
 }

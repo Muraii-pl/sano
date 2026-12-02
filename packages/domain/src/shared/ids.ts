@@ -10,3 +10,4 @@ export type RecipeIngredientId = Brand<string, "RecipeIngredientId">;
 export type IngredientSubstituteId = Brand<string, "IngredientSubstituteId">;
 export type DayPlanId = Brand<string, "DayPlanId">;
 export type MealSlotId = Brand<string, "MealSlotId">;
+export type ProfileId = Brand<string, "ProfileId">;

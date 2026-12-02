@@ -1,6 +1,6 @@
 # 004. Core podzielony na moduły kontekstów i fasady aplikacji
 
-- Status: przyjęta
+- Status: przyjęta (fasada web rozszerzona o zapis planowania i profili przez ADR 005)
 - Data: 2026-12-01
 
 ## Kontekst
@@ -22,7 +22,7 @@ Użytkownik ocenił go jako „zbyt ogólny, bez DDD i Clean Code”.
    - przepisy w osobnych plikach, żeby fasada web nie ładowała kodu admina: `createPublishedRecipes` (odczyt dla aplikacji, `published-recipes-module.ts`), `createRecipeAdministration` (admin, `recipe-administration-module.ts`), `createRecipeGroupsReading` (odczyt grup) i `createRecipeGroups` (odczyt + zarządzanie);
    - `createSettingsModule`.
 4. **Fasada na aplikację** (`composition/`), wejścia pakietu `server-only`:
-   - `@sano/core/web` → `getWebCore()`: `recipes.{list, details}`, `recipeGroups.list`;
+   - `@sano/core/web` → `getWebCore()`: `recipes.{list, details}`, `recipeGroups.list` (od ADR 005 także `profiles.*` i `day.*`);
    - `@sano/core/admin` → `getAdminCore()`: `catalog.{products, measureUnits}`, `recipes`, `recipeGroups`, `settings`.
      Obie biorą wspólne, leniwe repozytoria (połączenie z bazą dopiero przy pierwszym użyciu, nie podczas `next build`).
 5. **`@sano/core`** zostaje dla tego, co wspólne: błędy, stałe z domeny, typy DTO. `@sano/core/format` i `@sano/core/preview` bez zmian (kod bezpieczny dla klienta).

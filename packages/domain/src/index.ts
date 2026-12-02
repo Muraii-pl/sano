@@ -56,6 +56,7 @@ export type {
   RecipeRepository,
   RecipeGroupRepository,
   RecipeFilter,
+  GroupDeletionBlockers,
 } from "./recipes/recipe-repository";
 export {
   scaleRecipe,
@@ -66,12 +67,47 @@ export {
 
 // Meal planning
 export {
-  DayPlan,
-  type DayPlanProps,
-  type MealSlot,
+  MealTime,
+  MEAL_TIME_KINDS,
+  LAST_MINUTE_OF_DAY,
+  type MealTimeKind,
+  type MealTimeValues,
+} from "./meal-planning/meal-time";
+export {
+  Profile,
+  PROFILE_NAME_MAX_LENGTH,
+  MEAL_NAME_MAX_LENGTH,
+  MIN_DAILY_KCAL_GOAL,
+  MAX_DAILY_KCAL_GOAL,
   MIN_MEALS_PER_DAY,
   MAX_MEALS_PER_DAY,
+  type ProfileProps,
+  type ProfileDetails,
+  type TemplateMeal,
+} from "./meal-planning/profile";
+export {
+  DayPlan,
+  MEAL_STATES,
+  type DayPlanProps,
+  type MealSlot,
+  type MealState,
 } from "./meal-planning/day-plan";
+export { summarizeDay, type DaySummary } from "./meal-planning/day-summary";
+export {
+  addDays,
+  isCalendarDate,
+  isPlanDate,
+  weekOf,
+  MIN_PLAN_DATE,
+  MAX_PLAN_DATE,
+} from "./meal-planning/calendar";
+export {
+  compareWithKcalGoal,
+  KCAL_GOAL_TOLERANCE,
+  type KcalGoalProgress,
+  type KcalGoalStatus,
+} from "./meal-planning/kcal-goal";
+export type { ProfileRepository } from "./meal-planning/profile-repository";
 export type { DayPlanRepository } from "./meal-planning/day-plan-repository";
 
 // Settings

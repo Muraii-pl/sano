@@ -13,6 +13,8 @@ export interface RecipeFilter {
 /** Port: odczyt i zapis przepisów. Implementacja w `packages/core` (infrastruktura). */
 export interface RecipeRepository {
   findById(id: RecipeId): Promise<Recipe | null>;
+  /** Wiele przepisów jednym odczytem (brakujących nie ma w wyniku). */
+  findByIds(ids: readonly RecipeId[]): Promise<Recipe[]>;
   /** Posortowane po nazwie. */
   findAll(filter?: RecipeFilter): Promise<Recipe[]>;
   /**
@@ -31,6 +33,13 @@ export interface RecipeRepository {
   delete(id: RecipeId, expectedStatus: RecipeStatus): Promise<void>;
 }
 
+export interface GroupDeletionBlockers {
+  /** Przepisy, dla których to jedyna grupa. */
+  readonly recipes: readonly { id: RecipeId; name: string }[];
+  /** Profile, których szablon posiłków używa tej grupy. */
+  readonly profiles: readonly { name: string }[];
+}
+
 /** Port: słownik grup przepisów. */
 export interface RecipeGroupRepository {
   /** Po nazwie (po polsku, liczby rosnąco: „Do 450 kcal” przed „Do 1000 kcal”). */
@@ -41,11 +50,12 @@ export interface RecipeGroupRepository {
   save(group: RecipeGroup): Promise<void>;
   /**
    * Usuwa grupę razem z przypisaniami, ale tylko jeśli żaden przepis nie zostałby bez grupy
-   * (reguła: co najmniej jedna). Sprawdzenie i usunięcie są atomowe (równoległe usunięcia dwóch
-   * ostatnich grup przepisu nie przejdą obu). Zwraca przepisy, które blokują usunięcie (pusta
-   * lista = usunięto).
+   * (reguła: co najmniej jedna) i żaden szablon profilu jej nie używa (grupa posiłku jest
+   * wymagana). Sprawdzenie i usunięcie są atomowe (równoległe usunięcia dwóch ostatnich grup
+   * przepisu nie przejdą obu). Zwraca, co blokuje usunięcie (obie listy puste = usunięto).
+   * Zapisane dni planu tylko tracą grupę (kopia z szablonu).
    */
-  deleteKeepingRecipesGrouped(id: RecipeGroupId): Promise<{ id: RecipeId; name: string }[]>;
+  deleteIfUnused(id: RecipeGroupId): Promise<GroupDeletionBlockers>;
   /** Liczba przepisów przypisanych do każdej grupy (brak klucza = 0). */
   countRecipes(ids: readonly RecipeGroupId[]): Promise<Map<RecipeGroupId, number>>;
 }

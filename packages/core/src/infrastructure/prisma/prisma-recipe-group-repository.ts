@@ -1,5 +1,7 @@
 import {
+  DomainError,
   RecipeGroup,
+  type GroupDeletionBlockers,
   type RecipeGroupId,
   type RecipeGroupRepository,
   type RecipeId,
@@ -48,7 +50,7 @@ export class PrismaRecipeGroupRepository implements RecipeGroupRepository {
     }
   }
 
-  async deleteKeepingRecipesGrouped(id: RecipeGroupId): Promise<{ id: RecipeId; name: string }[]> {
+  async deleteIfUnused(id: RecipeGroupId): Promise<GroupDeletionBlockers> {
     return this.prisma.$transaction(async (tx) => {
       // Blokada przepisów z tej grupy (stała kolejność, bez zakleszczeń). Równoległe usunięcie
       // innej grupy tych samych przepisów czeka, a potem widzi już stan po tym usunięciu.
@@ -65,16 +67,34 @@ export class PrismaRecipeGroupRepository implements RecipeGroupRepository {
         },
         select: { id: true, name: true },
       });
-      if (orphans.length > 0) {
-        return sortByName(orphans, (r) => r.name).map((r) => ({
-          id: r.id as RecipeId,
-          name: r.name,
-        }));
+      // Szablony profili: grupa posiłku jest wymagana (`ProfileMeal.groupId`, Restrict).
+      const profiles = await tx.profile.findMany({
+        where: { meals: { some: { groupId: id } } },
+        select: { name: true },
+      });
+      if (orphans.length > 0 || profiles.length > 0) {
+        return {
+          recipes: sortByName(orphans, (r) => r.name).map((r) => ({
+            id: r.id as RecipeId,
+            name: r.name,
+          })),
+          profiles: sortByName(profiles, (p) => p.name),
+        };
       }
-      // Przypisania usuwa kaskada (`RecipeGroupMember`).
-      const { count } = await tx.recipeGroup.deleteMany({ where: { id } });
+      // Przypisania usuwa kaskada (`RecipeGroupMember`), dni planu tracą grupę (SetNull).
+      const { count } = await tx.recipeGroup
+        .deleteMany({ where: { id } })
+        .catch((error: unknown) => {
+          // Szablon profilu dostał tę grupę między sprawdzeniem a usunięciem.
+          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+            throw new DomainError(
+              "Grupa trafiła w międzyczasie do szablonu profilu. Odśwież stronę.",
+            );
+          }
+          throw error;
+        });
       if (count === 0) throw new NotFoundError("Grupa", id);
-      return [];
+      return { recipes: [], profiles: [] };
     });
   }
 

@@ -1,5 +1,7 @@
 import type {
+  DayPlanRepository,
   MeasureUnitRepository,
+  ProfileRepository,
   ProductRepository,
   RecipeGroupRepository,
   RecipeRepository,
@@ -16,4 +18,6 @@ export interface Repositories {
   readonly recipes: RecipeRepository;
   readonly recipeGroups: RecipeGroupRepository;
   readonly settings: SettingsRepository;
+  readonly profiles: ProfileRepository;
+  readonly dayPlans: DayPlanRepository;
 }

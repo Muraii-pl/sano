@@ -2,7 +2,12 @@ import "server-only";
 
 // Fasady są w osobnych wejściach: `@sano/core/web` (getWebCore) i `@sano/core/admin`
 // (getAdminCore). Tutaj tylko to, co wspólne: błędy, stałe z domeny i typy DTO.
-export { ConflictError, NotFoundError, ValidationError } from "./application/errors";
+export {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+  type NotFoundResource,
+} from "./application/errors";
 /** Złe wejście use case'a (walidacja zod). Eksport stąd, żeby aplikacje nie zależały od zod. */
 export { ZodError } from "zod";
 export {
@@ -17,6 +22,15 @@ export {
   RECIPE_GROUP_NAME_MAX_LENGTH,
   RECIPE_NAME_MAX_LENGTH,
   RECIPE_LINE_MAX_LENGTH,
+  PROFILE_NAME_MAX_LENGTH,
+  MEAL_NAME_MAX_LENGTH,
+  MIN_DAILY_KCAL_GOAL,
+  MAX_DAILY_KCAL_GOAL,
+  MIN_MEALS_PER_DAY,
+  MAX_MEALS_PER_DAY,
+  MEAL_TIME_KINDS,
+  MIN_PLAN_DATE,
+  MAX_PLAN_DATE,
   MAX_RECIPE_MINUTES,
 } from "@sano/domain";
 export type * from "./application/recipes/dto";
@@ -40,3 +54,8 @@ export type {
   RecipeGroupIdInput,
   RenameRecipeGroupInput,
 } from "./application/recipes/recipe-groups";
+export type * from "./application/meal-planning/dto";
+export type { ProfileDetailsInput } from "./application/meal-planning/profile-input";
+export type { UpdateProfileInput } from "./application/meal-planning/profiles";
+/** Wartości odżywcze w DTO (kcal, białko, tłuszcze, węglowodany). */
+export type { NutritionValues } from "@sano/domain";
