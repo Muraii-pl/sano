@@ -6,9 +6,22 @@ import type { MealTime } from "./meal-time";
 import { isCalendarDate } from "./calendar";
 import { MAX_MEALS_PER_DAY, MIN_MEALS_PER_DAY, type Profile } from "./profile";
 
-/** Stan posiłku: zaplanowany → zjedzony / pominięty, z cofnięciem (przejścia w części B). */
+/**
+ * Stan posiłku: zaplanowany, zjedzony albo pominięty. Przejścia w dowolną stronę (cofnięcie =
+ * powrót do zaplanowanego, można też wprost zjedzony ↔ pominięty), reguły w `changeMealState`.
+ */
 export const MEAL_STATES = ["PLANNED", "EATEN", "SKIPPED"] as const;
 export type MealState = (typeof MEAL_STATES)[number];
+
+/**
+ * Czy posiłki dnia można oznaczyć jako zjedzone: tylko dziś i wstecz (decyzja 2026-12-02).
+ * Daty RRRR-MM-DD porównują się jak tekst. `today` to dziś w strefie aplikacji.
+ */
+export function canMarkEatenOn(date: string, today: string): boolean {
+  invariant(isCalendarDate(date), `Niepoprawna data planu: ${date}`);
+  invariant(isCalendarDate(today), `Niepoprawna data dzisiejsza: ${today}`);
+  return date <= today;
+}
 
 /**
  * Posiłek w planie dnia. Nazwa, pora i grupa to kopia z szablonu profilu z dnia utworzenia planu,
@@ -54,16 +67,32 @@ export class DayPlan {
     );
     for (const meal of props.meals) {
       invariant(MEAL_STATES.includes(meal.state), `Nieznany stan posiłku: ${meal.state}`);
+      invariant(
+        meal.state !== "EATEN" || meal.recipeId !== undefined,
+        `Posiłek „${meal.name}” bez przepisu nie może być zjedzony`,
+      );
     }
     return new DayPlan(props);
   }
 
-  /** Odtworzenie z bazy: tylko twarde sprawdzenia (znany stan), bez reguł liczby posiłków. */
+  /**
+   * Odtworzenie z bazy: tylko twarde sprawdzenia (znany stan), bez reguł liczby posiłków.
+   * Zjedzony posiłek bez przepisu (przepis odpięty w bazie albo ręczny wpis) wraca jako
+   * zaplanowany, bo inaczej każda zmiana dnia odbijałaby się od reguły z `create` (decyzja
+   * 2026-12-02). Do bazy trafi to dopiero przy następnym zapisie dnia.
+   */
   static restore(props: DayPlanProps): DayPlan {
     for (const meal of props.meals) {
       invariant(MEAL_STATES.includes(meal.state), `Nieznany stan posiłku: ${meal.state}`);
     }
-    return new DayPlan(props);
+    return new DayPlan({
+      ...props,
+      meals: props.meals.map((meal) =>
+        meal.state === "EATEN" && meal.recipeId === undefined
+          ? { ...meal, state: "PLANNED" }
+          : meal,
+      ),
+    });
   }
 
   /**
@@ -123,6 +152,8 @@ export class DayPlan {
    * z grupy posiłku (bez przełączania grup, decyzja 2026-12-02). Archiwalny przepis, albo taki,
    * który później wypadł z grupy, może zostać w zapisanym dniu, ale nie da się go wybrać na nowo.
    * Posiłek bez grupy (usunięta ze słownika) nie przyjmie nowego przepisu. Porcje zostają.
+   * Wybór przepisu dla pominiętego posiłku przywraca go do planu (posiłek jednak będzie);
+   * zjedzony zostaje zjedzony (korekta tego, co faktycznie zjedzono).
    */
   chooseRecipe(position: number, recipe: Recipe): DayPlan {
     invariant(
@@ -134,7 +165,33 @@ export class DayPlan {
         meal.groupId !== undefined && recipe.groupIds.includes(meal.groupId),
         `Przepisu „${recipe.name}” nie można wybrać: nie należy do grupy posiłku „${meal.name}”`,
       );
-      return { ...meal, recipeId: recipe.id };
+      return {
+        ...meal,
+        recipeId: recipe.id,
+        state: meal.state === "SKIPPED" ? "PLANNED" : meal.state,
+      };
+    });
+  }
+
+  /**
+   * Stan posiłku (wartość docelowa, nie „przełącz”, więc ponowienie jest bezpieczne).
+   * Zjedzony: tylko z przepisem i tylko dziś albo wstecz (`today` w strefie aplikacji).
+   * Pominięty i zaplanowany (cofnięcie): zawsze, także bez przepisu i w przyszłości.
+   */
+  changeMealState(position: number, state: MealState, today: string): DayPlan {
+    invariant(MEAL_STATES.includes(state), `Nieznany stan posiłku: ${state}`);
+    if (state === "EATEN") {
+      invariant(
+        canMarkEatenOn(this.props.date, today),
+        "Posiłek z przyszłego dnia nie może być jeszcze zjedzony",
+      );
+    }
+    return this.withMeal(position, (meal) => {
+      invariant(
+        state !== "EATEN" || meal.recipeId !== undefined,
+        `Najpierw wybierz przepis, potem oznacz „${meal.name}” jako zjedzony`,
+      );
+      return { ...meal, state };
     });
   }
 

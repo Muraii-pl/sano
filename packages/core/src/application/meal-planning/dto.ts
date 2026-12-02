@@ -54,6 +54,8 @@ export interface DayPlanDto {
   date: string;
   /** Czy to dziś (w strefie aplikacji). */
   today: boolean;
+  /** Czy posiłki tego dnia można oznaczyć jako zjedzone (dziś i wstecz, reguła z domeny). */
+  canMarkEaten: boolean;
   /** Czy dzień jest zapisany (inaczej podgląd z szablonu; zapisze go pierwsza zmiana). */
   saved: boolean;
   /**
@@ -70,6 +72,8 @@ export interface DayPlanDto {
   eaten: NutritionValues;
   /** Zaplanowane kcal na tle celu (reguła z domeny: `compareWithKcalGoal`). */
   plannedVsGoal: { difference: number; status: KcalGoalStatus; ratio: number };
+  /** Zjedzone kcal na tle celu (główna liczba podsumowania dnia). */
+  eatenVsGoal: { difference: number; status: KcalGoalStatus; ratio: number };
 }
 
 /** Dzień w pasku tygodnia. */

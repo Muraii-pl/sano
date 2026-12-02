@@ -88,6 +88,7 @@ export {
 export {
   DayPlan,
   MEAL_STATES,
+  canMarkEatenOn,
   type DayPlanProps,
   type MealSlot,
   type MealState,

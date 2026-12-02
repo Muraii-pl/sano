@@ -2,12 +2,14 @@ import { randomUUID } from "node:crypto";
 import {
   DayPlan,
   MAX_MEALS_PER_DAY,
+  MEAL_STATES,
   MAX_SERVINGS,
   Servings,
   compareWithKcalGoal,
   scaleRecipe,
   summarizeDay,
   addDays,
+  canMarkEatenOn,
   isPlanDate,
   weekOf,
   type DayPlanId,
@@ -134,10 +136,12 @@ export class GetDayPlan {
       this.groups.findAll(),
     ]);
     const summary = summarizeDay(plan, recipes, products);
+    const today = this.deps.clock.today();
     const groupNames = new Map<string, string>(groups.map((g) => [g.id, g.name]));
     return {
       date: plan.date,
-      today: plan.date === this.deps.clock.today(),
+      today: plan.date === today,
+      canMarkEaten: canMarkEatenOn(plan.date, today),
       saved: plan.isSaved,
       profileVersion: profile.version!, // profil z bazy zawsze ma wersję
       profileName: profile.name,
@@ -168,6 +172,7 @@ export class GetDayPlan {
       planned: { ...summary.planned },
       eaten: { ...summary.eaten },
       plannedVsGoal: compareWithKcalGoal(summary.planned.kcal, profile.dailyKcalGoal),
+      eatenVsGoal: compareWithKcalGoal(summary.eaten.kcal, profile.dailyKcalGoal),
     };
   }
 }
@@ -278,6 +283,28 @@ export class ChangeMealServings {
     const input = changeMealServingsInput.parse(rawInput);
     await changeDay(this.deps, input, (plan) =>
       plan.changeServings(input.position, Servings.of(input.servings)),
+    );
+  }
+}
+
+export const changeMealStateInput = planContextInput.extend({
+  position,
+  state: z.enum(MEAL_STATES),
+});
+export type ChangeMealStateInput = z.input<typeof changeMealStateInput>;
+
+/**
+ * Use case: stan posiłku (Zjedzony / Pominięty / cofnięcie do zaplanowanego). Stan docelowy,
+ * nie „przełącz”, więc ponowienie po konflikcie jest bezpieczne. „Dziś” z zegara w chwili zapisu:
+ * reguła „zjedzony tylko dziś i wstecz” jest w domenie.
+ */
+export class ChangeMealState {
+  constructor(private readonly deps: PlanDeps) {}
+
+  async execute(rawInput: ChangeMealStateInput): Promise<void> {
+    const input = changeMealStateInput.parse(rawInput);
+    await changeDay(this.deps, input, (plan) =>
+      plan.changeMealState(input.position, input.state, this.deps.clock.today()),
     );
   }
 }

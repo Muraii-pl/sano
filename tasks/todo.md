@@ -1,6 +1,6 @@
 # W toku: web — plan dnia (B): stany Zjedzony / Pomiń z cofnięciem, pełne podsumowanie dnia
 
-Status: **plan zaakceptowany** (2026-12-02), krok 1 czeka na start.
+Status: **w toku** (2026-12-02): kroki 1–2 zrobione, krok 3 czeka na akceptację.
 
 Odpowiedzi użytkownika (2026-12-02):
 
@@ -44,7 +44,7 @@ Na karcie posiłku są akcje **Pomiń** i **Zjedzony**, oba z cofnięciem. Podsu
 
 ## Plan
 
-- [ ] 1. **Domena** (`day-plan.ts`):
+- [x] 1. **Domena** (`day-plan.ts`):
   - `DayPlan.changeMealState(position, state, today)`;
   - reguły P2, P3 i P6: `chooseRecipe` na pominiętym posiłku zmienia stan na `PLANNED`;
   - porównanie spożytych z celem: istniejące `compareWithKcalGoal` (bez nowej logiki);
@@ -59,11 +59,20 @@ Na karcie posiłku są akcje **Pomiń** i **Zjedzony**, oba z cofnięciem. Podsu
   - `summarizeDay` po zmianach: spożyte tylko zjedzone, zaplanowane bez pominiętych.
 
   Plus regresja `meal-domain.mts`.
+  - Wynik:
+    - `DayPlan.changeMealState(position, state, today)`: stan docelowy, przejścia w każdą stronę;
+    - `canMarkEatenOn(date, today)`, wyeksportowane dla flagi w DTO;
+    - niezmiennik `create`: zjedzony posiłek ma przepis;
+    - `chooseRecipe` przywraca pominięty posiłek do zaplanowanego, a zjedzony zostawia zjedzony;
+    - porcje nie zmieniają stanu.
 
-- [ ] 2. **Core:**
+    `meal-state-domain.mts` 33/33. Regresja: `meal-domain` 36/36, `step9-core` 34/34, `meal-core` 30/30. Lint, typecheck i format czyste.
+
+- [x] 2. **Core:**
   - use case `ChangeMealState` (`day.changeState`): zod na `state` z `MEAL_STATES`, przez `changeDay` (kontekst dnia i szablonu, ponowienie przy konflikcie jest bezpieczne, bo stan jest bezwzględny), „dziś” z `Clock`;
   - rejestracja w `meal-planning-module.ts`, wystawienie w fasadzie web;
   - `DayPlanDto`: `eatenVsGoal` (obok `plannedVsGoal`) oraz flaga `canMarkEaten` na dzień (`!future`), żeby UI nie liczyło dat.
+  - (ustalone 2026-12-02, z opisu funkcjonalnego) `DayPlan.restore` toleruje posiłek `EATEN` bez przepisu (`SetNull` po usunięciu przepisu albo ręczny wpis): przy odczycie traktuje go jak `PLANNED`, żeby jeden zły wiersz nie blokował zmian w całym dniu (`create` dalej pilnuje reguły P2). Reguła w domenie, w tym samym kroku.
 
   Weryfikacja: skrypt `meal-state-core.mts` na bazie. Sprawdza:
   - pierwsza zmiana stanu zapisuje dzień z szablonu;
@@ -71,9 +80,12 @@ Na karcie posiłku są akcje **Pomiń** i **Zjedzony**, oba z cofnięciem. Podsu
   - przyszły dzień + Zjedzony → błąd walidacji;
   - dwie zmiany naraz → ostatnia wygrywa;
   - sumy w DTO;
+  - dzień z posiłkiem `EATEN` bez przepisu w bazie: odczyt pokazuje go jako zaplanowany, zmiana innego posiłku przechodzi;
   - sprzątanie.
 
   Plus regresja `meal-core.mts`, `step9-core.mts`, `review-fixes.mts`.
+
+  - Wynik (2026-12-02): `meal-state-core.mts` 27/27 (m.in. `canMarkEaten` przeszłość / dziś / przyszłość, Zjedzony bez przepisu i w przyszłości → `DomainError`, P6 po wyborze przepisu, wprost Zjedzony → Pominięty, `eaten` i `eatenVsGoal`, zły stan i pozycja → `ZodError`, stara wersja szablonu → `ConflictError`, dwie zmiany naraz, `EATEN` bez przepisu w bazie odczytany jako zaplanowany i naprawiony przy następnym zapisie dnia); regresja `meal-core` 30/30, `step9-core` 34/34, `review-fixes` 17/17; lint, typecheck, format czyste. `canMarkEaten` liczy funkcja domeny `canMarkEatenOn` (z kroku 1), nie core.
 
 - [ ] 3. **Web, karta posiłku:**
   - `changeMealStateAction` (ten sam wzorzec co porcje: `PlanContext`, ciasteczko profilu, `refresh()`);
@@ -207,7 +219,7 @@ Ekran startowy web to dzisiejszy plan wybranego profilu (referencja układu: `do
 ## Pliki
 
 - baza: `schema.prisma`, migracja `*_meal_planning`, `seed.ts`
-- domena: `meal-planning/{profile.ts,meal-time.ts,meal-template.ts,day-plan.ts,profile-repository.ts,day-plan-repository.ts}`, `index.ts`
+- domena: `meal-planning/{profile.ts (szablon jako `TemplateMeal`),meal-time.ts,day-plan.ts,profile-repository.ts,day-plan-repository.ts}`, `index.ts`
 - core: `application/meal-planning/*` (use case'y, zod, DTO), `meal-planning-module.ts`, `infrastructure/prisma/{prisma-profile-repository.ts,prisma-day-plan-repository.ts,mappers.ts,repositories.ts}`, `application/repositories.ts`, `composition/web.ts`, `presentation/format.ts` (pora posiłku)
 - web: `app/layout.tsx`, `app/page.tsx`, `app/profil/page.tsx`, `app/posilek/[n]/page.tsx`, `features/{day-plan,profile,recipe-choice,navigation}/*`; usunięta lista przepisów (`features/recipes/recipe-list.tsx`)
 - docs: `architecture.md`, `apps/web/CLAUDE.md`, ADR 005, ADR 004 (status)
@@ -533,9 +545,12 @@ Weryfikacja: lint i typecheck czyste, `next build` bez dostępu do bazy, `docker
 - [ ] Po MVP: unikalność nazwy profilu bez rozróżniania wielkości liter w bazie (indeks na `lower(name)`, zmiana schematu do akceptacji; dziś pilnuje tylko use case, review A, D3, 2026-12-02)
 - [ ] Po MVP: lint dla `packages/core` i `packages/domain` z regułami kierunku zależności (`application/**` nie importuje `infrastructure/`, `composition/`, `@sano/db`; domena nie importuje core ani db), zgodnie z zasadą „krytyczne reguły → lint” (review refaktoru core, D6, 2026-12-01)
 - [ ] Po MVP: lista zakupów z planu (suma składników z wybranych dni, przeliczona na porcje)
+- [ ] Admin: ostrzeżenie kcal produktu na żywo w formularzu (przez `@sano/core/preview`, jak makro i zamienniki w przepisie), zamiast dopiero po zapisie na stronie produktu. Zgodnie z lekcją UI „wartości liczone z pól pokazuj na żywo” (ustalone 2026-12-02).
+- [ ] Po MVP: admin, lista przepisów oznacza przepisy z zamiennikiem, którego kcal odbiega od składnika ponad próg (jak „Ma archiwalny produkt”). Wymaga liczenia ostrzeżenia na serwerze, dziś liczy je tylko podgląd w przeglądarce (ustalone 2026-12-02).
+- [ ] Po MVP: web, usuwanie profilu razem z jego planami dni (kaskada w schemacie już jest), z potwierdzeniem skutków (ustalone 2026-12-02).
 - [x] Admin: CRUD produktów (makro na 100 g, miary domowe ze słownika, cykl życia, ustawienia) — 2026-11-30
 - [x] Admin: CRUD grup przepisów (etykiety, wiele na przepis) — 2026-11-30
-- [ ] Admin: CRUD przepisów (składniki, zamienniki, kroki, wskazówki, zdjęcie). Ustalone przy CRUD produktów:
+- [x] Admin: CRUD przepisów (składniki, zamienniki, kroki, wskazówki) — 2026-11-30, commit 7c3cedd. Zdjęcie osobno (niżej). Ustalone przy CRUD produktów:
   - przepis też ma status szkic / opublikowany / archiwalny, a web pokazuje tylko opublikowane (zmiana schematu, wcześniejsze przepisy → opublikowane, jak przy produktach);
   - jako składnik i zamiennik można wybrać tylko opublikowany produkt (`Product.isAvailableForNewRecipes()`), także przy edycji istniejącego przepisu;
   - przepis z archiwalnym produktem oznaczony na liście w adminie (podpowiedź: dodaj zamiennik), a na stronie produktu link do edycji przepisu (TODO w `product-details.tsx`);
@@ -544,7 +559,7 @@ Weryfikacja: lint i typecheck czyste, `next build` bez dostępu do bazy, `docker
 - [ ] Admin: operacja masowa „podmień archiwalny produkt na wybrany z listy” we wszystkich przepisach (decyzja 2026-11-30; po CRUD przepisów)
 - [ ] Zdjęcie potrawy (2026-11-27): upload w adminie, wyświetlanie na ekranie przepisu (nad faktami) i miniatura na liście. Schemat ma już `Recipe.imageUrl`. Do ustalenia: wolumen współdzielony vs MinIO (docs/architecture.md#integracje-zewnętrzne), serwowanie przez Route Handler, `next/image` z rozmiarami pod telefon. Seed bez zdjęć, więc UI musi działać też bez nich.
 - [x] Admin: ustawienia aplikacji w bazie + ekran „Ustawienia” (zrobione w CRUD produktów: próg kcal produktów). Próg kcal zamienników (domyślnie 10%) dojdzie jako kolejny klucz w `AppSettingsValues` razem z ostrzeżeniem zamiennika.
-- [ ] Admin: ostrzeżenie w formularzu zamiennika, gdy kcal odbiega od oryginału o więcej niż próg z ustawień (reguła w `packages/domain`, próg jako parametr)
+- [x] Admin (2026-11-30, w CRUD przepisów, na żywo przez `@sano/core/preview`): ostrzeżenie w formularzu zamiennika, gdy kcal odbiega od oryginału o więcej niż próg z ustawień (reguła w `packages/domain`, próg jako parametr)
 - [ ] PWA (Serwist) + reverse proxy z HTTPS w VPN (ADR 002)
 - [ ] Tryb offline dla zapisanego tygodnia + synchronizacja z bazą (2026-11-27). Zależy od PWA i planu dnia. Zakres do ustalenia przy planowaniu:
   - co trafia do pamięci urządzenia: plan tygodnia, przepisy z tego planu, produkty z makro (IndexedDB);
