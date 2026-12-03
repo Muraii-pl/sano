@@ -1,6 +1,6 @@
 # Sano: opis funkcjonalny
 
-Stan na: 2026-12-02 (commit 6cc52b2 + niezacommitowane zmiany: kod w `packages/domain/src/index.ts` i `packages/domain/src/meal-planning/day-plan.ts`, dokumentacja w `CLAUDE.md`, `apps/web/CLAUDE.md`, `docs/architecture.md`, `docs/conventions.md`, ADR 002, `tasks/todo.md`, `tasks/lessons.md`)
+Stan na: 2026-12-03 (commit 4023103, plus niezacommitowane zmiany: osobne wersjonowanie aplikacji, ADR 006). Funkcje z tej pracy (UC-D1, sekcja 4) działają w kodzie working tree, ale nie są jeszcze w żadnym commicie, a tagi `@sano/web@0.1.0` i `@sano/admin@0.1.0` jeszcze nie istnieją (`git tag` jest puste).
 
 Dokument opisuje, co aplikacja robi i jak się zachowuje, na podstawie działającego kodu. Rzeczy, których w kodzie jeszcze nie ma, są oznaczone „(planowane)”. Kontekst biznesowy („po co”) jest w `docs/learning/opis-biznesowy.md`.
 
@@ -39,15 +39,18 @@ flowchart LR
 - Są dwie aplikacje Next.js 16, każda w osobnym procesie i kontenerze. Nie ma osobnego serwisu API (ADR 001). Backend (`packages/core`) jest biblioteką, którą każda aplikacja uruchamia u siebie, w swoim procesie.
 - Web rozmawia z backendem tylko przez `getWebCore()` (`packages/core/src/composition/web.ts`), a admin tylko przez `getAdminCore()` (`packages/core/src/composition/admin.ts`). Fasady dzielą jeden zestaw repozytoriów Prisma (`packages/core/src/composition/repositories.ts`, funkcja `sharedRepositories`).
 - Reguły biznesowe i przeliczenia są w `packages/domain`, który nie zna bazy ani frameworka. Do bazy schodzi tylko `packages/core/src/infrastructure/prisma/*`.
+- Każda aplikacja ma własną wersję SemVer (`apps/*/package.json`), wpisywaną do kodu przy buildzie (`env.APP_VERSION`), oraz własny `CHANGELOG.md`. Wersjonowane są tylko aplikacje, nie pakiety (ADR 006, UC-D1).
 - Jedyny kod domeny wykonywany w przeglądarce to podgląd na żywo w formularzu przepisu w adminie, przez wejście `@sano/core/preview` (`packages/core/src/preview.ts`).
 
 ## 2. Aktorzy i uprawnienia
 
-| Aktor                 | Aplikacja | Jak się identyfikuje                                                                        | Co może                                                                                                                                                                    | Czego nie może                                                                                                            |
-| --------------------- | --------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Domownik (użytkownik) | web       | Bez logowania. Wybrany profil w ciasteczku `sano-profile` (`httpOnly`, `SameSite=Lax`, rok) | Zakładać i przełączać profile, zmieniać nazwę, cel kcal i szablon posiłków swojego profilu, wybierać dzień, wybierać przepis do posiłku, zmieniać porcje, oglądać przepisy | Zmieniać katalog, przepisy, grupy i ustawienia (tych operacji nie ma w typie `WebCore`). Usuwać profili (brak use case'u) |
-| Admin                 | admin     | Brak logowania (MVP)                                                                        | CRUD produktów, miar, grup, przepisów, zmiany statusów, ustawienia                                                                                                         | Zarządzać profilami i planami dni (brak tych operacji w `AdminCore`)                                                      |
-| Osoba spoza VPN       | żadna     | Nie ma dostępu sieciowego (ADR 002)                                                         | Nic                                                                                                                                                                        | Wszystko                                                                                                                  |
+| Aktor                 | Aplikacja | Jak się identyfikuje                                                                        | Co może                                                                                                                                                                                                                                               | Czego nie może                                                                                                            |
+| --------------------- | --------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Domownik (użytkownik) | web       | Bez logowania. Wybrany profil w ciasteczku `sano-profile` (`httpOnly`, `SameSite=Lax`, rok) | Zakładać i przełączać profile, zmieniać nazwę, cel kcal i szablon posiłków swojego profilu, wybierać dzień, wybierać przepis do posiłku, oznaczać posiłek jako zjedzony / pominięty i cofać to, oglądać przepisy z dowolną liczbą porcji (bez zapisu) | Zmieniać katalog, przepisy, grupy i ustawienia (tych operacji nie ma w typie `WebCore`). Usuwać profili (brak use case'u) |
+| Admin                 | admin     | Brak logowania (MVP)                                                                        | CRUD produktów, miar, grup, przepisów, zmiany statusów, ustawienia                                                                                                                                                                                    | Zarządzać profilami i planami dni (brak tych operacji w `AdminCore`)                                                      |
+| Osoba spoza VPN       | żadna     | Nie ma dostępu sieciowego (ADR 002)                                                         | Nic                                                                                                                                                                                                                                                   | Wszystko                                                                                                                  |
+
+Poza aktorami z tabeli jest jeszcze **deweloper** (autor repo): nie jest użytkownikiem aplikacji, tylko wydaje jej wersje z linii poleceń (UC-D1). Wersję widzą wszyscy aktorzy, bez żadnych uprawnień (tylko odczyt).
 
 Ważne konsekwencje:
 
@@ -61,18 +64,18 @@ Ważne konsekwencje:
 
 Dolny pasek zakładek: „Dzień” (`/`, także `/posilek/*` i `/przepisy/*`) i „Profil” (`/profil*`), `apps/web/src/features/navigation/tab-bar.tsx`.
 
-| Trasa                     | Ekran                        | Co pokazuje                                                                                                                                                                    | Akcje                                                                                                                                                    | Dokąd prowadzi                                                                     |
-| ------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `/` bez profilu           | Wybór profilu                | „Kto planuje posiłki?”, lista profili po nazwie albo „Nie ma jeszcze profili…”                                                                                                 | Klik w profil (`selectProfileAction`), „Nowy profil”                                                                                                     | `/` z planem, `/profil/nowy`                                                       |
-| `/` z profilem            | Plan dnia z tygodniem        | Tytuł „Dziś” albo „Środa, 9 grudnia”, pasek pon–nd z kcal dni, kalendarz, podsumowanie zaplanowanych kcal na tle celu, karty posiłków (nazwa, pora, przepis, makro dla porcji) | ← / → tydzień, „Dziś”, wybór dnia z paska lub kalendarza (`selectDayAction`), − / + porcje (`changeServingsAction`), „Wybierz przepis” / „Zmień przepis” | `/posilek/N`, `/przepisy/<id>?porcje=N`                                            |
-| `/posilek/[n]?szukaj=`    | Wybór przepisu dla posiłku N | Nagłówek „Wybierz przepis” / „Zmień przepis” + „Śniadanie · 7:00–9:00”, wyszukiwarka, opublikowane przepisy tylko z grupy posiłku z makro na porcję, znacznik bieżącego        | „Szukaj” (GET), „Wybierz” (`chooseRecipeAction`), „Zobacz przepis”                                                                                       | `/` po wyborze, `/przepisy/<id>`. Zły numer posiłku → not-found; bez profilu → `/` |
-| `/profil`                 | Profil                       | Formularz: nazwa, dzienny cel kcal, szablon posiłków (nazwa, pora, grupa) oraz sekcja „Inny domownik?”                                                                         | Zapis (`updateProfileAction`), ↑ / ↓ / Usuń / Dodaj posiłek (w kliencie), „Zmień profil” (`forgetProfileAction`)                                         | `/` po „Zmień profil”                                                              |
-| `/profil/nowy`            | Nowy profil                  | Ten sam formularz, pusty (domyślny szablon 3 posiłków)                                                                                                                         | Zapis (`createProfileAction`)                                                                                                                            | `/` po zapisie (profil od razu wybrany)                                            |
-| `/przepisy/[id]?porcje=N` | Szczegóły przepisu           | Nazwa i grupy, czasy, makro na 1 porcję, licznik porcji, składniki „2 x sztuka (320 g)” z makro na 100 g, zamienniki w `<details>`, kroki, wskazówki                           | − / + porcje (zwykłe linki do `?porcje=N`)                                                                                                               | `/` („Plan dnia”). Szkic albo złe id → not-found                                   |
+| Trasa                     | Ekran                        | Co pokazuje                                                                                                                                                                                                                                                                                                                                                                                    | Akcje                                                                                                                                                                    | Dokąd prowadzi                                                                     |
+| ------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| `/` bez profilu           | Wybór profilu                | „Kto planuje posiłki?”, lista profili po nazwie albo „Nie ma jeszcze profili…”                                                                                                                                                                                                                                                                                                                 | Klik w profil (`selectProfileAction`), „Nowy profil”                                                                                                                     | `/` z planem, `/profil/nowy`                                                       |
+| `/` z profilem            | Plan dnia z tygodniem        | Tytuł „Dziś” albo „Środa, 9 grudnia”, pasek pon–nd z kcal dni (strzałki tygodnia jako ikony SVG), kalendarz, podsumowanie dnia (spożyte na tle celu, zaplanowane z komunikatem, tabela makro spożyte / zaplanowane), karty posiłków: nazwa z plakietką stanu, pora, przepis z kcal 1 porcji, makro (`MacroFacts`); zjedzony i pominięty zwinięty (makro w `<details>`), pominięty przekreślony | ← / → tydzień, „Dziś”, wybór dnia z paska lub kalendarza (`selectDayAction`), w jednej linii: „Wybierz przepis” / „Zmień”, „Pomiń”, „Zjedzony” (`changeMealStateAction`) | `/posilek/N`, `/przepisy/<id>?porcje=1`                                            |
+| `/posilek/[n]?szukaj=`    | Wybór przepisu dla posiłku N | Nagłówek „Wybierz przepis” / „Zmień przepis” + „Śniadanie · 7:00–9:00”, wyszukiwarka, opublikowane przepisy tylko z grupy posiłku z makro na porcję, znacznik bieżącego                                                                                                                                                                                                                        | „Szukaj” (GET), „Wybierz” (`chooseRecipeAction`), „Zobacz przepis”                                                                                                       | `/` po wyborze, `/przepisy/<id>`. Zły numer posiłku → not-found; bez profilu → `/` |
+| `/profil`                 | Profil                       | Formularz: nazwa, dzienny cel kcal, szablon posiłków (nazwa, pora, grupa), sekcja „Inny domownik?” oraz na samym dole wersja aplikacji („Sano v0.1.0”, `apps/web/src/app/profil/page.tsx`)                                                                                                                                                                                                     | Zapis (`updateProfileAction`), ↑ / ↓ / Usuń / Dodaj posiłek (w kliencie), „Zmień profil” (`forgetProfileAction`)                                                         | `/` po „Zmień profil”                                                              |
+| `/profil/nowy`            | Nowy profil                  | Ten sam formularz, pusty (domyślny szablon 3 posiłków)                                                                                                                                                                                                                                                                                                                                         | Zapis (`createProfileAction`)                                                                                                                                            | `/` po zapisie (profil od razu wybrany)                                            |
+| `/przepisy/[id]?porcje=N` | Szczegóły przepisu           | Nazwa i grupy, czasy, makro na 1 porcję, licznik porcji, składniki „2 x sztuka (320 g)” z makro na 100 g, zamienniki w `<details>`, kroki, wskazówki                                                                                                                                                                                                                                           | − / + porcje (zwykłe linki do `?porcje=N`)                                                                                                                               | `/` („Plan dnia”). Szkic albo złe id → not-found                                   |
 
 ### Admin (`apps/admin`, port 7411, desktop-first)
 
-Menu: Przepisy, Grupy, Produkty, Miary, Ustawienia (`apps/admin/src/features/navigation/admin-nav.tsx`).
+Menu: Przepisy, Grupy, Produkty, Miary, Ustawienia (`apps/admin/src/features/navigation/admin-nav.tsx`). W górnym pasku na każdym ekranie obok „Sano, panel admina” jest wersja („v0.1.0”, `apps/admin/src/app/layout.tsx`).
 
 | Trasa                                 | Ekran           | Co pokazuje                                                                                                              | Akcje                                                                                                        | Dokąd prowadzi                      |
 | ------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
@@ -88,7 +91,7 @@ Menu: Przepisy, Grupy, Produkty, Miary, Ustawienia (`apps/admin/src/features/nav
 
 ## 4. Przypadki użycia
 
-Opisane przypadki: 10 w web i 11 w adminie, razem 21. Pokrywają wszystkie 12 operacji fasady web i 24 operacje fasady admina, plus zmianę stanu posiłku, która na razie istnieje tylko w domenie.
+Opisane przypadki: 9 działających w web i 11 w adminie, razem 20. Pokrywają wszystkie 12 operacji fasady web (w tym `day.changeState`) i 24 operacje fasady admina. UC-W8 (zmiana porcji posiłku w planie) został usunięty z kodu i zostaje tu tylko jako notka.
 
 Wspólny wzorzec błędów (`apps/*/src/features/forms/action-result.ts`, funkcja `toFormError`):
 
@@ -170,13 +173,19 @@ Wspólny wzorzec błędów (`apps/*/src/features/forms/action-result.ts`, funkcj
   2. `day.resolve` zwraca wybraną datę tylko wtedy, gdy wybrano ją dziś i mieści się w zakresie 1900–2999. W każdym innym przypadku zwraca dziś w strefie `APP_TIME_ZONE` (domyślnie `Europe/Warsaw`).
   3. Równolegle: `day.week` (7 dni pon–nd z zaplanowanymi kcal i flagą „ma przepis”) oraz `day.get` (posiłki, makro, sumy).
   4. `day.get` czyta zapisany plan, a jeśli go nie ma, buduje **niezapisany podgląd** z szablonu (`DayPlan.fromTemplate`). Sam odczyt niczego nie zapisuje.
-  5. Makro liczy `summarizeDay`, a porównanie z celem `compareWithKcalGoal` (UNDER / MET / OVER).
-  6. `DaySummary` pokazuje zaplanowane kcal, cel, pasek i komunikat: „Zostało X kcal do celu (Y%).”, „Cel osiągnięty.” albo „Ponad cel o X kcal (Y% celu).”.
+  5. Makro liczy `summarizeDay`: każdy posiłek to **1 porcja** przepisu (`MEAL_SERVINGS = Servings.of(1)`, `packages/domain/src/meal-planning/day-summary.ts`). `planned` = wszystko poza pominiętymi, `eaten` = tylko zjedzone. Porównania z celem liczy `compareWithKcalGoal` (UNDER / MET / OVER) dwa razy: `plannedVsGoal` i `eatenVsGoal`. DTO ma też `canMarkEaten` (`canMarkEatenOn(date, today)`).
+  6. `DaySummary` (`apps/web/src/features/day-plan/day-summary.tsx`):
+     - główna liczba: spożyte kcal („X kcal spożyte”) i „cel Y kcal”;
+     - pasek w dwóch warstwach (zaplanowane jaśniej, spożyte pełnym kolorem, kolor ostrzegawczy przy OVER), ozdobny (`aria-hidden`);
+     - „Zaplanowane X kcal.” z komunikatem: „Zostało X kcal do celu (Y%).” (procent w dół), „Plan osiąga cel.” albo „Ponad cel o X kcal (Y% celu).” (procent w górę);
+     - tabela makro: wiersze „Spożyte” i „Zaplanowane”, kolumny Kalorie / Białko / Tłuszcze / Węgle (`th scope`).
+  7. Karta posiłku (`meal-card.tsx`): nazwa z plakietką stanu („Zjedzony” / „Pominięty”, zaplanowany bez plakietki), pora, nazwa przepisu (link `/przepisy/<id>?porcje=1`) z kcal w tej samej linii, pod spodem `MacroFacts` (B / T / W). Zjedzony i pominięty są zwinięte: makro pod „Makroskładniki” w natywnym `<details>`. Pominięty przepis jest przekreślony w kolorze `muted`.
+  8. Pod podsumowaniem, tylko dla dnia przyszłego, w którym jakiś posiłek ma przepis: jedna podpowiedź „To przyszły dzień: posiłki oznaczysz jako zjedzone w dniu posiłku albo później.” (`day-plan-view.tsx`, id `eaten-hint`).
 - Alternatywy:
-  - Posiłek bez przepisu: „Przepisy z grupy „X”.” + „Wybierz przepis”. Gdy grupę usunięto: „Bez przepisu.”.
+  - Posiłek bez przepisu: „Brak przepisu. Wybierz z grupy „X”.”. Gdy grupę usunięto: „Brak przepisu.”. Pominięty bez przepisu: „Pominięty, bez przepisu.”.
   - Przepis archiwalny w zapisanym dniu: „Ten przepis wycofano z aplikacji: zostaje w tym dniu, ale nie da się go wybrać ponownie.”
 - Wynik: brak zmiany stanu.
-- Gdzie: `apps/web/src/app/page.tsx` → `features/day-plan/selected-day.ts`, `week-bar.tsx`, `day-plan-view.tsx`, `meal-card.tsx`, `day-summary.tsx` → `ResolveDay`, `GetWeek`, `GetDayPlan` (`packages/core/src/application/meal-planning/day-plan.ts`) → `DayPlan.fromTemplate`, `summarizeDay`, `compareWithKcalGoal`, `weekOf` (`packages/domain/src/meal-planning/*`).
+- Gdzie: `apps/web/src/app/page.tsx` → `features/day-plan/selected-day.ts`, `week-bar.tsx`, `day-plan-view.tsx`, `meal-card.tsx`, `day-summary.tsx`, `features/nutrition/nutrition-facts.tsx#MacroFacts` → `ResolveDay`, `GetWeek`, `GetDayPlan` (`packages/core/src/application/meal-planning/day-plan.ts`) → `DayPlan.fromTemplate`, `summarizeDay`, `compareWithKcalGoal`, `canMarkEatenOn`, `weekOf` (`packages/domain/src/meal-planning/*`).
 
 #### UC-W6. Wybór dnia
 
@@ -210,48 +219,51 @@ Wspólny wzorzec błędów (`apps/*/src/features/forms/action-result.ts`, funkcj
   - Szablon zmienił się przed pierwszym zapisem dnia: „Posiłki w profilu zmieniły się w międzyczasie. Odśwież stronę.”.
   - Dwa konflikty zapisu z rzędu: „Plan dnia zmienił się w międzyczasie (np. w innej karcie). Odśwież stronę.”. Pierwszy konflikt jest ponawiany automatycznie.
   - Profil usunięty albo zepsute ciasteczko: przekierowanie na wybór profilu.
-- Wynik: `MealSlot.recipeId` ustawione, porcje bez zmian. Stan: pominięty wraca do zaplanowanego (reguła P6 z `tasks/todo.md`: wybór przepisu oznacza, że posiłek jednak będzie), zjedzony zostaje zjedzony (P5: korekta tego, co faktycznie zjedzono). Niezacommitowana zmiana w `DayPlan.chooseRecipe`.
+- Wynik: `MealSlot.recipeId` ustawione. Stan: pominięty wraca do zaplanowanego (wybór przepisu oznacza, że posiłek jednak będzie, ADR 005 pkt 7), zjedzony zostaje zjedzony (korekta tego, co faktycznie zjedzono). Kod: `DayPlan.chooseRecipe`.
 - Gdzie: `apps/web/src/app/posilek/[n]/page.tsx` → `features/recipe-choice/recipe-choice.tsx`, `choose-recipe-button.tsx` → `features/day-plan/actions.ts#chooseRecipeAction` → `ChooseMealRecipe` (`packages/core/src/application/meal-planning/day-plan.ts`) → `DayPlan.chooseRecipe` (`packages/domain/src/meal-planning/day-plan.ts`) → `PrismaDayPlanRepository.save`. Pełny przepływ w sekcji 9.
 
-#### UC-W8. Zmiana liczby porcji posiłku
+#### UC-W8. Zmiana liczby porcji posiłku (usunięty 2026-12-02)
 
-- Aktor: domownik. Cel: zjeść więcej albo mniej porcji, z przeliczonym makro.
-- Warunki wstępne: posiłek ma przepis.
-- Scenariusz główny:
-  1. Klik „−” albo „+” w `MealServings`. Każdy przycisk wysyła **docelową** liczbę porcji (`value={servings ± 1}`), a nie „+1”, więc dwuklik nie liczy podwójnie.
-  2. `changeServingsAction` → `day.changeServings`: zod `servings` 1–20 → `changeDay` → `DayPlan.changeServings`.
-  3. `refresh()`. Serwer liczy makro posiłku od nowa.
-- Błędy:
-  - Posiłek bez przepisu: „Najpierw wybierz przepis, potem porcje”.
-  - Granice: przyciski są wyłączone poza 1–20. Spreparowane żądanie odrzuca zod, a domena ma `Servings.of` z komunikatem „Liczba porcji musi być liczbą całkowitą od 1 do 20, otrzymano: …”.
-  - Konflikty jak w UC-W7.
-- Wynik: `MealSlot.servings` = N. Stan posiłku się nie zmienia.
-- Gdzie: `apps/web/src/features/day-plan/meal-servings.tsx` → `actions.ts#changeServingsAction` → `ChangeMealServings` → `DayPlan.changeServings`.
+- Posiłek w planie to zawsze 1 porcja przepisu. Usunięte: `DayPlan.changeServings`, use case `ChangeMealServings` (`day.changeServings`), `MealSlot.servings` (kolumna usunięta migracją `packages/db/prisma/migrations/20261202120000_drop_meal_slot_servings`), `MealDto.servings`, komponent `meal-servings.tsx`, akcja `changeServingsAction` i formater `formatForServings`.
+- Dlaczego: użytkownik planuje to, co sam zje, a na więcej osób gotuje osobno (`tasks/lessons.md`, ADR 005 pkt 6). Liczbę porcji zmienia się tylko na ekranie przepisu (UC-W9), bez zapisu.
+- Skutek migracji: zapisane dni z porcjami > 1, także przeszłe „spożyte”, liczą się teraz jako 1 porcja (ADR 005, „Konsekwencje”).
 
 #### UC-W9. Podgląd przepisu z zamiennikami (z porcjami)
 
 - Aktor: domownik. Cel: zobaczyć, ile czego odważyć i czym można to zastąpić.
 - Scenariusz główny:
-  1. Link z karty posiłku: `/przepisy/<id>?porcje=<porcje posiłku>`.
+  1. Link z karty posiłku: `/przepisy/<id>?porcje=1` (zawsze 1, bo posiłek to 1 porcja).
   2. `loadRecipe` parsuje `?porcje` (tylko liczba całkowita 1–20; inaczej porcje bazowe) i woła `recipes.details`.
   3. `GetRecipeDetails` odrzuca szkic (`isViewableInApp`), ładuje produkty i wywołuje `scaleRecipe` dla wybranej liczby porcji.
   4. Ekran pokazuje makro na 1 porcję, składniki i zamienniki przeliczone na N porcji oraz makro każdego wiersza na 100 g.
   5. „−” / „+” to zwykłe linki do `?porcje=N±1` (`replace`, `scroll={false}`). Przeliczenie zawsze robi serwer.
 - Alternatywy: szkic, nieistniejące id albo id niebędące UUID → not-found. Archiwalny przepis się otwiera.
-- Wynik: brak zmiany stanu. Porcje na tym ekranie **nie** zapisują się w planie dnia.
+- Wynik: brak zmiany stanu. Porcje na tym ekranie **nie** zapisują się w planie dnia i nie zmieniają jego makro: to tylko kalkulator „ile przygotować”.
 - Gdzie: `apps/web/src/app/przepisy/[id]/page.tsx` → `features/recipes/load-recipe.ts`, `recipe-details.tsx`, `servings-stepper.tsx`, `ingredient-list.tsx` → `GetRecipeDetails` (`packages/core/src/application/recipes/get-recipe-details.ts`) → `scaleRecipe` (`packages/domain/src/recipes/portion-calculator.ts`).
 
-#### UC-W10. Oznaczenie posiłku: zjedzony / pominięty / cofnięcie (częściowo, planowane)
+#### UC-W10. Oznaczenie posiłku: zjedzony / pominięty / cofnięcie
 
-- Stan kodu: krok 1 zadania B w `tasks/todo.md` (domena) jest zrobiony i niezacommitowany. Kroki 2–4 są (planowane): use case `ChangeMealState` wystawiony jako `day.changeState` w fasadzie web (krok 2 czeka na akceptację), akcja i przyciski „Pomiń” / „Zjedzony” (`MealStateButtons`, `aria-pressed`) oraz nowe podsumowanie dnia.
-- Reguły w `DayPlan.changeMealState(position, state, today)` (`packages/domain/src/meal-planning/day-plan.ts`):
-  - Stan jest docelowy, a nie „przełącz”, więc ponowienie jest bezpieczne.
-  - Przejścia w każdą stronę, także wprost zjedzony ↔ pominięty (reguła P1 z `tasks/todo.md`: przyciski przełączane, drugi klik cofa).
-  - `EATEN` tylko dla dziś i dni wstecz (`canMarkEatenOn(date, today)`): „Posiłek z przyszłego dnia nie może być jeszcze zjedzony”.
-  - `EATEN` tylko z przepisem: „Najpierw wybierz przepis, potem oznacz „X” jako zjedzony”.
-  - `SKIPPED` i `PLANNED` są dozwolone zawsze, także bez przepisu i w przyszłości.
-  - Niezmiennik w `DayPlan.create`: „Posiłek „X” bez przepisu nie może być zjedzony”.
-- Już działa: `summarizeDay` liczy `planned` bez pominiętych i `eaten` tylko z zjedzonych, a `DayPlanDto` ma `eaten`. `DaySummary` pokazuje dziś tylko zaplanowane.
+- Aktor: domownik. Cel: zapisać, co faktycznie zjadł, żeby „spożyte” pokazywało prawdę.
+- Warunki wstępne: profil wybrany. „Zjedzony” wymaga przepisu i dnia dzisiejszego albo wcześniejszego, „Pomiń” działa zawsze.
+- Scenariusz główny:
+  1. Karta posiłku pokazuje w jednej linii: „Zmień” / „Wybierz przepis” (link do `/posilek/N`), „Pomiń”, „Zjedzony” (ten tylko przy posiłku z przepisem). Przyciski mają `Button` `size: "fill"` (≥ 44 px, dzielą wiersz po równo) i ikony z `@sano/ui` (`SwapIcon`, `SkipIcon`, `CheckIcon`).
+  2. „Pomiń” i „Zjedzony” to przełączniki z `aria-pressed`. Klik na nieaktywnym wysyła stan docelowy (`SKIPPED` / `EATEN`), klik na aktywnym wysyła `PLANNED` (cofnięcie). Można przejść wprost zjedzony ↔ pominięty.
+  3. Formularz wysyła `PlanContext` (profil, data, `profileVersion`), `state` (wartość klikniętego przycisku) i ukryte `from` (stan widoczny na ekranie). W trakcie zapisu oba przyciski są wyłączone (`disabled={pending}`).
+  4. `changeMealStateAction` (`apps/web/src/features/day-plan/actions.ts`) sprawdza profil z ciasteczkiem i woła `getWebCore().day.changeState`.
+  5. `ChangeMealState.execute` (`packages/core/src/application/meal-planning/day-plan.ts`): zod (`changeMealStateInput`: `state` i `from` z `MEAL_STATES`), potem `changeDay` z funkcją zmiany:
+     - jeśli stan w bazie różni się i od `from`, i od `state`, rzuca `ConflictError` (zmiana z nieaktualnej karty mogłaby po cichu cofnąć cudzą zmianę). Stan równy docelowemu przechodzi (ponowienie, dwuklik);
+     - `plan.changeMealState(position, state, clock.today())`.
+  6. Domena (`DayPlan.changeMealState`, `packages/domain/src/meal-planning/day-plan.ts`): `EATEN` tylko gdy `canMarkEatenOn(date, today)` (`date <= today`, daty RRRR-MM-DD porównywane jak tekst) i posiłek ma przepis. `SKIPPED` i `PLANNED` zawsze. Wynik przechodzi przez `DayPlan.create`, który ma niezmiennik „zjedzony tylko z przepisem”.
+  7. Zapis jak w UC-W7 (pierwszy zapis tworzy dzień z szablonu), potem `refresh()`. Podsumowanie dnia przelicza spożyte i zaplanowane.
+- Alternatywy i błędy:
+  - Dzień przyszły: „Zjedzony” ma `aria-disabled` (nie `disabled`), więc dostaje fokus, a czytnik przeczyta podpowiedź przez `aria-describedby="eaten-hint"`. Klik blokuje `onClick` (`preventDefault`). Gdyby żądanie przeszło (np. bez JS), domena odrzuci: „Posiłek z przyszłego dnia nie może być jeszcze zjedzony”.
+  - Posiłek bez przepisu (spreparowane żądanie): „Najpierw wybierz przepis, potem oznacz „X” jako zjedzony”.
+  - Stan zmieniony w innej karcie: „Stan posiłku zmienił się w innej karcie. Odśwież stronę.”. Uwaga: `changeDay` łapie pierwszy `ConflictError` i ponawia, więc ten błąd pojawia się po drugim, identycznym sprawdzeniu.
+  - Zły `state`, `from`, `position` albo `date` (pola bez odpowiednika na ekranie): „Nie udało się zapisać zmiany. Odśwież stronę.” (`planActionError`).
+  - Inny profil w ciasteczku, zmieniony szablon przed pierwszym zapisem, konflikt wersji: jak w UC-W7.
+  - Komunikat błędu pokazuje się pod przyciskami (`role="alert"`).
+- Wynik: `MealSlot.state` = `PLANNED` / `EATEN` / `SKIPPED`. Zjedzony posiłek wlicza się do „spożyte” i „zaplanowane”, pominięty do żadnego.
+- Gdzie: `apps/web/src/features/day-plan/meal-card.tsx` → `meal-state-buttons.tsx#MealStateButtons` → `actions.ts#changeMealStateAction` → `ChangeMealState` (`packages/core/src/application/meal-planning/day-plan.ts`, wystawiony jako `day.changeState` w `meal-planning-module.ts#createDayPlanning`) → `DayPlan.changeMealState`, `canMarkEatenOn` → `PrismaDayPlanRepository.save`.
 
 ### Admin
 
@@ -392,6 +404,52 @@ Wspólny wzorzec błędów (`apps/*/src/features/forms/action-result.ts`, funkcj
 - Wynik: „Zapisano ustawienia.”. Nowy próg działa od razu w ostrzeżeniu produktu (po odczycie) i w podglądzie zamienników (po ponownym wczytaniu formularza).
 - Gdzie: `apps/admin/src/features/settings/*` → `packages/core/src/application/settings/settings-use-cases.ts` → `AppSettings` (`packages/domain/src/settings/app-settings.ts`) → `PrismaSettingsRepository`.
 
+### Proces deweloperski (poza aplikacją)
+
+#### UC-D1. Wydanie nowej wersji aplikacji web i/lub admin
+
+- Aktor: deweloper (z linii poleceń, nie ma ekranu). Cel: każda aplikacja ma własną wersję SemVer i changelog dla użytkownika, a numer widać w działającej aplikacji i w obrazie Dockera (po co: ADR 006, „Kontekst”).
+- Warunki wstępne: zmiana widoczna dla użytkownika jest w working tree; repo bez GitHuba (stąd Changesets, a nie release-please). Zależności zainstalowane (`@changesets/cli` 3.1.0 w `package.json`).
+- Scenariusz główny:
+  1. Razem ze zmianą: `pnpm changeset add --minor @sano/web -m "Lista zakupów z planu tygodnia."` (kilka aplikacji: `--minor @sano/web --patch @sano/admin`). Powstaje `.changeset/<losowa-nazwa>.md`: frontmatter `"@sano/web": minor` plus jedno zdanie po polsku. Plik można napisać ręcznie. Poziom: `minor` = nowa funkcja, `patch` = poprawka; do 1.0 bez `major` (`docs/conventions.md#wersje-i-changelog`).
+  2. Po `git add`, przed commitem: `pnpm release:status` (`changeset status --verbose`). Pokazuje, które aplikacje dostaną jaką wersję. Kod wyjścia 1 = `apps/*` zmieniły się względem `master` bez changesetu.
+  3. Wydanie: `pnpm release:version` (`changeset version`): podbija `version` w `apps/*/package.json`, dopisuje na górę `apps/*/CHANGELOG.md` i usuwa zużyte pliki z `.changeset/` (zostaje `config.json` i `README.md`).
+  4. Przegląd changelogu i commit `chore: release`.
+  5. `pnpm release:tag` (`changeset tag`): tagi git `@sano/web@X.Y.Z` i `@sano/admin@X.Y.Z` (działa, bo `privatePackages: { version: true, tag: true }`).
+  6. Wdrożenie: `pnpm docker:up` (`scripts/docker-up.sh`): czyta wersje z `package.json` obu aplikacji, eksportuje `WEB_VERSION` i `ADMIN_VERSION`, robi `docker compose up -d --build` (dodatkowe argumenty idą dalej, np. `pnpm docker:up web`). Compose przekazuje je jako `APP_VERSION` (`${WEB_VERSION:-unknown}`).
+- Scenariusze alternatywne i ograniczenia:
+  - **Zmiana bez wydania** (refaktor): `pnpm changeset add --empty`, żeby `release:status` przestał się upominać.
+  - **`release:status` nie widzi**: nowych plików przed `git add` (porównuje śledzone pliki z `master`), zmian tylko w `packages/*` (nie są wersjonowane) ani zmian już zacommitowanych na `master`. To przypomnienie, a nie gwarancja (ADR 006, „Konsekwencje”).
+  - **Changeset tylko z pakietem** (np. samo `"@sano/core": minor`): przechodzi bez błędu, ale niczego nie wydaje, bo `packages/*` są w `ignore` w `.changeset/config.json`. Zmiana w `core`, `domain` albo `ui` wymaga changesetu dla aplikacji, na które wpływa.
+  - **Changeset z aplikacją i pakietem w jednym pliku**: błąd w `release:status` i `release:version` (Changesets nie pozwala mieszać pakietów z `ignore` z wersjonowanymi). Dlatego zalecane jest `changeset add --minor @sano/web -m …`, które odrzuca nazwy z `packages/*`.
+  - **Zwykłe `docker compose up --build`** (bez skryptu): `APP_VERSION` = `unknown`, więc etykieta obrazu mówi `unknown`. Sama aplikacja nadal pokazuje właściwą wersję, bo bierze ją z `package.json` w `next build`, a nie z argumentu Dockera.
+  - **Niezgodność wersji w Dockerze**: gdy `APP_VERSION` jest inna niż `unknown` i różni się od `apps/<APP>/package.json`, build kończy się komunikatem „APP_VERSION=… nie zgadza się z apps/<APP>/package.json” (`Dockerfile`, etap `build`, po `next build`, żeby zmiana argumentu nie unieważniała cache buildu).
+  - **Stara wersja w `pnpm dev`**: `next.config.ts` jest czytany raz, więc po `release:version` działający dev pokazuje starą wersję do restartu.
+  - **Brak `APP_VERSION` w środowisku**: `APP_VERSION` w `app-version.ts` ma zapas `"dev"`; w praktyce `next.config.ts` zawsze ją ustawia (też w dev).
+  - Changelog ma angielskie nagłówki („Minor Changes”) i skrót commita przed zdaniem: domyślny generator Changesets, przyjęte świadomie.
+- Wynik: nowa `version` w `package.json` aplikacji, wpis w `CHANGELOG.md` (dziś oba na `0.1.0`: „Stan wyjściowy MVP…”), tag git, obraz z etykietami OCI `org.opencontainers.image.title=sano-<app>` i `org.opencontainers.image.version`.
+- Gdzie widać wersję:
+
+| Miejsce                    | Jak                                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------- |
+| Web, `/profil`, dół strony | „Sano v0.1.0”; dla czytnika ekranu „Sano wersja 0.1.0” (`sr-only` „wersja ”, „v” z `aria-hidden`) |
+| Admin, górny pasek         | „Sano, panel admina v0.1.0”, ta sama technika                                                     |
+| Obraz Dockera              | `docker inspect` → etykieta `org.opencontainers.image.version`                                    |
+| `CHANGELOG.md` i tag git   | `apps/web/CHANGELOG.md`, `apps/admin/CHANGELOG.md`; `@sano/web@X.Y.Z`                             |
+
+- Mapa funkcji na kod:
+
+| Funkcja                                                                                      | Gdzie                                                                                                                                 |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Skrypty `changeset`, `release:status`, `release:version`, `release:tag`, `docker:up`         | `package.json` (root)                                                                                                                 |
+| Konfiguracja: `baseBranch: master`, `ignore` pakietów, `privatePackages`, `format: prettier` | `.changeset/config.json`                                                                                                              |
+| Wersja z `package.json` do kodu                                                              | `apps/{web,admin}/next.config.ts`: `readFileSync(package.json)` → `env: { APP_VERSION: version }` (wartość wstawiana w czasie buildu) |
+| Odczyt w UI                                                                                  | `apps/{web,admin}/src/features/app-version/app-version.ts` (`APP_VERSION = process.env.APP_VERSION ?? "dev"`)                         |
+| Wyświetlenie                                                                                 | `apps/web/src/app/profil/page.tsx`, `apps/admin/src/app/layout.tsx`                                                                   |
+| Sprawdzenie zgodności i etykiety OCI                                                         | `Dockerfile` (`ARG APP_VERSION=unknown`, `RUN test …`, `LABEL`)                                                                       |
+| Przekazanie wersji do buildu                                                                 | `docker-compose.yml` (`args.APP_VERSION`), `scripts/docker-up.sh`                                                                     |
+| Zasady dla zespołu                                                                           | `docs/conventions.md#wersje-i-changelog`, `docs/decisions/006-app-versioning.md`                                                      |
+
 ## 5. Cykle życia (maszyny stanów)
 
 ### Produkt
@@ -443,20 +501,28 @@ stateDiagram-v2
 | Wybór do posiłku (`DayPlan.chooseRecipe`)  | nie             | tak, tylko z grupy posiłku | nie, ale zostaje w zapisanym dniu |
 | Kto widzi                                  | admin           | admin, web                 | admin, web pod adresem            |
 
-### Posiłek w planie dnia (domena, UI planowane)
+### Posiłek w planie dnia
 
 ```mermaid
 stateDiagram-v2
   [*] --> PLANNED: fromTemplate
-  PLANNED --> EATEN: changeMealState (z przepisem, dziś lub wstecz)
-  PLANNED --> SKIPPED: changeMealState
-  EATEN --> PLANNED: cofnięcie
-  SKIPPED --> PLANNED: cofnięcie albo chooseRecipe
-  EATEN --> SKIPPED: wprost
-  SKIPPED --> EATEN: wprost (z przepisem, dziś lub wstecz)
+  PLANNED --> EATEN: Zjedzony (z przepisem, dziś lub wstecz)
+  PLANNED --> SKIPPED: Pomiń
+  EATEN --> PLANNED: drugi klik Zjedzony (cofnięcie)
+  SKIPPED --> PLANNED: drugi klik Pomiń albo chooseRecipe
+  EATEN --> SKIPPED: Pomiń (wprost)
+  SKIPPED --> EATEN: Zjedzony (wprost, z przepisem, dziś lub wstecz)
 ```
 
-Kod: `packages/domain/src/meal-planning/day-plan.ts` (`changeMealState`, `chooseRecipe`, `canMarkEatenOn`). Przejście wprost zjedzony ↔ pominięty jest zamierzone: to reguła P1 z `tasks/todo.md` (zaakceptowana 2026-12-02), opisana też w `docs/architecture.md` („z cofnięciem”, stan „w toku”).
+| Operacja / skutek           | Zaplanowany (PLANNED)      | Zjedzony (EATEN)                  | Pominięty (SKIPPED)                  |
+| --------------------------- | -------------------------- | --------------------------------- | ------------------------------------ |
+| Wlicza się do „zaplanowane” | tak                        | tak                               | nie                                  |
+| Wlicza się do „spożyte”     | nie                        | tak                               | nie                                  |
+| Wybór / zmiana przepisu     | tak, stan bez zmian        | tak, zostaje zjedzony             | tak, wraca do zaplanowanego          |
+| Wygląd karty                | rozwinięta, makro widoczne | plakietka, makro w `<details>`    | plakietka, przekreślony, `<details>` |
+| Bez przepisu                | „Pomiń” dostępne           | niemożliwe (niezmiennik `create`) | „Pomiń” jako przełącznik             |
+
+Kod: `packages/domain/src/meal-planning/day-plan.ts` (`changeMealState`, `chooseRecipe`, `canMarkEatenOn`, `create`, `restore`). Odczyt z bazy (`DayPlan.restore`) zamienia zjedzony posiłek bez przepisu (przepis odpięty `SetNull` albo ręczny wpis) na zaplanowany, żeby jeden zły wiersz nie blokował zmian w całym dniu. Do bazy poprawka trafia przy następnym zapisie dnia, więc kolumna `MealSlot.state` nie jest źródłem prawdy dla posiłku bez przepisu (ADR 005, „Konsekwencje”).
 
 ## 6. Przeliczanie porcji i makro
 
@@ -469,7 +535,7 @@ Kod: `packages/domain/src/meal-planning/day-plan.ts` (`changeMealState`, `choose
 5. `totalNutrition` to suma makro **tylko składników**. Zamienniki są przeliczane, ale do sumy nie wchodzą.
 6. `nutritionPerServing = totalNutrition / porcje_docelowe`.
 
-Makro posiłku w planie dnia to `scaleRecipe(przepis, porcje_posiłku).totalNutrition` (`summarizeDay`, `packages/domain/src/meal-planning/day-summary.ts`). Suma dnia: `planned` bez pominiętych, `eaten` tylko zjedzone.
+Makro posiłku w planie dnia to `scaleRecipe(przepis, MEAL_SERVINGS).totalNutrition`, czyli zawsze 1 porcja (`summarizeDay`, `packages/domain/src/meal-planning/day-summary.ts`). Suma dnia: `planned` bez pominiętych, `eaten` tylko zjedzone. Liczba porcji z ekranu przepisu (`?porcje=N`) służy tylko do policzenia, ile składników przygotować, i nie trafia do planu.
 
 ### Przykład z seeda: „Bulgur z indykiem i cukinią” (bazowo 2 porcje) → 3 porcje
 
@@ -488,9 +554,25 @@ Makro posiłku w planie dnia to `scaleRecipe(przepis, porcje_posiłku).totalNutr
 Na ekranie po zaokrągleniu (`formatKcal`, `formatMacro`: liczby całkowite, Intl pl-PL):
 
 - strona przepisu, makro na porcję: **431 kcal, B 44 g, T 8 g, W 50 g**. Makro na porcję jest takie samo dla 2 i 3 porcji, bo i suma, i dzielnik rosną o ten sam mnożnik;
-- karta posiłku w planie przy 3 porcjach („dla 3 porcji”): **1293 kcal, B 131 g, T 24 g, W 151 g**;
-- jeśli to jedyny przepis dnia przy celu 2000 kcal: `compareWithKcalGoal(1292,7; 2000)` → `UNDER`, różnica −707,3. Komunikat: „Zostało 707 kcal do celu (64 %).” (procent zaokrąglony w dół, `formatPercent(…, "floor")`);
 - przy bazowych 2 porcjach kasza ma 120 g, czyli 0,667 szklanki, a ekran pokaże „0,5 x szklanka (120 g)”. `formatMeasure` zaokrągla do 0,5 i nie schodzi poniżej 0,5. Gramy w nawiasie są zawsze dokładne. To świadomy kompromis zapisany w `tasks/todo.md`, sekcja „Ryzyka” zadania „szczegóły przepisu”.
+
+### Ten sam przepis w planie dnia (1 porcja)
+
+Karta posiłku zawsze liczy 1 porcję, więc `ratio = 1 / 2 = 0,5` (link z karty: `/przepisy/<id>?porcje=1`):
+
+| Wiersz                      | Gramy | Na ekranie przepisu     | kcal        | B        | T        | W         |
+| --------------------------- | ----- | ----------------------- | ----------- | -------- | -------- | --------- |
+| Filet z indyka              | 150   | „150 g”                 | 156         | 34,5     | 1,8      | 0         |
+| Kasza bulgur                | 60    | „0,5 x szklanka (60 g)” | 205,2       | 7,2      | 0,78     | 45,6      |
+| Cukinia                     | 150   | „0,5 x sztuka (150 g)”  | 25,5        | 1,8      | 0,45     | 4,65      |
+| Oliwa z oliwek              | 5     | „1 x łyżeczka (5 g)”    | 44,2        | 0        | 5        | 0         |
+| ↳ zamiennik: Olej rzepakowy | 5     | „1 x łyżeczka (5 g)”    | (poza sumą) |          |          |           |
+| **Posiłek (1 porcja)**      |       |                         | **430,9**   | **43,5** | **8,03** | **50,25** |
+
+- Karta posiłku: **431 kcal** w linii z nazwą, pod spodem `MacroFacts`: Białko 44 g, Tłuszcze 8 g, Węgle 50 g.
+- Bulgur jako jedyny przepis dnia, cel 2000 kcal, posiłek zaplanowany: `plannedVsGoal = compareWithKcalGoal(430,9; 2000)` → `UNDER`, różnica −1569,1, `ratio` 0,215. Podsumowanie: „0 kcal spożyte”, „cel 2000 kcal”, „Zaplanowane 431 kcal. Zostało 1569 kcal do celu (21%).” (procent w dół, `formatPercent(…, "floor")`).
+- Po kliknięciu „Zjedzony”: `eaten` = 430,9, więc „431 kcal spożyte”, a wiersz „Spożyte” w tabeli makro: 431 kcal, 44 g, 8 g, 50 g. Zaplanowane bez zmian, bo zjedzony też jest zaplanowany.
+- Po kliknięciu „Pomiń”: oba wiersze 0 kcal, komunikat „Zostało 2000 kcal do celu (0%).”.
 
 ### Gdzie są zaokrąglenia i dlaczego tylko w `@sano/core/format`
 
@@ -515,35 +597,38 @@ Zasada warstw:
 
 Niektóre reguły są celowo powtórzone w zod i w domenie (komentarze w `recipe-input.ts`, `product-input.ts`, `profile-input.ts`).
 
-| Obiekt / pole                 | Reguła                                                             | Komunikat (przykład)                                                                                                      | Typ     | Miejsce w kodzie                                                               |
-| ----------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------ |
-| Product.name                  | 1–100 znaków, unikalna bez wielkości liter                         | „Podaj nazwę produktu”, „Produkt „X” już istnieje”                                                                        | blokada | `product-input.ts`, `Product` `validDetails`, `save-product.ts#assertNameFree` |
-| Product kcal / makro na 100 g | kcal ≤ 900, każde makro ≤ 100, suma makro ≤ 100                    | „Kalorie na 100 g nie mogą przekroczyć 900”, „Suma białka, tłuszczów i węglowodanów nie może przekroczyć 100 g na 100 g”  | blokada | `product.ts#assertPlausiblePer100g`                                            |
-| Product.measures              | waga > 0, miara ze słownika raz, unikalne id                       | „Miara „X” musi mieć dodatnią wagę”, „Miara „X” jest podana dwa razy”                                                     | blokada | `product.ts#validMeasures`, `product-input.ts`                                 |
-| Product.status                | edycja tylko szkicu, przejścia tylko do przodu                     | „Nie można edytować produktu „X”: nie jest szkicem”                                                                       | blokada | `Product.update/publish/archive`                                               |
-| MeasureUnit.name              | 1–50 znaków, unikalna; usunięcie tylko nieużywanej                 | „Nie można usunąć miary „X”: używa jej 2 produkty”                                                                        | blokada | `measure-unit.ts`, `measure-units.ts`                                          |
-| RecipeGroup.name              | 1–50 znaków, unikalna                                              | „Grupa „X” już istnieje”                                                                                                  | blokada | `recipe-group.ts`, `recipe-groups.ts`                                          |
-| RecipeGroup usunięcie         | żaden przepis bez grupy, żaden szablon profilu jej nie używa       | „Nie można usunąć grupy „X”: …”                                                                                           | blokada | `PrismaRecipeGroupRepository.deleteIfUnused`, `DeleteRecipeGroup`              |
-| Recipe.name                   | 1–100 znaków (bez unikalności)                                     | „Nazwa przepisu nie może być pusta”                                                                                       | blokada | `recipe.ts#validDetails`                                                       |
-| Recipe.groupIds               | ≥ 1, bez powtórzeń, istnieją w bazie                               | „Przepis musi należeć do co najmniej jednej grupy”, „Wybrana grupa nie istnieje (mogła zostać usunięta). Odśwież stronę.” | blokada | `recipe.ts`, `save-recipe.ts#assertGroupsExist`                                |
-| Recipe czasy                  | całkowite 0–1440, łączny ≥ przygotowania                           | „Czas łączny nie może być krótszy niż czas przygotowania”                                                                 | blokada | `recipe.ts#assertMinutes`, `recipe-input.ts`                                   |
-| Recipe.baseServings           | całkowite 1–20                                                     | „Porcje: od 1 do 20”                                                                                                      | blokada | `recipe-input.ts`, `Servings.of`                                               |
-| Recipe kroki / wskazówki      | niepuste, ≤ 1000 znaków, ≤ 30 wierszy                              | „Krok 2 nie może być pusty”                                                                                               | blokada | `recipe.ts#nonEmptyLines`, `recipe-input.ts`                                   |
-| Składnik                      | gramy > 0 (≤ 10 000), produkt raz w przepisie, ≤ 50 składników     | „Składnik 3: ten sam produkt nie może wystąpić w przepisie dwa razy”                                                      | blokada | `recipe.ts#validIngredients`, `recipe-input.ts`                                |
-| Zamiennik                     | gramy > 0, inny niż składnik, raz przy składniku, ≤ 10             | „Składnik 1, zamiennik 1: składnik nie może być zamiennikiem samego siebie”                                               | blokada | `recipe.ts#validIngredients`                                                   |
-| Produkt w przepisie           | nowy wiersz tylko z opublikowanym produktem; miara z tego produktu | „Produkt „X” jest zarchiwizowany: nie można go dodać do przepisu”                                                         | blokada | `recipe-products.ts#checkRecipeProducts`                                       |
-| Publikacja przepisu           | ≥ 1 składnik, ≥ 1 krok, wszystkie produkty opublikowane            | „Nie można opublikować przepisu „X”: …”                                                                                   | blokada | `recipe.ts#publicationIssues`, `recipe-products.ts#recipePublicationIssues`    |
-| Profile.name                  | 1–40 znaków, unikalna bez wielkości liter                          | „Profil „X” już istnieje”                                                                                                 | blokada | `profile.ts`, `profiles.ts#assertNameFree`                                     |
-| Profile.dailyKcalGoal         | całkowite 800–6000                                                 | „Cel kcal: od 800 do 6000”                                                                                                | blokada | `profile-input.ts`, `profile.ts`                                               |
-| Szablon posiłków              | 1–8 posiłków, nazwa 1–40, grupa wymagana i istniejąca              | „Posiłek 2: wybierz grupę przepisów”                                                                                      | blokada | `profile.ts#validDetails`, `profiles.ts#assertGroupsExist`                     |
-| MealTime                      | ANY bez godzin, AT z godziną, RANGE z od < do, 0:00–23:59          | „Koniec przedziału musi być później niż początek”                                                                         | blokada | `meal-time.ts`, `profile-input.ts`                                             |
-| DayPlan                       | data RRRR-MM-DD, 1–8 posiłków, pozycje 1..N, znany stan            | „Posiłki muszą mieć kolejne pozycje od 1”                                                                                 | blokada | `day-plan.ts#create`                                                           |
-| Data planu                    | 1900-01-01 … 2999-12-31                                            | „Data poza zakresem planu”                                                                                                | blokada | `calendar.ts#isPlanDate`, `day-plan.ts` (core) `planDate`                      |
-| Wybór przepisu                | opublikowany i z grupy posiłku                                     | „Przepisu „X” nie można wybrać: nie należy do grupy posiłku „Y””                                                          | blokada | `DayPlan.chooseRecipe`                                                         |
-| Porcje posiłku                | 1–20, tylko z przepisem                                            | „Najpierw wybierz przepis, potem porcje”                                                                                  | blokada | `DayPlan.changeServings`, `changeMealServingsInput`                            |
-| Stan posiłku (domena)         | EATEN tylko z przepisem i nie w przyszłości                        | „Posiłek z przyszłego dnia nie może być jeszcze zjedzony”                                                                 | blokada | `DayPlan.changeMealState`, `canMarkEatenOn`                                    |
-| Ustawienia                    | całkowite 0–100%                                                   | „Próg: od 0 do 100%”                                                                                                      | blokada | `settings-use-cases.ts`, `AppSettings.of`                                      |
-| Równoległy zapis              | wersja / status niezmienione od odczytu                            | „… zmienił się w międzyczasie … Odśwież stronę.”                                                                          | blokada | repozytoria Prisma, `ConflictError`                                            |
+| Obiekt / pole                   | Reguła                                                                                         | Komunikat (przykład)                                                                                                      | Typ                               | Miejsce w kodzie                                                               |
+| ------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------ |
+| Product.name                    | 1–100 znaków, unikalna bez wielkości liter                                                     | „Podaj nazwę produktu”, „Produkt „X” już istnieje”                                                                        | blokada                           | `product-input.ts`, `Product` `validDetails`, `save-product.ts#assertNameFree` |
+| Product kcal / makro na 100 g   | kcal ≤ 900, każde makro ≤ 100, suma makro ≤ 100                                                | „Kalorie na 100 g nie mogą przekroczyć 900”, „Suma białka, tłuszczów i węglowodanów nie może przekroczyć 100 g na 100 g”  | blokada                           | `product.ts#assertPlausiblePer100g`                                            |
+| Product.measures                | waga > 0, miara ze słownika raz, unikalne id                                                   | „Miara „X” musi mieć dodatnią wagę”, „Miara „X” jest podana dwa razy”                                                     | blokada                           | `product.ts#validMeasures`, `product-input.ts`                                 |
+| Product.status                  | edycja tylko szkicu, przejścia tylko do przodu                                                 | „Nie można edytować produktu „X”: nie jest szkicem”                                                                       | blokada                           | `Product.update/publish/archive`                                               |
+| MeasureUnit.name                | 1–50 znaków, unikalna; usunięcie tylko nieużywanej                                             | „Nie można usunąć miary „X”: używa jej 2 produkty”                                                                        | blokada                           | `measure-unit.ts`, `measure-units.ts`                                          |
+| RecipeGroup.name                | 1–50 znaków, unikalna                                                                          | „Grupa „X” już istnieje”                                                                                                  | blokada                           | `recipe-group.ts`, `recipe-groups.ts`                                          |
+| RecipeGroup usunięcie           | żaden przepis bez grupy, żaden szablon profilu jej nie używa                                   | „Nie można usunąć grupy „X”: …”                                                                                           | blokada                           | `PrismaRecipeGroupRepository.deleteIfUnused`, `DeleteRecipeGroup`              |
+| Recipe.name                     | 1–100 znaków (bez unikalności)                                                                 | „Nazwa przepisu nie może być pusta”                                                                                       | blokada                           | `recipe.ts#validDetails`                                                       |
+| Recipe.groupIds                 | ≥ 1, bez powtórzeń, istnieją w bazie                                                           | „Przepis musi należeć do co najmniej jednej grupy”, „Wybrana grupa nie istnieje (mogła zostać usunięta). Odśwież stronę.” | blokada                           | `recipe.ts`, `save-recipe.ts#assertGroupsExist`                                |
+| Recipe czasy                    | całkowite 0–1440, łączny ≥ przygotowania                                                       | „Czas łączny nie może być krótszy niż czas przygotowania”                                                                 | blokada                           | `recipe.ts#assertMinutes`, `recipe-input.ts`                                   |
+| Recipe.baseServings             | całkowite 1–20                                                                                 | „Porcje: od 1 do 20”                                                                                                      | blokada                           | `recipe-input.ts`, `Servings.of`                                               |
+| Recipe kroki / wskazówki        | niepuste, ≤ 1000 znaków, ≤ 30 wierszy                                                          | „Krok 2 nie może być pusty”                                                                                               | blokada                           | `recipe.ts#nonEmptyLines`, `recipe-input.ts`                                   |
+| Składnik                        | gramy > 0 (≤ 10 000), produkt raz w przepisie, ≤ 50 składników                                 | „Składnik 3: ten sam produkt nie może wystąpić w przepisie dwa razy”                                                      | blokada                           | `recipe.ts#validIngredients`, `recipe-input.ts`                                |
+| Zamiennik                       | gramy > 0, inny niż składnik, raz przy składniku, ≤ 10                                         | „Składnik 1, zamiennik 1: składnik nie może być zamiennikiem samego siebie”                                               | blokada                           | `recipe.ts#validIngredients`                                                   |
+| Produkt w przepisie             | nowy wiersz tylko z opublikowanym produktem; miara z tego produktu                             | „Produkt „X” jest zarchiwizowany: nie można go dodać do przepisu”                                                         | blokada                           | `recipe-products.ts#checkRecipeProducts`                                       |
+| Publikacja przepisu             | ≥ 1 składnik, ≥ 1 krok, wszystkie produkty opublikowane                                        | „Nie można opublikować przepisu „X”: …”                                                                                   | blokada                           | `recipe.ts#publicationIssues`, `recipe-products.ts#recipePublicationIssues`    |
+| Profile.name                    | 1–40 znaków, unikalna bez wielkości liter                                                      | „Profil „X” już istnieje”                                                                                                 | blokada                           | `profile.ts`, `profiles.ts#assertNameFree`                                     |
+| Profile.dailyKcalGoal           | całkowite 800–6000                                                                             | „Cel kcal: od 800 do 6000”                                                                                                | blokada                           | `profile-input.ts`, `profile.ts`                                               |
+| Szablon posiłków                | 1–8 posiłków, nazwa 1–40, grupa wymagana i istniejąca                                          | „Posiłek 2: wybierz grupę przepisów”                                                                                      | blokada                           | `profile.ts#validDetails`, `profiles.ts#assertGroupsExist`                     |
+| MealTime                        | ANY bez godzin, AT z godziną, RANGE z od < do, 0:00–23:59                                      | „Koniec przedziału musi być później niż początek”                                                                         | blokada                           | `meal-time.ts`, `profile-input.ts`                                             |
+| DayPlan                         | data RRRR-MM-DD, 1–8 posiłków, pozycje 1..N, znany stan                                        | „Posiłki muszą mieć kolejne pozycje od 1”                                                                                 | blokada                           | `day-plan.ts#create`                                                           |
+| Data planu                      | 1900-01-01 … 2999-12-31                                                                        | „Data poza zakresem planu”                                                                                                | blokada                           | `calendar.ts#isPlanDate`, `day-plan.ts` (core) `planDate`                      |
+| Wybór przepisu                  | opublikowany i z grupy posiłku                                                                 | „Przepisu „X” nie można wybrać: nie należy do grupy posiłku „Y””                                                          | blokada                           | `DayPlan.chooseRecipe`                                                         |
+| Stan posiłku: wejście           | `state` i `from` z `MEAL_STATES`, `position` 1–8                                               | „Nie udało się zapisać zmiany. Odśwież stronę.”                                                                           | blokada                           | `changeMealStateInput`, `actions.ts#planActionError`                           |
+| Stan posiłku: zjedzony          | EATEN tylko z przepisem i tylko dziś albo wstecz                                               | „Posiłek z przyszłego dnia nie może być jeszcze zjedzony”, „Najpierw wybierz przepis, potem oznacz „X” jako zjedzony”     | blokada                           | `DayPlan.changeMealState`, `canMarkEatenOn`                                    |
+| DayPlan: niezmiennik stanu      | zjedzony posiłek musi mieć przepis (przy zapisie); odczyt zamienia taki posiłek na zaplanowany | „Posiłek „X” bez przepisu nie może być zjedzony”                                                                          | blokada (zapis), naprawa (odczyt) | `DayPlan.create`, `DayPlan.restore`                                            |
+| Stan posiłku: równoległa zmiana | stan w bazie równy `from` albo docelowemu                                                      | „Stan posiłku zmienił się w innej karcie. Odśwież stronę.”                                                                | blokada                           | `ChangeMealState.execute`                                                      |
+| Porcje posiłku w planie         | brak: zawsze 1 porcja (`MEAL_SERVINGS`)                                                        | –                                                                                                                         | –                                 | `day-summary.ts`                                                               |
+| Ustawienia                      | całkowite 0–100%                                                                               | „Próg: od 0 do 100%”                                                                                                      | blokada                           | `settings-use-cases.ts`, `AppSettings.of`                                      |
+| Równoległy zapis                | wersja / status niezmienione od odczytu                                                        | „… zmienił się w międzyczasie … Odśwież stronę.”                                                                          | blokada                           | repozytoria Prisma, `ConflictError`                                            |
 
 ### Ostrzeżenia kcal (nie blokują zapisu)
 
@@ -596,8 +681,7 @@ erDiagram
   }
   MealSlot {
     int position
-    int servings
-    enum state
+    enum state "PLANNED / EATEN / SKIPPED"
   }
   AppSetting {
     string key PK
@@ -607,14 +691,14 @@ erDiagram
 
 Agregaty (granice spójności) i ich mapowanie:
 
-| Agregat (domena)             | Tabele                                                                    | Zapis                                                                                                        |
-| ---------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `Product`                    | `Product`, `HouseholdMeasure`                                             | Transakcja. Miary po id (`upsert`), bo przepisy wskazują `measureId`                                         |
-| `MeasureUnit`, `RecipeGroup` | `MeasureUnit`, `RecipeGroup`                                              | Pojedyncze wiersze. Usunięcie grupy w transakcji z `FOR UPDATE`                                              |
-| `Recipe`                     | `Recipe`, `RecipeGroupMember`, `RecipeIngredient`, `IngredientSubstitute` | Transakcja, dzieci zastępowane w całości                                                                     |
-| `Profile`                    | `Profile`, `ProfileMeal`                                                  | Szablon zastępowany w całości, wersja = `updatedAt`                                                          |
-| `DayPlan`                    | `DayPlan`, `MealSlot`                                                     | Utworzenie albo aktualizacja posiłków po id z kontrolą wersji                                                |
-| `AppSettings`                | `AppSetting` (klucz–wartość)                                              | Upsert kluczy w transakcji. Brak wiersza = wartość domyślna z kodu, więc nowe ustawienie nie wymaga migracji |
+| Agregat (domena)             | Tabele                                                                    | Zapis                                                                                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Product`                    | `Product`, `HouseholdMeasure`                                             | Transakcja. Miary po id (`upsert`), bo przepisy wskazują `measureId`                                                                          |
+| `MeasureUnit`, `RecipeGroup` | `MeasureUnit`, `RecipeGroup`                                              | Pojedyncze wiersze. Usunięcie grupy w transakcji z `FOR UPDATE`                                                                               |
+| `Recipe`                     | `Recipe`, `RecipeGroupMember`, `RecipeIngredient`, `IngredientSubstitute` | Transakcja, dzieci zastępowane w całości                                                                                                      |
+| `Profile`                    | `Profile`, `ProfileMeal`                                                  | Szablon zastępowany w całości, wersja = `updatedAt`                                                                                           |
+| `DayPlan`                    | `DayPlan`, `MealSlot`                                                     | Utworzenie albo aktualizacja posiłków po id z kontrolą wersji. Zapisywane pola posiłku: `recipeId`, `state` (bez porcji, posiłek to 1 porcja) |
+| `AppSettings`                | `AppSetting` (klucz–wartość)                                              | Upsert kluczy w transakcji. Brak wiersza = wartość domyślna z kodu, więc nowe ustawienie nie wymaga migracji                                  |
 
 Zapis przepisu (`PrismaRecipeRepository.save`):
 
@@ -631,6 +715,7 @@ Inne ważne decyzje w schemacie (`packages/db/prisma/schema.prisma`):
 - `RecipeIngredient.productId` i `IngredientSubstitute.productId`: `onDelete: Restrict`. Produktu użytego w przepisie nie da się usunąć.
 - `MealSlot.recipeId` i `MealSlot.groupId`: `SetNull`. Zapisany dzień nie blokuje słownika.
 - `ProfileMeal.groupId`: `Restrict`. Szablon blokuje usunięcie grupy.
+- `MealSlot` nie ma kolumny porcji: usunęła ją migracja `20261202120000_drop_meal_slot_servings` (`ALTER TABLE "MealSlot" DROP COLUMN "servings"`). Zapisane wcześniej dni z porcjami > 1 liczą się od tej migracji jako 1 porcja, także w „spożyte” (ADR 005, „Konsekwencje”: przed `migrate deploy` z prawdziwymi danymi `pg_dump`).
 - `DayPlan @@unique([profileId, date])`. Drugi `create` tego samego dnia daje `P2002`, który zamienia się w `ConflictError` i jedno ponowienie w `changeDay`.
 
 ## 9. Przepływ żądania od kliknięcia do bazy
@@ -681,20 +766,21 @@ Kroki słownie:
 
 ## 10. Wymagania niefunkcjonalne
 
-| Wymaganie                                   | Jak zrealizowane w kodzie                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mobile-first                                | Web: kolumna `max-w-md`, dolny pasek zakładek z marginesem `safe-area-inset-bottom` (`apps/web/src/app/layout.tsx`), cele dotyku ≥ 44 px (`Button` `md` / `icon`), pasek tygodnia z komórkami ≥ 44 px przy 360 px. Admin: desktop-first, gęstszy                                                                                                                                                |
-| PWA i offline                               | (planowane) Brak manifestu i service workera (`apps/web/public` jest pusty). ADR 002 wymaga HTTPS przez reverse proxy                                                                                                                                                                                                                                                                           |
-| Działanie bez JS                            | Licznik porcji przepisu to linki, wyszukiwarki to formularze GET (`next/form`), wybór dnia i porcje to `<form action>`, zamienniki to natywny `<details>`                                                                                                                                                                                                                                       |
-| Dostęp do bazy tylko na serwerze            | `@sano/core`, `/web` i `/admin` mają `import "server-only"`. W kliencie dostępne są tylko `@sano/core/format` i `@sano/core/preview`. Aplikacje nie importują `@sano/db` (ESLint)                                                                                                                                                                                                               |
-| Cache Components, Suspense i `connection()` | `cacheComponents: true` w `apps/*/next.config.ts`. Komponenty czytające bazę są w `<Suspense>` ze szkieletem (`role="status"`, „Wczytywanie…”) i wołają `await connection()` bezpośrednio albo przez `loadCurrentProfile` / `loadRecipe`. Dzięki temu `next build` nie łączy się z bazą, a repozytoria są leniwe (`sharedRepositories`). `params` i `searchParams` są czytane wewnątrz Suspense |
-| Wdrożenie                                   | `docker-compose.yml`: `postgres:18-alpine` (port tylko `127.0.0.1:7432`), jednorazowy `migrate` (`prisma migrate deploy`), `web` (7410) i `admin` (7411) startują po `service_completed_successfully`. Jeden `Dockerfile` z argumentem `APP`. `APP_TIME_ZONE` domyślnie `Europe/Warsaw`                                                                                                         |
-| Bezpieczeństwo                              | Tylko VPN (ADR 002). Ciasteczka `httpOnly`, `SameSite=Lax`, bez `secure` (HTTP w VPN). Reguły w domenie, bo Server Actions to publiczne endpointy                                                                                                                                                                                                                                               |
-| Współbieżność                               | Optymistyczna kontrola wersji (`updatedAt`) albo statusu w repozytoriach. Jedno automatyczne ponowienie dla zmian bezwzględnych w planie dnia                                                                                                                                                                                                                                                   |
-| Strefa czasu                                | „Dziś” z portu `Clock` (`zonedClock`, `packages/core/src/application/meal-planning/clock.ts`), a nie z `new Date()` w use case'ach                                                                                                                                                                                                                                                              |
-| Testy                                       | Brak testów automatycznych w MVP (ADR 001, `docs/conventions.md`). Weryfikacja skryptami `.mts` w scratchpadzie i przez Playwright. Po MVP: Vitest, zaczynając od `packages/domain`                                                                                                                                                                                                             |
-| Granice modułów                             | ESLint w aplikacjach (`no-restricted-imports`, `no-restricted-syntax` dla `import()`), pole `exports` w pakiecie core, typy fasad (`WebCore` nie ma operacji admina). Lint kierunku zależności wewnątrz core i domain jest (planowany) (`tasks/todo.md`)                                                                                                                                        |
-| Dostępność i język                          | UI po polsku, `<main id={MAIN_CONTENT_ID}>`, `SkipLink`, `aria-current`, `<output>` dla liczby porcji, nazwy przycisków z kontekstem („Śniadanie: więcej porcji”)                                                                                                                                                                                                                               |
+| Wymaganie                                   | Jak zrealizowane w kodzie                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mobile-first                                | Web: kolumna `max-w-md`, dolny pasek zakładek z marginesem `safe-area-inset-bottom` (`apps/web/src/app/layout.tsx`), cele dotyku ≥ 44 px (`Button` `md` / `icon` / `fill`; `fill` dzieli wiersz po równo, żeby „Zmień / Pomiń / Zjedzony” z ikonami zmieściły się w 390 px), pasek tygodnia z komórkami ≥ 44 px przy 360 px. Admin: desktop-first, gęstszy                                                                                                                                           |
+| PWA i offline                               | (planowane) Brak manifestu i service workera (`apps/web/public` jest pusty). ADR 002 wymaga HTTPS przez reverse proxy                                                                                                                                                                                                                                                                                                                                                                                |
+| Działanie bez JS                            | Licznik porcji przepisu to linki, wyszukiwarki to formularze GET (`next/form`), wybór dnia i stany posiłku to `<form action>` (przycisk wysyła `name="state"` z wartością docelową), zamienniki to natywny `<details>`                                                                                                                                                                                                                                                                               |
+| Dostęp do bazy tylko na serwerze            | `@sano/core`, `/web` i `/admin` mają `import "server-only"`. W kliencie dostępne są tylko `@sano/core/format` i `@sano/core/preview`. Aplikacje nie importują `@sano/db` (ESLint)                                                                                                                                                                                                                                                                                                                    |
+| Cache Components, Suspense i `connection()` | `cacheComponents: true` w `apps/*/next.config.ts`. Komponenty czytające bazę są w `<Suspense>` ze szkieletem (`role="status"`, „Wczytywanie…”) i wołają `await connection()` bezpośrednio albo przez `loadCurrentProfile` / `loadRecipe`. Dzięki temu `next build` nie łączy się z bazą, a repozytoria są leniwe (`sharedRepositories`). `params` i `searchParams` są czytane wewnątrz Suspense                                                                                                      |
+| Wdrożenie                                   | `docker-compose.yml`: `postgres:18-alpine` (port tylko `127.0.0.1:7432`), jednorazowy `migrate` (`prisma migrate deploy`), `web` (7410) i `admin` (7411) startują po `service_completed_successfully`. Jeden `Dockerfile` z argumentem `APP`. `APP_TIME_ZONE` domyślnie `Europe/Warsaw`                                                                                                                                                                                                              |
+| Wersjonowanie i identyfikacja wdrożenia     | Osobna wersja SemVer na aplikację (Changesets, ADR 006), wersja wpisana do kodu w czasie buildu (`env.APP_VERSION`), widoczna w UI i w etykiecie obrazu; Dockerfile przerywa build przy niezgodności z `package.json`. Szczegóły i ograniczenia: UC-D1                                                                                                                                                                                                                                               |
+| Bezpieczeństwo                              | Tylko VPN (ADR 002). Ciasteczka `httpOnly`, `SameSite=Lax`, bez `secure` (HTTP w VPN). Reguły w domenie, bo Server Actions to publiczne endpointy                                                                                                                                                                                                                                                                                                                                                    |
+| Współbieżność                               | Optymistyczna kontrola wersji (`updatedAt`) albo statusu w repozytoriach. Jedno automatyczne ponowienie dla zmian bezwzględnych w planie dnia                                                                                                                                                                                                                                                                                                                                                        |
+| Strefa czasu                                | „Dziś” z portu `Clock` (`zonedClock`, `packages/core/src/application/meal-planning/clock.ts`), a nie z `new Date()` w use case'ach                                                                                                                                                                                                                                                                                                                                                                   |
+| Testy                                       | Brak testów automatycznych w MVP (ADR 001, `docs/conventions.md`). Weryfikacja skryptami `.mts` w scratchpadzie i przez Playwright. Po MVP: Vitest, zaczynając od `packages/domain`                                                                                                                                                                                                                                                                                                                  |
+| Granice modułów                             | ESLint w aplikacjach (`no-restricted-imports`, `no-restricted-syntax` dla `import()`), pole `exports` w pakiecie core, typy fasad (`WebCore` nie ma operacji admina). Lint kierunku zależności wewnątrz core i domain jest (planowany) (`tasks/todo.md`)                                                                                                                                                                                                                                             |
+| Dostępność i język                          | UI po polsku, `<main id={MAIN_CONTENT_ID}>`, `SkipLink`, `aria-current`, `<output>` dla liczby porcji na ekranie przepisu, nazwy przycisków z kontekstem („Śniadanie: zjedzony”, „Śniadanie: zmień przepis”), przełączniki stanu z `aria-pressed`, zablokowany „Zjedzony” z `aria-disabled` i jedną podpowiedzią na dzień (`aria-describedby`), tabela makro dnia z `th scope`, pasek celu `aria-hidden` (liczby są w tekście), pominięty posiłek w kolorze `muted` bez `opacity` (kontrast ≥ 4,5:1) |
 
 ## 11. Pytania techniczne z odpowiedziami
 
@@ -708,7 +794,7 @@ Kroki słownie:
    Na trzech poziomach. Formularz ma `noValidate`, więc komunikaty przychodzą tylko z serwera. Zod w use case'ie sprawdza kształt i zakres, żeby błąd trafił do pola. Domena przez `invariant` w fabrykach `create` sprawdza niezmienniki. Server Action to publiczny `POST`, więc walidacja w UI niczego nie gwarantuje. Przykład: reguła grupy posiłku jest w `DayPlan.chooseRecipe`, bo spreparowane żądanie ominęłoby listę na ekranie (`tasks/lessons.md`, sekcja UI).
 
 4. **Jak radzisz sobie z równoległą edycją?**
-   Optymistycznie. Agregat ma `version` (z `updatedAt`), a repozytorium robi `updateMany where { id, updatedAt: version }` i przy `count === 0` rzuca `ConflictError` z prośbą o odświeżenie (`prisma-recipe-repository.ts`, `prisma-day-plan-repository.ts`, `prisma-profile-repository.ts`). Produkt i zmiany statusu sprawdzają status, żeby równoległy zapis nie cofnął publikacji. Plan dnia ponawia konflikt raz (`changeDay`), bo jego zmiany są bezwzględne („3 porcje”), a nie przyrostowe.
+   Optymistycznie. Agregat ma `version` (z `updatedAt`), a repozytorium robi `updateMany where { id, updatedAt: version }` i przy `count === 0` rzuca `ConflictError` z prośbą o odświeżenie (`prisma-recipe-repository.ts`, `prisma-day-plan-repository.ts`, `prisma-profile-repository.ts`). Produkt i zmiany statusu sprawdzają status, żeby równoległy zapis nie cofnął publikacji. Plan dnia ponawia konflikt raz (`changeDay`), bo jego zmiany są bezwzględne („przepis X”, „stan EATEN”), a nie przyrostowe. Zmiana stanu posiłku dodatkowo odsyła stan z ekranu (`from`): jeśli w bazie jest inny niż widoczny i niż docelowy, użytkownik dostaje „odśwież”, bo inaczej przełącznik z nieaktualnej karty mógłby cofnąć cudzą zmianę (`ChangeMealState`).
 
 5. **Dlaczego bez testów?**
    To świadoma decyzja MVP (ADR 001): priorytetem było szybkie sprawdzenie przepływu z użytkownikiem. Zamiast testów każdy krok przechodził weryfikację skryptami (np. `meal-state-domain.mts` 33/33 w `tasks/todo.md`) i przez Playwright na 390 px. Domena jest czysta, więc pierwsze testy w Vitest (przykłady liczbowe przeliczeń) dojdą bez przebudowy. `docs/architecture.md` („Miejsca wrażliwe”) mówi wprost, że zmiany przeliczeń wymagają testów.
@@ -723,7 +809,7 @@ Kroki słownie:
    To decyzja użytkownika (ADR 005 pkt 4). Wybrany dzień jest w ciasteczku sesyjnym `data@dzieńWyboru`. `ResolveDay` uznaje go tylko w dniu wyboru, bo na telefonie ciasteczko sesyjne żyje tygodniami i aplikacja otwierałaby się na „wczoraj”. Żeby zmiana nie trafiła w inny dzień niż widoczny, formularze odsyłają `PlanContext` (`apps/web/src/features/day-plan/plan-context.tsx`).
 
 9. **Kiedy powstaje plan dnia w bazie?**
-   Przy pierwszej zmianie, a nie przy odczycie. `GetDayPlan` zwraca podgląd z szablonu (`DayPlan.fromTemplate`, `saved: false`). Pierwszy `chooseRecipe` albo `changeServings` zapisuje dzień z posiłkami. Jeśli szablon zmienił się od wyświetlenia, zmiana jest odrzucana, bo „posiłek 2” mógłby być już czymś innym.
+   Przy pierwszej zmianie, a nie przy odczycie. `GetDayPlan` zwraca podgląd z szablonu (`DayPlan.fromTemplate`, `saved: false`). Pierwszy `chooseRecipe` albo `changeState` (np. „Pomiń” w pustym dniu) zapisuje dzień z posiłkami. Jeśli szablon zmienił się od wyświetlenia, zmiana jest odrzucana, bo „posiłek 2” mógłby być już czymś innym.
 
 10. **Co się dzieje z zapisanymi dniami po zmianie szablonu albo usunięciu grupy?**
     Nic się nie przepisuje. `MealSlot` ma kopię nazwy, pory i grupy. Usunięcie grupy zostawia w dniu `groupId = null` (`SetNull`), a taki posiłek nie przyjmie nowego przepisu. Usunięcia grupy używanej w szablonie blokuje `deleteIfUnused`.
@@ -749,10 +835,13 @@ Kroki słownie:
 17. **Jak zapewniasz, że usunięcie grupy nie zostawi przepisu bez grupy przy dwóch równoległych usunięciach?**
     `deleteIfUnused` blokuje wiersze przepisów tej grupy (`SELECT … FOR UPDATE`, w stałej kolejności, bez zakleszczeń), sprawdza sieroty i szablony, a potem usuwa. Wszystko w jednej transakcji (`prisma-recipe-group-repository.ts`).
 
-18. **Dlaczego porcje wysyłają wartość docelową, a nie „+1”?**
-    Idempotencja. Dwuklik albo ponowienie po konflikcie daje ten sam wynik (`meal-servings.tsx`, `ChangeMealServings`). Ta sama zasada obowiązuje w `changeMealState`.
+18. **Dlaczego przyciski stanu wysyłają stan docelowy, a nie „przełącz”?**
+    Idempotencja. Dwuklik albo ponowienie po konflikcie daje ten sam wynik: przycisk „Zjedzony” wysyła `EATEN`, a gdy jest wciśnięty, `PLANNED` (`meal-state-buttons.tsx`). Do tego `from` (stan z ekranu) pozwala odróżnić ponowienie (stan w bazie = docelowy, przechodzi) od zmiany z nieaktualnej karty (stan w bazie inny, `ConflictError`). Reguły „zjedzony tylko z przepisem, dziś i wstecz” są w `DayPlan.changeMealState`, a UI tylko je odzwierciedla przez `canMarkEaten` z DTO, bez liczenia dat w kliencie.
 
-19. **Co byś zmienił przy skalowaniu?**
+19. **Dlaczego w planie dnia nie ma już liczby porcji?**
+    Decyzja użytkownika z 2026-12-02 (`tasks/lessons.md`, ADR 005 pkt 6): plan opisuje, co ja zjem, a gotowanie na kilka osób to osobna sprawa. Posiłek = 1 porcja (`MEAL_SERVINGS` w `summarizeDay`), a porcje zostały tylko na ekranie przepisu jako kalkulator „ile przygotować”. Zmiana szła przez wszystkie warstwy: domena (`MealSlot.servings`, `changeServings`), core (use case, DTO), migracja usuwająca kolumnę i UI. Koszt: zapisane dni z porcjami > 1 przeliczyły się na 1 porcję.
+
+20. **Co byś zmienił przy skalowaniu?**
     - Logowanie i konta (profil może stać się kontem, ADR 005), bo dziś bezpieczeństwo to tylko VPN.
     - Testy domeny i use case'ów z repozytoriami w pamięci (moduły biorą `Pick<Repositories>`).
     - Unikalność nazw bez wielkości liter w bazie (indeks na `lower(name)`), a nie tylko w use case'ie.
@@ -762,19 +851,33 @@ Kroki słownie:
     - Przy aplikacji natywnej: Route Handlers albo API nad tymi samymi fasadami.
     - Kolejka zmian offline (planowane w `tasks/todo.md`).
 
-20. **Jakie błędy rozróżniasz i jak trafiają do UI?**
+21. **Jakie błędy rozróżniasz i jak trafiają do UI?**
     `ZodError` (pole), `ValidationError` (reguła domeny z polem), `ConflictError` (konflikt, opcjonalnie z polem), `DomainError` (komunikat ogólny), `NotFoundError` (not-found). Mapuje je `toFormError` w `apps/*/src/features/forms/action-result.ts`. Każdy inny błąd jest awarią i trafia do error boundary.
+
+22. **Jak wersjonujesz aplikacje w monorepo i dlaczego nie jedną wspólną wersją?**
+    Każda aplikacja (`@sano/web`, `@sano/admin`) ma własny SemVer i `CHANGELOG.md`, bo są wdrażane jako osobne obrazy i zmieniają się niezależnie; wspólny numer nie mówiłby, czy dana aplikacja się zmieniła. Używam Changesets: zmiana dostaje plik `.changeset/*.md` (aplikacja, poziom, zdanie po polsku), a `pnpm release:version` podbija wersje i dopisuje changelog. Pakiety `packages/*` są w `ignore` w `.changeset/config.json`, bo nic nie idzie do npm. Alternatywy odrzucone w ADR 006: git-cliff (wpisy techniczne, po angielsku, bez wiedzy, której aplikacji dotyczy commit) i release-please (wymaga GitHuba, a repo jest lokalne).
+
+23. **Skąd aplikacja zna swoją wersję w runtime i dlaczego nie czyta `package.json` przy każdym żądaniu?**
+    `next.config.ts` czyta `version` z własnego `package.json` i ustawia `env: { APP_VERSION }`. Next podstawia tę wartość w kodzie przy `next build` (inlining), więc w runtime nie ma odczytu pliku, a w obrazie standalone nie trzeba go kopiować. Komponent importuje stałą z `src/features/app-version/app-version.ts`. Skutek: wersja jest „zamrożona” w buildzie, a w `pnpm dev` po `release:version` trzeba zrestartować serwer.
+
+24. **Po co sprawdzanie `APP_VERSION` w Dockerfile, skoro aplikacja i tak zna wersję?**
+    Aplikacja bierze wersję z `package.json`, a etykieta obrazu z argumentu builda, czyli dwa niezależne źródła. Sprawdzenie (`RUN test …` po `next build`) gwarantuje, że etykieta nie kłamie. `unknown` (zwykły `docker compose build`) przechodzi, więc nie wymuszam skryptu. Sprawdzenie jest po `next build`, żeby zmiana argumentu nie unieważniała cache najdroższego kroku.
+
+25. **Jakie są słabości tego procesu wydań?**
+    Wymaga dyscypliny: o changesecie łatwo zapomnieć. `release:status` to przypomnienie: porównuje śledzone pliki z `master`, więc nie widzi nowych plików przed `git add`, zmian tylko w `packages/*` ani zmian już zacommitowanych. Changeset tylko z pakietem po cichu niczego nie wydaje, a aplikacja z pakietem w jednym pliku daje błąd. Wersję `unknown` w etykiecie daje obejście skryptu. Changelog ma angielskie nagłówki i skrót commita (domyślny generator). Złagodzenie: `changeset add --minor @sano/web -m …` odrzuca nazwy pakietów; w razie potrzeby własny generator changelogu.
 
 ## 12. Ćwiczenia do nauki
 
 1. Otwórz `packages/domain/src/recipes/portion-calculator.ts` i policz ręcznie „Owsiankę bananową” z seeda dla 2 porcji. Podaj gramy, ilość miar i kcal na porcję. Potem sprawdź na `/przepisy/<id>?porcje=2`, czy liczby się zgadzają po zaokrągleniu.
-2. Prześledź, co się stanie, gdy w dwóch kartach naraz klikniesz „+” porcji w tym samym niezapisanym dniu. Wskaż w `packages/core/src/application/meal-planning/day-plan.ts#changeDay` i `prisma-day-plan-repository.ts#save`, który zapis wygra i dlaczego użytkownik nie zobaczy błędu.
+2. Prześledź, co się stanie, gdy w dwóch kartach naraz klikniesz „Pomiń” przy różnych posiłkach w tym samym niezapisanym dniu. Wskaż w `packages/core/src/application/meal-planning/day-plan.ts#changeDay` i `prisma-day-plan-repository.ts#save`, który zapis wygra, dlaczego użytkownik nie zobaczy błędu i czy oba posiłki będą pominięte. Potem ten sam scenariusz, ale karta A kliknie „Zjedzony”, a karta B (nieodświeżona) „Pomiń” przy **tym samym** posiłku: jaki komunikat zobaczy B i ile razy `changeDay` wywoła funkcję zmiany?
 3. Otwórz `packages/domain/src/recipes/recipe-products.ts#checkRecipeProducts` i wyjaśnij, dlaczego zarchiwizowany produkt może zostać jako składnik przy edycji, ale nie może trafić jako zamiennik pod inny składnik. Podaj komunikat dla tego drugiego przypadku.
 4. Prześledź usunięcie grupy „Do 450 kcal” po seedzie. Które przepisy i który profil zablokują usunięcie i jaki dokładnie komunikat zobaczy admin? (`DeleteRecipeGroup`, `deleteIfUnused`.)
 5. Wyjaśnij na podstawie `ResolveDay` i `selectDayAction`, co zobaczy użytkownik, który wieczorem wybrał piątek, a otworzył aplikację rano następnego dnia. Dlaczego „dziś” usuwa ciasteczko zamiast je zapisać?
 6. W `packages/domain/src/meal-planning/kcal-goal.ts` wyjaśnij, dlaczego dla 1999,5 kcal przy celu 2000 status to `MET`, a dla 2000,5 to `OVER`. Jak wiąże się to z `formatKcal`?
-7. Otwórz niezacommitowaną zmianę w `DayPlan.changeMealState` i `DayPlan.restore`. Odpowiedz: co się stanie przy zmianie porcji w dniu, w którym jakiś posiłek ma w bazie `state = EATEN` i `recipeId = null`? Czy w obecnym kodzie da się dojść do takiego stanu bez ręcznego wpisu w bazie? (Wskazówka: kto może usunąć przepis i jakiego statusu.)
-8. Zamień w ustawieniach próg zamienników na 9% i otwórz „Jajecznicę ze szpinakiem i pomidorem” w adminie. Przewidź treść ostrzeżenia przy chlebie bezglutenowym, zanim je zobaczysz (sekcja 7).
+7. Otwórz `DayPlan.restore` i `DayPlan.create` w `packages/domain/src/meal-planning/day-plan.ts`. Odpowiedz: co zobaczy użytkownik i co trafi do bazy, gdy w zapisanym dniu jakiś posiłek ma w bazie `state = EATEN` i `recipeId = null`, a użytkownik kliknie „Pomiń” przy innym posiłku? Czy w obecnym kodzie da się dojść do takiego stanu bez ręcznego wpisu w bazie? (Wskazówka: kto może usunąć przepis i jakiego statusu, `onDelete: SetNull` na `MealSlot.recipeId`.)
+8. Otwórz `apps/web/src/features/day-plan/meal-state-buttons.tsx`. Wyjaśnij, dlaczego zablokowany „Zjedzony” ma `aria-disabled` i `onClick` z `preventDefault`, a nie `disabled`, i co się stanie, gdy ktoś wyśle ten formularz z wyłączonym JS w przyszłym dniu (który komunikat, z której warstwy).
+9. Otwórz `.changeset/config.json` i `Dockerfile` (etap `build`). Wyjaśnij: (a) co się stanie, gdy dodasz `.changeset/x.md` z `"@sano/core": minor` i `"@sano/web": patch` naraz, (b) dlaczego `RUN test "${APP_VERSION}" = …` stoi po `pnpm --filter … build`, a nie przed, (c) jaką wersję pokaże `/profil` i jaką etykietę będzie miał obraz po zwykłym `docker compose up --build`.
+10. Zamień w ustawieniach próg zamienników na 9% i otwórz „Jajecznicę ze szpinakiem i pomidorem” w adminie. Przewidź treść ostrzeżenia przy chlebie bezglutenowym, zanim je zobaczysz (sekcja 7).
 
 ## 13. Rozbieżności i otwarte pytania
 
@@ -782,11 +885,24 @@ Kroki słownie:
 
 1. Komentarz w `packages/core/src/application/meal-planning/day-plan.ts#loadRecipesFor` (linie 67–68): „Przepis usunięty (szkic) po wyborze”. Szkicu nie da się wybrać do posiłku (`DayPlan.chooseRecipe` wymaga opublikowanego), a opublikowanego nie da się usunąć, więc opisany przypadek zachodzi tylko po ręcznej zmianie w bazie.
 
-Pozostałe rozbieżności z poprzedniej wersji są rozwiązane (lista w sekcji 14).
+2. `tasks/todo.md`, zadanie „plan dnia bez porcji”, krok 3: „makro z nagłówkiem „Na 1 porcję””. W kodzie karta posiłku pokazuje `MacroFacts` bez nagłówka (`apps/web/src/features/day-plan/meal-card.tsx`); 1 porcja wynika tylko z linku `?porcje=1` i komentarza w kodzie.
+3. `apps/web/CLAUDE.md`: „`"use client"` tylko tam, gdzie potrzebna jest interakcja (np. licznik porcji…)”. Licznik porcji (`apps/web/src/features/recipes/servings-stepper.tsx`) nie jest komponentem klienckim, tylko zestawem linków `?porcje=N`. Klienckie są m.in. `meal-state-buttons.tsx` i `date-picker.tsx`.
+
+4. `tasks/todo.md` (blok „W toku”): „agent pisze pliki `.changeset/<nazwa>.md` ręcznie, bo `changeset add` jest interaktywne”. `docs/conventions.md` i ADR 006 podają już tryb nieinteraktywny `pnpm changeset add --minor @sano/web -m "…"` (odrzuca nazwy z `packages/*`). Obowiązuje `docs/conventions.md`; notatka w `tasks/todo.md` jest nieaktualna. Samego trybu bez pytań nie sprawdzałem uruchomieniem, opieram się na dokumentacji.
+5. ADR 006 mówi, że tagi `@sano/web@0.1.0` i `@sano/admin@0.1.0` stawia `pnpm release:tag` po pierwszym commicie; `git tag` jest dziś puste, a zmiany są niezacommitowane. To stan przejściowy, nie błąd.
+
+Rozbieżności z poprzedniej wersji są rozwiązane (lista w sekcji 14 poprzedniej wersji i poniżej).
+
+### Otwarte pytania
+
+1. `ChangeMealState` rzuca `ConflictError` („Stan posiłku zmienił się w innej karcie…”) wewnątrz funkcji zmiany, a `changeDay` łapie każdy pierwszy `ConflictError` i ponawia. Wynik jest poprawny (drugie sprawdzenie da ten sam błąd), ale kosztuje dodatkowy odczyt dnia. Czy to zamierzone, czy błąd „nieaktualnego ekranu” powinien omijać ponowienie (np. osobny typ błędu)?
+
+2. Wersja w `pnpm dev` zostaje stara po `release:version` do restartu serwera (opisane w `docs/conventions.md`). Czy to wystarcza, czy `next.config.ts` ma ją odświeżać? Nie ustalono.
+3. `release:status` jest tylko przypomnieniem (nie widzi zmian tylko w `packages/*`). Czy dodać hook lub krok w `/review`, który to wymusza? ADR 006 tego nie zakłada.
 
 ### Ustalone (dawniej otwarte pytania, decyzje właściciela produktu 2026-12-02)
 
-1. **`DayPlan.restore` a zjedzony posiłek bez przepisu:** odczyt ma tolerować takie dane i traktować posiłek jak zaplanowany, żeby jeden zły wiersz nie blokował zmian w całym dniu. Do zrobienia w kroku 2 planu B (`tasks/todo.md`).
+1. **`DayPlan.restore` a zjedzony posiłek bez przepisu:** odczyt ma tolerować takie dane i traktować posiłek jak zaplanowany, żeby jeden zły wiersz nie blokował zmian w całym dniu. **Zrobione** (commit 073011e): `DayPlan.restore` zamienia taki posiłek na `PLANNED`, poprawka trafia do bazy przy następnym zapisie dnia.
 2. **Ostrzeżenie kcal produktu:** ma być na żywo w formularzu (przez `@sano/core/preview`), zgodnie z lekcją UI. Zadanie w `tasks/todo.md`; dziś nadal pokazuje się po zapisie.
 3. **Równoległa edycja szkicu produktu:** zostaje „ostatni zapis wygrywa”. Szkic edytuje jeden admin, kontrola wersji nie jest potrzebna.
 4. **Nazwa przepisu:** celowo nieunikalna, bo dwa warianty przepisu mogą się nazywać tak samo.
@@ -796,22 +912,21 @@ Pozostałe rozbieżności z poprzedniej wersji są rozwiązane (lista w sekcji 1
 
 ## 14. Co się zmieniło od ostatniej wersji
 
-Poprzednia wersja: ten sam commit 6cc52b2. Kod się nie zmienił (zmiany w `day-plan.ts` i `index.ts` domeny były już opisane). Zmieniła się dokumentacja, więc zaktualizowane są nagłówek, UC-W7, UC-W10, sekcja 5 (posiłek) i sekcja 13.
+Poprzednia wersja: commit 6cc52b2 (z niezacommitowanym krokiem 1 zadania B). Teraz: 4023103 (commity 073011e, 024b5bf, 4023103).
 
-Rozwiązane rozbieżności (sprawdzone z kodem):
+- Zmiana stanu posiłku jest gotowa we wszystkich warstwach: domena (`DayPlan.changeMealState`, `canMarkEatenOn`, `restore` naprawia zjedzony bez przepisu), core (`ChangeMealState` jako `day.changeState`, pola `state` i `from`, `ConflictError` przy zmianie z nieaktualnej karty, DTO `canMarkEaten` i `eatenVsGoal`), web (`changeMealStateAction`, `MealStateButtons` z `aria-pressed`, `aria-disabled` dla przyszłego dnia i jedną podpowiedzią na dzień). UC-W10 opisany w pełni.
+- Posiłek w planie to zawsze 1 porcja (`MEAL_SERVINGS`). Usunięte `day.changeServings`, `MealSlot.servings` (migracja `20261202120000_drop_meal_slot_servings`), przyciski porcji na karcie; link do przepisu `?porcje=1`. UC-W8 oznaczony jako usunięty.
+- Podsumowanie dnia: spożyte na tle celu (główna liczba), zaplanowane z komunikatem UNDER / MET („Plan osiąga cel.”) / OVER, tabela makro spożyte / zaplanowane.
+- Karta posiłku: plakietka stanu, zwijanie zjedzonego i pominiętego przez `<details>`, `MacroFacts`, akcje w jednej linii (`Button` `size: "fill"`), ikony w `@sano/ui`, strzałki tygodnia jako SVG.
 
-- `docs/architecture.md`, „Przegląd”: aplikacje korzystają z bazy przez fasady `packages/core`, a klienta Prisma używa tylko core.
-- `docs/architecture.md` i `apps/web/CLAUDE.md`: PWA i offline oznaczone jako planowane (`apps/web/public` nadal pusty).
-- `docs/architecture.md` (Moduły, `apps/admin`): upload zdjęć oznaczony jako planowany.
-- `docs/architecture.md` („Wdrożenie”) i ADR 002: wolumen na zdjęcia planowany; zgodne z `docker-compose.yml` (tylko `postgres-data`).
-- `docs/architecture.md`: Route Handlery oznaczone jako planowane (w kodzie żadnego nie ma).
-- `docs/conventions.md`: `FormState` w `@sano/ui` (`packages/ui/src/forms/form-state.ts`), `toFormError` w `apps/*/src/features/forms/action-result.ts`, dopisany `ValidationError`. Ścieżki istnieją.
-- `docs/architecture.md` (MealSlot): stan posiłku opisany jako „w toku” (domena tak, use case i UI nie). Przejście wprost zjedzony ↔ pominięty nie jest rozbieżnością, tylko regułą P1 z `tasks/todo.md`; dopisane w UC-W10 i sekcji 5.
-- `tasks/todo.md`: CRUD przepisów i ostrzeżenie zamiennika odhaczone; `meal-template.ts` zastąpione przez `TemplateMeal` w `profile.ts`; krok 1 zadania B oznaczony jako zrobiony.
-- `apps/web/CLAUDE.md`: „usunięcie” dotyczy tylko ciasteczka, usuwania profili nie ma.
+Zmienione sekcje: nagłówek, 2 (aktorzy), 3 (ekran `/`), 4 (wstęp, UC-W5, UC-W7, UC-W8, UC-W9, UC-W10), 5 (posiłek: diagram i nowa tabela), 6 (makro posiłku = 1 porcja, nowy przykład liczbowy dla planu, usunięty przykład karty przy 3 porcjach), 7 (wiersze stanu posiłku i porcji), 8 (erDiagram bez `servings`, opis migracji), 10 (bez JS, mobile-first, dostępność), 11 (pytania 4, 9, 18 zmienione, nowe 19, numeracja do 21), 12 (ćwiczenia 2 i 7 zmienione, nowe 8), 13 (dwie nowe rozbieżności, pytanie otwarte o ponowienie, punkt 1 „Ustalone” zrobiony).
 
-Bez zmian (aktualne): rozbieżność w komentarzu `loadRecipesFor` (kod) i wszystkie otwarte pytania.
+Bez zmian: sekcje 1 i 9 (przepływ wyboru przepisu nie zależał od porcji), przypadki admina.
 
-Nowe w workflow (`CLAUDE.md` pkt 7, `tasks/lessons.md`): po każdej funkcjonalności kolejność zmiany → `/review` → `/opisy`; opisy w `docs/learning/` aktualizuje się dopiero po review.
+### Aktualizacja 2026-12-03 (niezacommitowane, ADR 006)
 
-- Sekcja 13: siedem otwartych pytań rozstrzygniętych przez właściciela produktu (2026-12-02); punkty 1, 2, 5 i 6 trafiły do `tasks/todo.md`, punkty 3, 4 i 7 zostają jak w kodzie.
+Stan bazowy bez zmian: commit 4023103. Dodano osobne wersjonowanie aplikacji web i admin (Changesets):
+
+- Nowy przypadek UC-D1 (sekcja 4, podsekcja „Proces deweloperski”): przepływ `changeset add` → `release:status` → `release:version` → commit → `release:tag` → `docker:up`, ograniczenia, gdzie widać wersję, mapa funkcji na kod.
+- Zmienione sekcje: nagłówek, 1 (akapit o wersjach), 2 (deweloper jako aktor), 3 (wersja na `/profil` w web i w górnym pasku admina), 4 (UC-D1), 10 (wiersz „Wersjonowanie i identyfikacja wdrożenia”), 11 (pytania 22–25), 12 (ćwiczenie 9, dawne 9 jest teraz 10), 13 (rozbieżności 4–5, otwarte pytania 2–3).
+- Bez zmian: sekcje 5–9 i pozostałe przypadki użycia.

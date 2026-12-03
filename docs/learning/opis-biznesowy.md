@@ -1,6 +1,6 @@
 # Sano: opis biznesowy
 
-Stan na: 2026-12-02 (commit 6cc52b2, plus niezacommitowane zmiany: reguły stanów posiłku Zjedzony / Pominięty w `packages/domain/src/meal-planning/day-plan.ts` i poprawki dokumentacji w `docs/architecture.md`, ADR 002, `docs/conventions.md`, `apps/web/CLAUDE.md`, `tasks/todo.md`, `CLAUDE.md`, `tasks/lessons.md`)
+Stan na: 2026-12-03 (commit 4023103, plus niezacommitowane zmiany: wersjonowanie aplikacji, ADR 006)
 
 Dokument do nauki i do rozmowy rekrutacyjnej. Opisuje produkt, nie implementację. Kontekst techniczny w jednym zdaniu: dwie aplikacje webowe (aplikacja użytkownika na telefon i panel admina) na wspólnej bazie i wspólnej logice reguł, uruchamiane na domowym serwerze.
 
@@ -8,7 +8,7 @@ Dokument do nauki i do rozmowy rekrutacyjnej. Opisuje produkt, nie implementacj�
 
 ## 1. Sano w 30 sekund
 
-Ułożenie jadłospisu na cały dzień tak, żeby zmieścić się w kaloriach, wymaga liczenia gramatur i makroskładników dla każdego przepisu i każdej liczby porcji. Sano jest dla domowników, którzy planują posiłki na tydzień: każdy ma profil z celem kcal i stałym układem posiłków, a do każdego posiłku wybiera przepis z przypisanej grupy. Aplikacja sama przelicza gramy składników, miary domowe i makro na wybraną liczbę porcji oraz pokazuje, ile zostało do celu. Wyróżnia ją porządek w danych: gramy jako jedyne źródło prawdy, zamienniki składników tylko do podglądu i katalog produktów z kontrolą spójności kalorii.
+Ułożenie jadłospisu na cały dzień tak, żeby zmieścić się w kaloriach, wymaga liczenia gramatur i makroskładników dla każdego przepisu i każdej liczby porcji. Sano jest dla domowników, którzy planują posiłki na tydzień: każdy ma profil z celem kcal i stałym układem posiłków, a do każdego posiłku wybiera przepis z przypisanej grupy. Aplikacja liczy makro dnia (każdy posiłek to jedna porcja), pokazuje, ile zjedzono i zaplanowano na tle celu, a przy gotowaniu przelicza gramy składników i miary domowe na dowolną liczbę porcji. Wyróżnia ją porządek w danych: gramy jako jedyne źródło prawdy, zamienniki składników tylko do podglądu i katalog produktów z kontrolą spójności kalorii.
 
 ---
 
@@ -21,7 +21,7 @@ Ułożenie jadłospisu na cały dzień tak, żeby zmieścić się w kaloriach, w
 - trzeba zsumować kcal i makro wszystkich posiłków dnia i porównać z celem;
 - w domu jest kilka osób, każda je inaczej i ma inny cel.
 
-Sano przejmuje te obliczenia. Użytkownik podejmuje decyzje (co zje i ile porcji), aplikacja liczy.
+Sano przejmuje te obliczenia. Użytkownik podejmuje decyzje (co zje, co już zjadł, a co pomija), aplikacja liczy.
 
 **Inspiracja: Respo.** Zrzuty ekranów z Respo leżą w `docs/reference/screens/` i służą tylko jako referencja przepływu i układu ekranów (`docs/reference/README.md`, `CLAUDE.md`).
 
@@ -45,9 +45,10 @@ Domownik z dostępem do sieci VPN. Nie ma konta: zakłada profil w aplikacji i w
 - **Typowy dzień użycia:**
   1. Otwiera aplikację na telefonie, widzi tydzień pon–nd z zaplanowanymi kcal pod każdym dniem i plan dzisiejszego dnia.
   2. Wybiera dzień (z paska albo z kalendarza), przy pustym posiłku klika „Wybierz przepis” i dostaje listę przepisów tylko z grupy tego posiłku, z wyszukiwarką.
-  3. Ustawia liczbę porcji, widzi przeliczone kcal i makro oraz podsumowanie dnia na tle celu.
-  4. Przy gotowaniu otwiera przepis: składniki w miarach domowych i gramach dla wybranej liczby porcji, zamienniki w podglądzie, kroki i wskazówki.
-  5. Na ekranie Profil zmienia cel kcal albo szablon posiłków (nazwa, pora, grupa każdego posiłku).
+  3. Widzi kcal i makro każdego posiłku (zawsze 1 porcja przepisu) i podsumowanie dnia: spożyte kcal na tle celu, zaplanowane kcal z komunikatem („Zostało … do celu”, „Plan osiąga cel.”, „Ponad cel o …”) i tabelę makro spożyte / zaplanowane.
+  4. Przy gotowaniu otwiera przepis i ustawia liczbę porcji, np. 3 dla całej rodziny: składniki w miarach domowych i gramach, zamienniki w podglądzie, kroki i wskazówki. To niczego nie zmienia w planie.
+  5. W ciągu dnia oznacza posiłki przyciskami Zjedzony albo Pomiń (drugi klik cofa). Zjedzony i pominięty posiłek zwija się do nagłówka z plakietką stanu, makro rozwija się na żądanie.
+  6. Na ekranie Profil zmienia cel kcal albo szablon posiłków (nazwa, pora, grupa każdego posiłku).
 - **Czego nie może:**
   - wybrać przepisu spoza grupy posiłku (domena odrzuca, `packages/domain/src/meal-planning/day-plan.ts`);
   - wybrać zamiennika składnika ani dodać go do planu;
@@ -55,7 +56,8 @@ Domownik z dostępem do sieci VPN. Nie ma konta: zakłada profil w aplikacji i w
   - edytować przepisów, produktów i ustawień (to robi admin);
   - przeglądać ogólnej listy wszystkich przepisów (świadomie jej nie ma, ADR 005);
   - usunąć profilu (w aplikacji nie ma takiej operacji, `apps/web/CLAUDE.md`). Może tylko „Zmień profil”: aplikacja zapomina wybór i wraca do listy profili (`apps/web/src/features/profile/actions.ts`);
-  - oznaczyć posiłku jako zjedzony w przyszłym dniu (reguła jest w domenie, przycisk w aplikacji planowany);
+  - ustawić liczby porcji posiłku w planie (posiłek to zawsze 1 porcja; porcje tylko na ekranie przepisu, bez zapisu, lessons 2026-12-02);
+  - oznaczyć posiłku jako zjedzony w przyszłym dniu albo bez przepisu (przycisk Zjedzony jest wtedy zablokowany z podpowiedzią „To przyszły dzień: posiłki oznaczysz jako zjedzone w dniu posiłku albo później.”, a pusty posiłek ma tylko Pomiń);
   - zainstalować aplikacji jako ikony na telefonie ani korzystać z niej bez sieci (PWA i tryb offline planowane, dziś brak manifestu i service workera, `apps/web/CLAUDE.md`).
 
 ### Administrator treści (panel admina)
@@ -81,17 +83,22 @@ Osoba, która wprowadza i utrzymuje bazę przepisów. Pracuje przy biurku, w oso
 
 ## 4. Propozycja wartości
 
-| Co użytkownik zyskuje                              | Funkcja, która to daje                                                                  |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Nie liczy gramatur ręcznie                         | Licznik porcji na przepisie i przy posiłku przelicza gramy, miary domowe i makro        |
-| Wie, ile odważyć, nawet gdy przepis podaje „łyżkę” | Miara domowa zawsze z gramami w nawiasie, np. „2 x sztuka (320 g)”                      |
-| Widzi, czy mieści się w celu                       | Podsumowanie dnia: zaplanowane kcal na tle celu, „zostało / cel osiągnięty / ponad cel” |
-| Planuje cały tydzień, nie tylko dziś               | Pasek tygodnia pon–nd z kcal pod każdym dniem, kalendarz z dowolną datą                 |
-| Nie musi za każdym razem układać dnia od zera      | Szablon posiłków profilu: nowy dzień powstaje z szablonu                                |
-| Wybiera szybko i trzyma się swoich założeń         | Wybór przepisu tylko z grupy posiłku, z wyszukiwarką                                    |
-| Wie, czym zastąpić składnik, którego nie ma        | Podgląd zamienników z gramaturą dobraną do podobnych kcal                               |
-| Kilka osób w domu, każda z własnym planem          | Profile z osobnym celem kcal, szablonem i planami dni                                   |
-| Ufa liczbom                                        | Katalog produktów z kontrolą spójności kcal i zamrożeniem opublikowanych produktów      |
+| Co użytkownik zyskuje                                             | Funkcja, która to daje                                                                                                                 |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Nie liczy gramatur ręcznie                                        | Licznik porcji na ekranie przepisu przelicza gramy, miary domowe i makro                                                               |
+| Wie, ile odważyć, nawet gdy przepis podaje „łyżkę”                | Miara domowa zawsze z gramami w nawiasie, np. „2 x sztuka (320 g)”                                                                     |
+| Widzi, czy mieści się w celu                                      | Podsumowanie dnia: spożyte kcal na tle celu, zaplanowane z komunikatem „zostało / osiąga cel / ponad cel”, makro spożyte i zaplanowane |
+| Wie, co już zjadł, a co jeszcze przed nim                         | Przyciski Zjedzony / Pomiń z cofnięciem na karcie posiłku                                                                              |
+| Gotuje dla kilku osób, a plan liczy tylko jego                    | Posiłek w planie to 1 porcja, liczba porcji do gotowania tylko na ekranie przepisu                                                     |
+| Planuje cały tydzień, nie tylko dziś                              | Pasek tygodnia pon–nd z kcal pod każdym dniem, kalendarz z dowolną datą                                                                |
+| Nie musi za każdym razem układać dnia od zera                     | Szablon posiłków profilu: nowy dzień powstaje z szablonu                                                                               |
+| Wybiera szybko i trzyma się swoich założeń                        | Wybór przepisu tylko z grupy posiłku, z wyszukiwarką                                                                                   |
+| Wie, czym zastąpić składnik, którego nie ma                       | Podgląd zamienników z gramaturą dobraną do podobnych kcal                                                                              |
+| Kilka osób w domu, każda z własnym planem                         | Profile z osobnym celem kcal, szablonem i planami dni                                                                                  |
+| Ufa liczbom                                                       | Katalog produktów z kontrolą spójności kcal i zamrożeniem opublikowanych produktów                                                     |
+| Wie, jaką wersję aplikacji ma przed sobą i co się w niej zmieniło | Numer wersji na dole `/profil` (web) i w górnym pasku (admin), `CHANGELOG.md` po polsku (ADR 006)                                      |
+
+Dla właściciela serwera: wiadomo, która wersja każdej aplikacji jest wdrożona (etykieta obrazu Dockera) i co w niej zmieniono.
 
 Dla admina: makro i ostrzeżenia na żywo w formularzu, cykl życia treści (szkic, publikacja, archiwum), słowniki zamiast wolnego tekstu.
 
@@ -106,8 +113,11 @@ Dla admina: makro i ostrzeżenia na żywo w formularzu, cykl życia treści (szk
 - wybór i zakładanie profilu, edycja nazwy, celu kcal i szablonu posiłków (1–8 posiłków);
 - tydzień pon–nd i kalendarz, plan wybranego dnia, także przeszłego;
 - wybór przepisu do posiłku z grupy posiłku, z wyszukiwarką;
-- porcje przy posiłku, kcal i makro posiłku, suma zaplanowanych kcal na tle celu;
-- szczegóły przepisu z licznikiem porcji, składnikami, zamiennikami, krokami i wskazówkami;
+- kcal i makro posiłku liczone zawsze z 1 porcji przepisu (bez licznika porcji w planie);
+- stany posiłku Zjedzony / Pominięty z cofnięciem (przełączniki na karcie posiłku, akcje Zmień / Pomiń / Zjedzony w jednej linii, zjedzony i pominięty posiłek zwinięty);
+- podsumowanie dnia: spożyte kcal na tle celu, zaplanowane kcal z komunikatem względem celu, tabela makro spożyte / zaplanowane;
+- szczegóły przepisu z licznikiem porcji (do policzenia składników do przygotowania, bez zapisu w planie), składnikami, zamiennikami, krokami i wskazówkami;
+- numer wersji aplikacji na dole strony `/profil` (ADR 006);
 - działa w przeglądarce telefonu i tylko z siecią. Instalacja jako aplikacja (PWA) i tryb offline są planowane (`docs/architecture.md`).
 
 **Panel admina** (ekrany: Przepisy, Grupy, Produkty, Miary, Ustawienia):
@@ -116,52 +126,51 @@ Dla admina: makro i ostrzeżenia na żywo w formularzu, cykl życia treści (szk
 - przepisy ze składnikami, zamiennikami, krokami, wskazówkami, wieloma grupami i cyklem życia;
 - słowniki grup i miar;
 - progi ostrzeżeń kcal (produkt, zamiennik), z ostrzeżeniem o kcal zamiennika na żywo w formularzu przepisu (`tasks/todo.md`, odhaczone 2026-11-30);
+- numer wersji aplikacji w górnym pasku (ADR 006);
 - bez zdjęć przepisów: pole w danych jest, upload planowany.
-
-### W toku
-
-- **Stany posiłku Zjedzony / Pominięty z cofnięciem i pełne podsumowanie dnia** (spożyte kcal na tle celu, makro spożyte i zaplanowane). Krok 1 z 5 (reguły w domenie) jest zrobiony, ale niezacommitowany. Krok 2 (operacja „zmień stan posiłku” po stronie serwera) czeka na akceptację, a przyciski na karcie posiłku i pełne podsumowanie dnia są planowane (`tasks/todo.md`, `docs/architecture.md` MealSlot: „w toku”).
 
 ### Czego świadomie nie ma
 
-| Brak                                 | Dlaczego                                                                                                               | Źródło                 |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| Logowanie i konta                    | Dostęp tylko przez VPN dla zaufanych domowników. Konta to hasła, sesje i reset hasła bez zysku dla tej grupy           | ADR 005, ADR 002       |
-| Logowanie w adminie                  | Jak wyżej. Bezpieczeństwo zapewnia wyłącznie VPN, admin to osobna aplikacja, żeby dało się go zabezpieczyć niezależnie | ADR 001, ADR 002       |
-| Publiczny dostęp                     | Aplikacja prywatna. Wystawienie na zewnątrz wymaga najpierw logowania                                                  | ADR 002                |
-| Testy automatyczne                   | Decyzja na MVP, weryfikacja ręczna i skryptami. Testy domeny po MVP                                                    | ADR 001, `CLAUDE.md`   |
-| Wybór zamiennika                     | Decyzja właściciela produktu: zamiennik to podpowiedź, nie zmiana planu, i nie wpływa na makro                         | lessons 2026-11-26     |
-| Ogólna lista przepisów w aplikacji   | Ekranem głównym jest plan dnia. Przepisy wybiera się w kontekście posiłku                                              | ADR 005                |
-| Losowanie przepisów do nowego dnia   | Użytkownik woli puste posiłki i świadomy wybór                                                                         | ADR 005                |
-| Data w adresie strony                | Wybór użytkownika: stan dnia poza adresem. Kosztem jest brak linku do konkretnego dnia                                 | ADR 005                |
-| Cele makro (białko, tłuszcze, węgle) | Profil ma tylko cel kcal. Cele makro wymagałyby zmiany schematu                                                        | `tasks/todo.md` (P7)   |
-| Aktywność, nawodnienie, kroki        | Poza zakresem Sano                                                                                                     | `docs/architecture.md` |
+| Brak                                                   | Dlaczego                                                                                                               | Źródło                 |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| Logowanie i konta                                      | Dostęp tylko przez VPN dla zaufanych domowników. Konta to hasła, sesje i reset hasła bez zysku dla tej grupy           | ADR 005, ADR 002       |
+| Logowanie w adminie                                    | Jak wyżej. Bezpieczeństwo zapewnia wyłącznie VPN, admin to osobna aplikacja, żeby dało się go zabezpieczyć niezależnie | ADR 001, ADR 002       |
+| Publiczny dostęp                                       | Aplikacja prywatna. Wystawienie na zewnątrz wymaga najpierw logowania                                                  | ADR 002                |
+| Testy automatyczne                                     | Decyzja na MVP, weryfikacja ręczna i skryptami. Testy domeny po MVP                                                    | ADR 001, `CLAUDE.md`   |
+| Wybór zamiennika                                       | Decyzja właściciela produktu: zamiennik to podpowiedź, nie zmiana planu, i nie wpływa na makro                         | lessons 2026-11-26     |
+| Ogólna lista przepisów w aplikacji                     | Ekranem głównym jest plan dnia. Przepisy wybiera się w kontekście posiłku                                              | ADR 005                |
+| Losowanie przepisów do nowego dnia                     | Użytkownik woli puste posiłki i świadomy wybór                                                                         | ADR 005                |
+| Data w adresie strony                                  | Wybór użytkownika: stan dnia poza adresem. Kosztem jest brak linku do konkretnego dnia                                 | ADR 005                |
+| Cele makro (białko, tłuszcze, węgle)                   | Profil ma tylko cel kcal. Cele makro wymagałyby zmiany schematu                                                        | `tasks/todo.md` (P7)   |
+| Wspólna wersja dla obu aplikacji, changelog z commitów | Web i admin zmieniają się niezależnie. Wpisy mają być po polsku i dla użytkownika (zob. sekcja 7, wersjonowanie)       | ADR 006                |
+| Aktywność, nawodnienie, kroki                          | Poza zakresem Sano                                                                                                     | `docs/architecture.md` |
 
 ---
 
 ## 6. Słownik pojęć biznesowych
 
-| Pojęcie                  | Znaczenie                                                                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Profil**               | Osoba planująca posiłki, bez hasła: nazwa, dzienny cel kcal i szablon posiłków. Wybrany profil aplikacja pamięta w przeglądarce.           |
-| **Cel kcal**             | Dzienna liczba kalorii profilu (800–6000). Podsumowanie dnia porównuje z nim zaplanowane kcal.                                             |
-| **Szablon posiłków**     | Stały układ dnia profilu: 1–8 posiłków w kolejności, każdy z nazwą, porą i grupą przepisów. Z niego powstaje nowy dzień.                   |
-| **Posiłek**              | Pozycja w planie dnia: kopia nazwy, pory i grupy z szablonu, wybrany przepis (albo pusty), liczba porcji i stan.                           |
-| **Pora posiłku**         | Konkretna godzina, przedział od–do albo „dowolna pora dnia”.                                                                               |
-| **Plan dnia**            | Posiłki jednego profilu na jedną datę. Zapisuje się dopiero przy pierwszej zmianie, wcześniej to podgląd z szablonu.                       |
-| **Tydzień**              | Pasek pon–nd na ekranie głównym z zaplanowanymi kcal pod każdym dniem. Służy do wyboru dnia.                                               |
-| **Przepis**              | Nazwa, czasy, bazowa liczba porcji, składniki z gramaturą, kroki, wskazówki i co najmniej jedna grupa.                                     |
-| **Grupa przepisów**      | Etykieta, np. „Śniadania” albo „Do 450 kcal”. Przepis może mieć kilka grup. Posiłek w szablonie wskazuje jedną.                            |
-| **Składnik / produkt**   | Produkt to pozycja katalogu z makro na 100 g. Składnik to produkt w przepisie z ilością w gramach.                                         |
-| **Miara domowa**         | Sztuka, łyżka, szklanka. Nazwa pochodzi ze słownika, waga jest przy produkcie (łyżka mąki to nie łyżka oleju). Służy tylko do prezentacji. |
-| **Zamiennik**            | Alternatywny produkt dla składnika, z własną gramaturą dobraną do podobnych kcal. Tylko podgląd, nie wchodzi do makro.                     |
-| **Porcja**               | Jednostka przeliczenia. Przepis ma porcje bazowe, użytkownik wybiera 1–20 porcji, a gramy skalują się proporcjonalnie.                     |
-| **Makroskładniki**       | Kalorie, białko, tłuszcze i węglowodany. Na ekranie przepisu na porcję, przy składnikach na 100 g.                                         |
-| **Szkic**                | Status produktu lub przepisu w przygotowaniu: edytowalny, niewidoczny dla użytkownika, jedyny, który można usunąć.                         |
-| **Opublikowany**         | Dostępny: produkt do przepisów, przepis w aplikacji. Opublikowanego produktu nie da się edytować, przepis tak.                             |
-| **Archiwalny**           | Wycofany: tylko do odczytu, niedostępny dla nowych przepisów i wyborów, ale zostaje tam, gdzie już był.                                    |
-| **Stan posiłku**         | Zaplanowany, zjedzony albo pominięty, z cofnięciem. „Spożyte kcal” liczą się tylko z zjedzonych. Reguły w domenie, ekran planowany.        |
-| **Ustawienia aplikacji** | Wartości zmieniane przez admina w panelu: próg ostrzeżenia kcal produktu (domyślnie 15%) i zamiennika (domyślnie 10%).                     |
+| Pojęcie                   | Znaczenie                                                                                                                                                                  |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Profil**                | Osoba planująca posiłki, bez hasła: nazwa, dzienny cel kcal i szablon posiłków. Wybrany profil aplikacja pamięta w przeglądarce.                                           |
+| **Cel kcal**              | Dzienna liczba kalorii profilu (800–6000). Podsumowanie dnia porównuje z nim spożyte i zaplanowane kcal.                                                                   |
+| **Szablon posiłków**      | Stały układ dnia profilu: 1–8 posiłków w kolejności, każdy z nazwą, porą i grupą przepisów. Z niego powstaje nowy dzień.                                                   |
+| **Posiłek**               | Pozycja w planie dnia: kopia nazwy, pory i grupy z szablonu, wybrany przepis (albo pusty) i stan. Zawsze 1 porcja przepisu, bez licznika porcji.                           |
+| **Pora posiłku**          | Konkretna godzina, przedział od–do albo „dowolna pora dnia”.                                                                                                               |
+| **Plan dnia**             | Posiłki jednego profilu na jedną datę. Zapisuje się dopiero przy pierwszej zmianie, wcześniej to podgląd z szablonu.                                                       |
+| **Tydzień**               | Pasek pon–nd na ekranie głównym z zaplanowanymi kcal pod każdym dniem. Służy do wyboru dnia.                                                                               |
+| **Przepis**               | Nazwa, czasy, bazowa liczba porcji, składniki z gramaturą, kroki, wskazówki i co najmniej jedna grupa.                                                                     |
+| **Grupa przepisów**       | Etykieta, np. „Śniadania” albo „Do 450 kcal”. Przepis może mieć kilka grup. Posiłek w szablonie wskazuje jedną.                                                            |
+| **Składnik / produkt**    | Produkt to pozycja katalogu z makro na 100 g. Składnik to produkt w przepisie z ilością w gramach.                                                                         |
+| **Miara domowa**          | Sztuka, łyżka, szklanka. Nazwa pochodzi ze słownika, waga jest przy produkcie (łyżka mąki to nie łyżka oleju). Służy tylko do prezentacji.                                 |
+| **Zamiennik**             | Alternatywny produkt dla składnika, z własną gramaturą dobraną do podobnych kcal. Tylko podgląd, nie wchodzi do makro.                                                     |
+| **Porcja**                | Jednostka przeliczenia. Przepis ma porcje bazowe. Na ekranie przepisu użytkownik wybiera 1–20 porcji, żeby wiedzieć, ile przygotować; w planie posiłek to zawsze 1 porcja. |
+| **Makroskładniki**        | Kalorie, białko, tłuszcze i węglowodany. Na ekranie przepisu na porcję, przy składnikach na 100 g.                                                                         |
+| **Szkic**                 | Status produktu lub przepisu w przygotowaniu: edytowalny, niewidoczny dla użytkownika, jedyny, który można usunąć.                                                         |
+| **Opublikowany**          | Dostępny: produkt do przepisów, przepis w aplikacji. Opublikowanego produktu nie da się edytować, przepis tak.                                                             |
+| **Archiwalny**            | Wycofany: tylko do odczytu, niedostępny dla nowych przepisów i wyborów, ale zostaje tam, gdzie już był.                                                                    |
+| **Stan posiłku**          | Zaplanowany, zjedzony albo pominięty, ustawiany przyciskami z cofnięciem. „Spożyte” liczą się tylko ze zjedzonych, „zaplanowane” ze wszystkich poza pominiętymi.           |
+| **Spożyte / zaplanowane** | Dwie sumy w podsumowaniu dnia. Spożyte (główna liczba) na tle celu, zaplanowane z komunikatem: zostało do celu, plan osiąga cel albo ponad cel.                            |
+| **Ustawienia aplikacji**  | Wartości zmieniane przez admina w panelu: próg ostrzeżenia kcal produktu (domyślnie 15%) i zamiennika (domyślnie 10%).                                                     |
 
 ---
 
@@ -197,38 +206,55 @@ Dla admina: makro i ostrzeżenia na żywo w formularzu, cykl życia treści (szk
 
 ### Planowanie
 
-| Reguła                                                                                                                                               | Dlaczego biznes tego chce                                                                                             |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Przepis wybierany tylko z grupy posiłku, bez przełączania grup. Reguła w domenie (`day-plan.ts`: „…nie należy do grupy posiłku”, lessons 2026-12-02) | Grupa w szablonie to decyzja użytkownika, co je w danym posiłku. Reguła w domenie, bo formularz da się obejść         |
-| Wybrać można tylko opublikowany przepis (`day-plan.ts`)                                                                                              | Szkice i archiwum nie trafiają do nowych planów                                                                       |
-| Przepis, który już jest w posiłku, zostaje, nawet gdy później wypadnie z grupy albo zostanie zarchiwizowany (`day-plan.ts`)                          | Zmiany w katalogu nie psują zapisanych dni                                                                            |
-| Nowy dzień powstaje z szablonu przy pierwszej zmianie. Sam podgląd niczego nie zapisuje (ADR 005)                                                    | Brak pustych dni w bazie, a dzień zawsze wygląda jak szablon, dopóki go nie ruszysz                                   |
-| Posiłki dnia mają kopię nazwy, pory i grupy. Zmiana szablonu nie przepisuje zapisanych dni (ADR 005)                                                 | Zmiana nawyków od jutra nie zmienia historii                                                                          |
-| Porcje tylko przy wybranym przepisie („Najpierw wybierz przepis, potem porcje”)                                                                      | Porcje bez przepisu nic nie znaczą                                                                                    |
-| 1–8 posiłków dziennie, cel kcal 800–6000 (`profile.ts`)                                                                                              | Granice sensowne dla planu dnia                                                                                       |
-| „Dziś” liczone w strefie Europe/Warsaw, nie z zegara serwera (ADR 005)                                                                               | Serwer w kontenerze ma zwykle UTC, a po północy aplikacja nie może pokazywać wczoraj                                  |
-| Wybrany dzień obowiązuje tylko w dniu wyboru, potem aplikacja wraca do „dziś” (ADR 005)                                                              | Na telefonie sesja żyje tygodniami, a następnego ranka użytkownik chce zobaczyć dzisiejszy plan                       |
-| Zmiana planu trafia w dzień i profil widoczne na ekranie (ADR 005)                                                                                   | Nieaktualna karta przeglądarki nie zmieni innego dnia ani profilu                                                     |
-| Usunięcie grupy blokowane, gdy używa jej szablon profilu. W zapisanym dniu grupa jest tylko odpinana (ADR 005)                                       | Szablon musi mieć działającą grupę, a historia nie blokuje porządków w słowniku                                       |
-| Zjedzony tylko z wybranym przepisem i tylko dziś albo wstecz. Pominięty zawsze. Cofnięcie zawsze (`day-plan.ts`, niezacommitowane; ekran planowany)  | „Spożyte” muszą mieć kcal, a jedzenie z przyszłości to błąd. Pominąć można z wyprzedzeniem                            |
-| Wybór przepisu dla pominiętego posiłku przywraca go do planu, zjedzony zostaje zjedzony (`day-plan.ts`, niezacommitowane)                            | Wybór przepisu oznacza, że posiłek jednak będzie. Zmiana przepisu w zjedzonym to korekta tego, co faktycznie zjedzono |
+| Reguła                                                                                                                                                                                                                             | Dlaczego biznes tego chce                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Przepis wybierany tylko z grupy posiłku, bez przełączania grup. Reguła w domenie (`day-plan.ts`: „…nie należy do grupy posiłku”, lessons 2026-12-02)                                                                               | Grupa w szablonie to decyzja użytkownika, co je w danym posiłku. Reguła w domenie, bo formularz da się obejść                                 |
+| Wybrać można tylko opublikowany przepis (`day-plan.ts`)                                                                                                                                                                            | Szkice i archiwum nie trafiają do nowych planów                                                                                               |
+| Przepis, który już jest w posiłku, zostaje, nawet gdy później wypadnie z grupy albo zostanie zarchiwizowany (`day-plan.ts`)                                                                                                        | Zmiany w katalogu nie psują zapisanych dni                                                                                                    |
+| Nowy dzień powstaje z szablonu przy pierwszej zmianie. Sam podgląd niczego nie zapisuje (ADR 005)                                                                                                                                  | Brak pustych dni w bazie, a dzień zawsze wygląda jak szablon, dopóki go nie ruszysz                                                           |
+| Posiłki dnia mają kopię nazwy, pory i grupy. Zmiana szablonu nie przepisuje zapisanych dni (ADR 005)                                                                                                                               | Zmiana nawyków od jutra nie zmienia historii                                                                                                  |
+| Posiłek w planie to zawsze 1 porcja przepisu. Liczba porcji jest tylko na ekranie przepisu i niczego nie zapisuje (lessons 2026-12-02, ADR 005 pkt 6, `docs/architecture.md` MealSlot)                                             | Użytkownik planuje to, co sam zje. Gotowanie dla kilku osób to osobna sprawa i nie może zawyżać jego makro                                    |
+| 1–8 posiłków dziennie, cel kcal 800–6000 (`profile.ts`)                                                                                                                                                                            | Granice sensowne dla planu dnia                                                                                                               |
+| „Dziś” liczone w strefie Europe/Warsaw, nie z zegara serwera (ADR 005)                                                                                                                                                             | Serwer w kontenerze ma zwykle UTC, a po północy aplikacja nie może pokazywać wczoraj                                                          |
+| Wybrany dzień obowiązuje tylko w dniu wyboru, potem aplikacja wraca do „dziś” (ADR 005)                                                                                                                                            | Na telefonie sesja żyje tygodniami, a następnego ranka użytkownik chce zobaczyć dzisiejszy plan                                               |
+| Zmiana planu trafia w dzień i profil widoczne na ekranie (ADR 005)                                                                                                                                                                 | Nieaktualna karta przeglądarki nie zmieni innego dnia ani profilu                                                                             |
+| Usunięcie grupy blokowane, gdy używa jej szablon profilu. W zapisanym dniu grupa jest tylko odpinana (ADR 005)                                                                                                                     | Szablon musi mieć działającą grupę, a historia nie blokuje porządków w słowniku                                                               |
+| Zjedzony tylko z wybranym przepisem i tylko dziś albo wstecz („Posiłek z przyszłego dnia nie może być jeszcze zjedzony”). Pominięty zawsze. Cofnięcie zawsze, można też wprost zjedzony ↔ pominięty (`day-plan.ts`, ADR 005 pkt 7) | „Spożyte” muszą mieć kcal, a jedzenie z przyszłości to błąd. Pominąć można z wyprzedzeniem                                                    |
+| Wybór przepisu dla pominiętego posiłku przywraca go do planu, zjedzony zostaje zjedzony (`day-plan.ts`, ADR 005 pkt 7)                                                                                                             | Wybór przepisu oznacza, że posiłek jednak będzie. Zmiana przepisu w zjedzonym to korekta tego, co faktycznie zjedzono                         |
+| „Spożyte” to suma zjedzonych, „zaplanowane” to wszystko poza pominiętymi, także zjedzone. Cel osiągnięty, gdy różnica po zaokrągleniu do pełnych kcal wynosi 0 (ADR 005 pkt 7, `packages/domain/src/meal-planning/kcal-goal.ts`)   | Pominięty posiłek nie zawyża planu. Ekran nie pokaże „2000 kcal” i jednocześnie „zostało 1 kcal”                                              |
+| Zmiana stanu z nieaktualnej karty przeglądarki odrzucona: „Stan posiłku zmienił się w innej karcie. Odśwież stronę.” (ADR 005, `packages/core/src/application/meal-planning/day-plan.ts`)                                          | Klik w starej karcie nie cofnie po cichu zmiany, którą ktoś zrobił gdzie indziej. Dwuklik niczego nie psuje, bo przycisk wysyła stan docelowy |
+| Zjedzony posiłek bez przepisu (przepis usunięty) aplikacja traktuje jak zaplanowany (ADR 005)                                                                                                                                      | Jeden zły wpis nie blokuje zmian w całym dniu                                                                                                 |
+
+### Wersjonowanie i wydania
+
+| Reguła                                                                                                                                                                                                                                                                                                    | Dlaczego                                                                    |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Wersję (SemVer) i `CHANGELOG.md` mają tylko aplikacje `web` i `admin`, każda własne. Pakiety wspólne (core, domain, db, ui) nie mają wersji (ADR 006)                                                                                                                                                     | Użytkownika obchodzi, czy zmieniła się aplikacja, a nie biblioteka w środku |
+| Zmiana widoczna dla użytkownika dostaje wpis (changeset) z jednym zdaniem po polsku, w tym samym commicie co zmiana. Zmiana w pakiecie wspólnym dostaje wpis dla aplikacji, na które wpływa (`docs/conventions.md#wersje-i-changelog`, `CLAUDE.md` Workflow pkt 7)                                        | Changelog opisuje efekt dla użytkownika, a nie szczegóły kodu               |
+| Poziomy do 1.0: `minor` to nowa funkcja, `patch` to poprawka lub drobna zmiana wyglądu, refaktor bez zmiany zachowania bez wpisu. `major` nie używamy (`docs/conventions.md`)                                                                                                                             | Do pierwszego „stabilnego” wydania nie obiecujemy zgodności wstecz          |
+| Start od `0.1.0` i wpis „stan wyjściowy MVP” (`apps/web/CHANGELOG.md`, `apps/admin/CHANGELOG.md`)                                                                                                                                                                                                         | Historia zaczyna się od tego, co już działa                                 |
+| Wydanie to osobny krok: podbicie wersji i changelogu, commit, tagi `@sano/web@X.Y.Z` i `@sano/admin@X.Y.Z` (ADR 006)                                                                                                                                                                                      | Wersja zmienia się tylko przy świadomym wydaniu, nie przy każdym commicie   |
+| Wersja jest widoczna w aplikacji (admin: górny pasek, web: dół `/profil`) i w etykiecie obrazu Dockera, wpisywanej przez `pnpm docker:up`. Przy zwykłym `docker compose up --build` etykieta ma wartość `unknown`, a niezgodność wersji z `package.json` przerywa build (ADR 006, `scripts/docker-up.sh`) | Z ekranu i z serwera da się sprawdzić, co działa                            |
+
+---
 
 ---
 
 ## 8. Decyzje produktowe i kompromisy
 
-| #   | Decyzja                                                                                                  | Alternatywa                                       | Dlaczego tak                                                          | Koszt                                                                                     |
-| --- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| 1   | Profile bez logowania, wybór w przeglądarce (ADR 005)                                                    | Konta z hasłem                                    | Zaufani domownicy w VPN. Konta to hasła, sesje, reset hasła bez zysku | Każdy w VPN może wejść w cudzy profil i zmienić plan                                      |
-| 2   | Planowanie tygodnia z wyborem dnia zamiast „zawsze dziś” (lessons 2026-12-02, ADR 005 zmiana 2026-12-02) | Najpierw tylko dziś, wybór dnia później           | Referencja pokazuje pasek tygodnia, a ludzie planują z wyprzedzeniem  | Przeróbka już zbudowanej części: zmiana use case'ów w trakcie domknięcia                  |
-| 3   | Grupy jako etykiety, wiele na przepis, bez kolejności (lessons 2026-11-30)                               | Jedna kategoria na przepis z ręczną kolejnością   | Grupa to też przedział kalorii, przepis pasuje do kilku               | Cofnięta pierwsza wersja, dwie migracje w historii                                        |
-| 4   | Wybór przepisu tylko z grupy posiłku (lessons 2026-12-02)                                                | Start od grupy posiłku z możliwością przełączenia | Szablon wyraża decyzję użytkownika, przełącznik ją obchodził          | Mniej swobody: żeby zjeść coś innego, trzeba zmienić szablon                              |
-| 5   | Zamienniki tylko do podglądu (lessons 2026-11-26)                                                        | Wybór zamiennika w planie z przeliczeniem makro   | Jedna wartość kcal planu, prostszy model i ekran                      | Plan nie pokazuje, co użytkownik zjadł, jeśli użył zamiennika                             |
-| 6   | Opublikowany produkt zamrożony, cykl tylko do przodu (`docs/architecture.md`, 2026-11-27)                | Swobodna edycja produktów                         | Poprawka produktu nie zmienia po cichu makro w wielu przepisach       | Poprawka literówki wymaga nowego produktu. Masowa podmiana w przepisach dopiero planowana |
-| 7   | Opublikowany przepis edytowalny, a plan wskazuje przepis, nie kopię (ADR 005)                            | Zamrożenie przepisu albo kopia w planie           | Poprawki treści przepisów są częste                                   | Poprawka przepisu zmienia kcal w zapisanych dniach, także przeszłych                      |
-| 8   | Makro i ostrzeżenia w formularzu admina na żywo (lessons 2026-11-30)                                     | Liczenie po zapisie                               | Przy „po zapisie” kalorie stały w miejscu i wyglądało to na błąd      | Logika reguł musi działać też w przeglądarce (to samo źródło, bez duplikacji)             |
-| 9   | Ostrzeżenia zamiast blokad dla spójności kcal (`docs/architecture.md`)                                   | Twarda walidacja                                  | Etykiety i błonnik dają realne odchylenia                             | Admin może zignorować ostrzeżenie i zapisać zły produkt                                   |
-| 10  | MVP bez testów automatycznych, za to ręczne skrypty weryfikacji (ADR 001)                                | Testy od początku                                 | Szybsze dojście do działającego produktu dla małej grupy              | Regresje łapane ręcznie. Testy domeny w kolejce po MVP                                    |
+| #   | Decyzja                                                                                                   | Alternatywa                                                            | Dlaczego tak                                                                                                                                                                              | Koszt                                                                                                                                                |
+| --- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Profile bez logowania, wybór w przeglądarce (ADR 005)                                                     | Konta z hasłem                                                         | Zaufani domownicy w VPN. Konta to hasła, sesje, reset hasła bez zysku                                                                                                                     | Każdy w VPN może wejść w cudzy profil i zmienić plan                                                                                                 |
+| 2   | Planowanie tygodnia z wyborem dnia zamiast „zawsze dziś” (lessons 2026-12-02, ADR 005 zmiana 2026-12-02)  | Najpierw tylko dziś, wybór dnia później                                | Referencja pokazuje pasek tygodnia, a ludzie planują z wyprzedzeniem                                                                                                                      | Przeróbka już zbudowanej części: zmiana use case'ów w trakcie domknięcia                                                                             |
+| 3   | Grupy jako etykiety, wiele na przepis, bez kolejności (lessons 2026-11-30)                                | Jedna kategoria na przepis z ręczną kolejnością                        | Grupa to też przedział kalorii, przepis pasuje do kilku                                                                                                                                   | Cofnięta pierwsza wersja, dwie migracje w historii                                                                                                   |
+| 4   | Wybór przepisu tylko z grupy posiłku (lessons 2026-12-02)                                                 | Start od grupy posiłku z możliwością przełączenia                      | Szablon wyraża decyzję użytkownika, przełącznik ją obchodził                                                                                                                              | Mniej swobody: żeby zjeść coś innego, trzeba zmienić szablon                                                                                         |
+| 5   | Zamienniki tylko do podglądu (lessons 2026-11-26)                                                         | Wybór zamiennika w planie z przeliczeniem makro                        | Jedna wartość kcal planu, prostszy model i ekran                                                                                                                                          | Plan nie pokazuje, co użytkownik zjadł, jeśli użył zamiennika                                                                                        |
+| 6   | Opublikowany produkt zamrożony, cykl tylko do przodu (`docs/architecture.md`, 2026-11-27)                 | Swobodna edycja produktów                                              | Poprawka produktu nie zmienia po cichu makro w wielu przepisach                                                                                                                           | Poprawka literówki wymaga nowego produktu. Masowa podmiana w przepisach dopiero planowana                                                            |
+| 7   | Opublikowany przepis edytowalny, a plan wskazuje przepis, nie kopię (ADR 005)                             | Zamrożenie przepisu albo kopia w planie                                | Poprawki treści przepisów są częste                                                                                                                                                       | Poprawka przepisu zmienia kcal w zapisanych dniach, także przeszłych                                                                                 |
+| 8   | Makro i ostrzeżenia w formularzu admina na żywo (lessons 2026-11-30)                                      | Liczenie po zapisie                                                    | Przy „po zapisie” kalorie stały w miejscu i wyglądało to na błąd                                                                                                                          | Logika reguł musi działać też w przeglądarce (to samo źródło, bez duplikacji)                                                                        |
+| 9   | Posiłek w planie to zawsze 1 porcja, porcje tylko na ekranie przepisu (lessons 2026-12-02, ADR 005 pkt 6) | Licznik porcji przy każdym posiłku, makro dnia na N porcji             | Użytkownik planuje to, co sam zje, a na więcej osób gotuje osobno                                                                                                                         | Usunięta kolumna w bazie: zapisane dni, także przeszłe „spożyte”, liczą się od teraz z 1 porcji. Przed migracją na serwerze trzeba zrobić kopię bazy |
+| 10  | MVP bez testów automatycznych, za to ręczne skrypty weryfikacji (ADR 001)                                 | Testy od początku                                                      | Szybsze dojście do działającego produktu dla małej grupy                                                                                                                                  | Regresje łapane ręcznie. Testy domeny w kolejce po MVP                                                                                               |
+| 11  | Osobna wersja i changelog dla web i admina, wpisy ręcznie po polsku przez Changesets (ADR 006)            | Changelog z commitów (git-cliff), release-please, jedna wspólna wersja | Commity są po angielsku i często bez informacji, której aplikacji dotyczą. Release-please wymaga GitHuba, a repo jest lokalne. Wspólny numer nie mówiłby, czy dana aplikacja się zmieniła | Dyscyplina: o wpisie łatwo zapomnieć (`pnpm release:status` tylko przypomina). Domyślny format ma angielskie nagłówki i skrót commita                |
 
 ---
 
@@ -238,9 +264,11 @@ Dla admina: makro i ostrzeżenia na żywo w formularzu, cykl życia treści (szk
 - **Kto ma dostęp:** tylko osoby podłączone do VPN. Aplikacja użytkownika i panel admina to osobne adresy (porty 7410 i 7411).
 - **Ryzyko:**
   - brak logowania jest akceptowalny tylko dzięki VPN. Kto ma VPN, ma też panel admina (ADR 002);
-  - backup bazy jest jeszcze do ustalenia (ADR 002, „Do ustalenia”);
+  - backup bazy: ustalony codzienny zrzut na osobny dysk, ale jeszcze niewdrożony (ADR 002);
+  - zmiany modelu danych mogą przeliczać historię: usunięcie porcji z planu przeliczyło zapisane dni na 1 porcję, dlatego przed migracją na serwerze z prawdziwymi planami trzeba zrobić kopię bazy (ADR 005, Konsekwencje);
   - instalacja jako aplikacja na telefonie (PWA) wymaga HTTPS, którego jeszcze nie ma (ADR 002);
   - dane trwałe to dziś tylko baza (jeden wolumen na dane Postgresa). Miejsce na zdjęcia przepisów dojdzie razem z uploadem (planowane, ADR 002, `docs/architecture.md`).
+- **Wersje:** każda aplikacja ma własną wersję, widoczną w aplikacji i w etykiecie obrazu, więc wiadomo, co jest wdrożone. Całość uruchamia się przez `pnpm docker:up`. Zwykłe `docker compose up --build` działa, ale obraz dostaje etykietę `unknown` (ADR 006).
 - **Koszty:** brak opłat za hosting. Koszt to sprzęt i utrzymanie po stronie właściciela. Brak integracji zewnętrznych (`docs/architecture.md`).
 - **Konsekwencja:** wyjście poza dom (np. dla klientów) wymaga najpierw logowania, HTTPS i backupów.
 
@@ -250,18 +278,21 @@ Dla admina: makro i ostrzeżenia na żywo w formularzu, cykl życia treści (szk
 
 Z `tasks/todo.md` i dokumentów. Ocena wartości to moja propozycja.
 
-| Kierunek                                                           | Stan                                             | Wartość dla użytkownika                                   |
-| ------------------------------------------------------------------ | ------------------------------------------------ | --------------------------------------------------------- |
-| Zjedzony / Pomiń i spożyte kcal na tle celu                        | W toku: reguły w domenie gotowe, ekran planowany | Wysoka: zamyka pętlę „plan → realizacja”                  |
-| PWA z HTTPS w VPN (planowane)                                      | Planowane, dziś brak manifestu i service workera | Średnia: ikona na ekranie telefonu, warunek trybu offline |
-| Tryb offline dla zapisanego tygodnia z synchronizacją (planowane)  | Zakres do ustalenia, potrzebny ADR               | Wysoka w kuchni i sklepie ze słabym zasięgiem             |
-| Lista zakupów z planu (planowane, po MVP)                          | Planowane                                        | Wysoka: zakupy na tydzień wprost z planu                  |
-| Zdjęcie potrawy (planowane)                                        | Pole w danych jest, upload i wolumen nie         | Średnia: łatwiejszy wybór przepisu                        |
-| Masowa podmiana archiwalnego produktu w przepisach (planowane)     | Planowane                                        | Dla admina wysoka przy rosnącym katalogu                  |
-| Testy automatyczne domeny (planowane, po MVP)                      | Planowane                                        | Pośrednia: mniej błędów w przeliczeniach                  |
-| Logowanie i konta (planowane, bez terminu)                         | Osobna decyzja, profil może stać się kontem      | Warunek udostępnienia poza dom                            |
-| Ulubione, notatka i ocena przepisu (planowane, „później”)          | Wpisane w model jako dane użytkownika na później | Średnia: personalizacja wyboru                            |
-| Unikalność nazwy profilu bez względu na wielkość liter (planowane) | Dług po review                                   | Niska                                                     |
+| Kierunek                                                                                                                      | Stan                                             | Wartość dla użytkownika                                   |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------------- |
+| PWA z HTTPS w VPN (planowane)                                                                                                 | Planowane, dziś brak manifestu i service workera | Średnia: ikona na ekranie telefonu, warunek trybu offline |
+| Tryb offline dla zapisanego tygodnia z synchronizacją (planowane)                                                             | Zakres do ustalenia, potrzebny ADR               | Wysoka w kuchni i sklepie ze słabym zasięgiem             |
+| Lista zakupów z planu (planowane, po MVP)                                                                                     | Planowane                                        | Wysoka: zakupy na tydzień wprost z planu                  |
+| Zdjęcie potrawy (planowane)                                                                                                   | Pole w danych jest, upload i wolumen nie         | Średnia: łatwiejszy wybór przepisu                        |
+| Masowa podmiana archiwalnego produktu w przepisach (planowane)                                                                | Planowane                                        | Dla admina wysoka przy rosnącym katalogu                  |
+| Własny generator changelogu bez skrótu commita i z polskimi nagłówkami (planowane, tylko jeśli zacznie przeszkadzać, ADR 006) | Odroczone                                        | Niska: kosmetyka wpisów                                   |
+| Testy automatyczne domeny (planowane, po MVP)                                                                                 | Planowane                                        | Pośrednia: mniej błędów w przeliczeniach                  |
+| Logowanie i konta (planowane, bez terminu)                                                                                    | Osobna decyzja, profil może stać się kontem      | Warunek udostępnienia poza dom                            |
+| Ulubione, notatka i ocena przepisu (planowane, „później”)                                                                     | Wpisane w model jako dane użytkownika na później | Średnia: personalizacja wyboru                            |
+| Unikalność nazwy profilu bez względu na wielkość liter (planowane)                                                            | Dług po review                                   | Niska                                                     |
+| Usuwanie profilu razem z jego planami, z potwierdzeniem (planowane, po MVP)                                                   | Planowane                                        | Niska: porządek po domowniku, który przestał korzystać    |
+| Ostrzeżenie kcal produktu na żywo w formularzu admina (planowane)                                                             | Planowane, dziś ostrzeżenie dopiero po zapisie   | Dla admina średnia: szybsze łapanie literówek             |
+| Oznaczenie na liście przepisów z zamiennikiem odbiegającym kalorycznie (planowane, po MVP)                                    | Planowane                                        | Dla admina średnia: łatwiej znaleźć przepisy do poprawy   |
 
 ---
 
@@ -271,11 +302,11 @@ Z `tasks/todo.md` i dokumentów. Ocena wartości to moja propozycja.
 
 > Sano to aplikacja do planowania posiłków, którą zbudowałem dla domu. Problem był prosty: kiedy pilnujesz kalorii, każdy przepis trzeba przeliczać na liczbę porcji, zamieniać łyżki na gramy i sumować dzień. Robiłem to w głowie albo w arkuszu.
 >
-> W Sano każdy domownik ma profil z celem kalorii i szablonem dnia, np. śniadanie 7–9 z grupy „Śniadania”, obiad 13–15, przekąska, kolacja. Na ekranie głównym widzi tydzień, wybiera dzień i do każdego posiłku wybiera przepis z grupy tego posiłku. Ustawia porcje, a aplikacja przelicza gramy, miary domowe i makro i pokazuje, ile zostało do celu.
+> W Sano każdy domownik ma profil z celem kalorii i szablonem dnia, np. śniadanie 7–9 z grupy „Śniadania”, obiad 13–15, przekąska, kolacja. Na ekranie głównym widzi tydzień, wybiera dzień i do każdego posiłku wybiera przepis z grupy tego posiłku. Każdy posiłek w planie to jedna porcja, więc aplikacja od razu liczy makro dnia. W ciągu dnia oznaczam posiłki jako zjedzone albo pominięte, a podsumowanie pokazuje spożyte kalorie na tle celu i to, ile jeszcze zaplanowano. Kiedy gotuję dla kilku osób, na ekranie przepisu ustawiam liczbę porcji i dostaję gramy oraz miary domowe do odważenia.
 >
 > Druga część to panel do wprowadzania treści: produkty z makro na 100 g, przepisy ze składnikami i zamiennikami. Zadbałem o jakość danych. Gramy są jedynym źródłem prawdy, opublikowanego produktu nie da się edytować, a jeśli kalorie nie zgadzają się z makro, admin dostaje ostrzeżenie. Zamienniki są tylko podpowiedzią, więc plan zawsze ma jedną wartość kalorii.
 >
-> Świadomie odciąłem rzeczy, które nie dawały wartości dla domowników: logowanie (dostęp jest przez VPN), ogólną listę przepisów, losowanie posiłków. Inspirowałem się przepływem z aplikacji Respo, ale bez kopiowania wyglądu i treści. Decyzje zapisuję w ADR-ach, a korekty po rozmowach z „właścicielem produktu” w pliku lekcji. Teraz kończę oznaczanie posiłków jako zjedzone, a dalej są tryb offline i lista zakupów.
+> Świadomie odciąłem rzeczy, które nie dawały wartości dla domowników: logowanie (dostęp jest przez VPN), ogólną listę przepisów, losowanie posiłków. Inspirowałem się przepływem z aplikacji Respo, ale bez kopiowania wyglądu i treści. Każda aplikacja ma własną wersję i changelog po polsku, więc wiadomo, co działa na serwerze. Decyzje zapisuję w ADR-ach, a korekty po rozmowach z „właścicielem produktu” w pliku lekcji. Dalej są instalacja na telefonie z trybem offline i lista zakupów z planu.
 
 ### Historia 1: zmiana modelu grup przepisów (STAR)
 
@@ -298,6 +329,13 @@ Z `tasks/todo.md` i dokumentów. Ocena wartości to moja propozycja.
 - **Działanie:** przy testach okazało się, że po dodaniu składnika kalorie stoją w miejscu i to wygląda na błąd. Przeszedłem na liczenie na żywo, z tych samych reguł co reszta systemu, bez kopiowania logiki do formularza.
 - **Rezultat:** admin widzi makro na porcję i ostrzeżenia od razu. Lekcja: zgoda na skrót, którego użytkownik nie przetestował, nie jest prawdziwą decyzją. Przy wyborze „po zapisie” albo „na żywo” domyślnie „na żywo”. (lessons 2026-11-30, `docs/architecture.md#przeliczanie-porcji`)
 
+### Historia 4 (dodatkowa): osobne wersje web i admina (STAR)
+
+- **Sytuacja:** dwie aplikacje wdrażane jako osobne obrazy, ale nie było wiadomo, która wersja działa na serwerze ani co się w niej zmieniło. Numer w `package.json` stał na `0.1.0` i nic go nie używało.
+- **Zadanie:** dać każdej aplikacji własną wersję i changelog zrozumiały dla użytkownika, widoczne w aplikacji i na serwerze.
+- **Działanie:** porównałem trzy podejścia: changelog z commitów, release-please, jedna wspólna wersja. Wybrałem Changesets: ręczny wpis po polsku przy zmianie widocznej dla użytkownika, wersje tylko dla aplikacji. Dodałem numer wersji w interfejsie i etykietę obrazu Dockera oraz zasady w konwencjach (ADR 006).
+- **Rezultat:** każda aplikacja startuje od `0.1.0` z wpisem „stan wyjściowy MVP”. Koszt: trzeba pamiętać o wpisie, a `release:status` tylko przypomina i ma znane luki (ADR 006, Konsekwencje).
+
 ---
 
 ## 12. Pytania rekrutera z odpowiedziami
@@ -312,13 +350,13 @@ Z `tasks/todo.md` i dokumentów. Ocena wartości to moja propozycja.
    Przepływ jest podobny, ale to prywatna aplikacja na własnej bazie przepisów. Inaczej rozwiązane: grupy jako etykiety, wybór tylko z grupy posiłku, zamienniki bez wyboru, kontrola jakości danych w katalogu. Nie kopiuję wyglądu ani treści.
 
 4. **Jak priorytetyzowałeś zakres MVP?**
-   Najpierw to, bez czego nie ma wartości: katalog z poprawnymi danymi, przepisy, przeliczanie porcji, plan dnia. Wycinałem to, co dla domowników w VPN nie daje wartości: logowanie, publiczny dostęp, losowanie, ogólną listę przepisów. Plan dnia podzieliłem na część A (plan i wybór) i B (zjedzony / pominięty, podsumowanie).
+   Najpierw to, bez czego nie ma wartości: katalog z poprawnymi danymi, przepisy, przeliczanie porcji, plan dnia. Wycinałem to, co dla domowników w VPN nie daje wartości: logowanie, publiczny dostęp, losowanie, ogólną listę przepisów. Plan dnia podzieliłem na część A (plan i wybór) i B (zjedzony / pominięty, podsumowanie), obie działają.
 
 5. **Dlaczego bez logowania?**
    Dostęp jest tylko przez VPN dla zaufanych osób. Konta to hasła i reset hasła bez zysku dla nich. Koszt znam: każdy może wejść w cudzy profil. Logowanie jest warunkiem wyjścia poza dom.
 
 6. **Jak mierzyłbyś sukces?** (odpowiedź zaakceptowana 2026-12-02; w repo nie ma metryk ani analityki)
-   Odsetek dni tygodnia z zaplanowanymi wszystkimi posiłkami, odsetek posiłków oznaczonych jako zjedzone lub pominięte (po części B), liczba dni, w których spożyte kcal mieszczą się w np. ±10% celu, oraz liczba opublikowanych przepisów na grupę.
+   Odsetek dni tygodnia z zaplanowanymi wszystkimi posiłkami, odsetek posiłków oznaczonych jako zjedzone lub pominięte (dane są w planie dnia od 2026-12-02), liczba dni, w których spożyte kcal mieszczą się w np. ±10% celu, oraz liczba opublikowanych przepisów na grupę.
 
 7. **Jak dbasz o jakość danych?**
    Gramy jako źródło prawdy, limity fizyczne na 100 g, ostrzeżenie o niespójnych kaloriach, zamrożenie opublikowanych produktów, słowniki zamiast wolnego tekstu, publikacja przepisu tylko gdy jest kompletny.
@@ -327,25 +365,28 @@ Z `tasks/todo.md` i dokumentów. Ocena wartości to moja propozycja.
    To decyzja właściciela produktu. Plan ma mieć jedną wartość kalorii, a zamiennik ma dobraną gramaturę do podobnych kcal, więc różnica jest mała. Koszt: plan nie wie, że użyto zamiennika.
 
 9. **Co byś zrobił inaczej?**
-   Wcześniej pytałbym o przykłady przy niejasnym modelu (grupy) i nie upraszczałbym zakresu wbrew referencji (tydzień). Pierwsze testy domeny dodałbym wcześniej, bo przeliczenia to najwrażliwsze miejsce.
+   Wcześniej pytałbym o przykłady przy niejasnym modelu (grupy) i nie upraszczałbym zakresu wbrew referencji (tydzień). Wcześniej zapytałbym też, do czego służą porcje: najpierw licznik porcji był przy każdym posiłku w planie i liczył makro dnia na N porcji, a użytkownik planuje tylko to, co sam zje. Skończyło się usunięciem porcji z planu i migracją, która przeliczyła zapisane dni (lessons 2026-12-02). Pierwsze testy domeny dodałbym wcześniej, bo przeliczenia to najwrażliwsze miejsce.
 
 10. **Jak zbierałeś wymagania?**
     Z referencji ekranów i przez pytania do właściciela produktu przed każdym zadaniem: propozycje z domyślną odpowiedzią, akceptacja, a korekty zapisuję jako reguły w pliku lekcji.
 
 11. **Jak dokumentujesz decyzje?**
-    ADR-y dla decyzji architektonicznych i produktowych (np. profile bez logowania), plik lekcji dla korekt użytkownika, opis modelu domeny w architekturze. Stała kolejność po każdej funkcji: zmiany → przegląd kodu → aktualizacja opisów biznesowego i funkcjonalnego. Funkcja nie jest skończona bez aktualnych opisów, a opisów nie aktualizuję przed przeglądem, bo poprawki z przeglądu zmieniają kod (`CLAUDE.md` Workflow pkt 7, lessons 2026-12-02). Dokumentację porównuję z kodem i to, czego jeszcze nie ma, oznaczam jako planowane.
+    ADR-y dla decyzji architektonicznych i produktowych (np. profile bez logowania), plik lekcji dla korekt użytkownika, opis modelu domeny w architekturze. Stała kolejność po każdej funkcji: zmiany (z changesetem, gdy zmiana jest widoczna dla użytkownika, pkt 7) → przegląd kodu (pkt 8) → aktualizacja opisów biznesowego i funkcjonalnego. Funkcja nie jest skończona bez aktualnych opisów, a opisów nie aktualizuję przed przeglądem, bo poprawki z przeglądu zmieniają kod (`CLAUDE.md` Workflow pkt 9, lessons 2026-12-02). Dokumentację porównuję z kodem i to, czego jeszcze nie ma, oznaczam jako planowane.
 
 12. **Co się dzieje, gdy admin zmieni przepis, który ktoś ma w planie?**
-    Plan wskazuje przepis, więc kcal w zapisanych dniach się zmienią. Archiwalny przepis zostaje w planie, ale nie da się go wybrać na nowo. To świadomy kompromis na MVP.
+    Plan wskazuje przepis, więc kcal w zapisanych dniach się zmienią, także „spożyte” w przeszłych dniach. Archiwalny przepis zostaje w planie, ale nie da się go wybrać na nowo. To świadomy kompromis na MVP.
 
 13. **Jakie widzisz ryzyka?**
-    Bezpieczeństwo zależy tylko od VPN, brak backupu bazy, brak testów automatycznych, brak HTTPS blokuje instalację na telefonie.
+    Bezpieczeństwo zależy tylko od VPN, backup bazy ustalony, ale jeszcze niewdrożony, zmiany modelu mogą przeliczać historię (usunięcie porcji z planu), brak testów automatycznych, brak HTTPS blokuje instalację na telefonie.
 
 14. **Co dalej?**
-    Domknięcie zjedzony / pominięty, potem PWA i tryb offline dla tygodnia, lista zakupów z planu, zdjęcia potraw.
+    PWA i tryb offline dla tygodnia, lista zakupów z planu, zdjęcia potraw. Dla admina ostrzeżenie kcal produktu na żywo i masowa podmiana archiwalnych produktów.
 
 15. **Jak to by się skalowało na więcej użytkowników?**
     Model profilu da się zamienić na konto. Przed wyjściem poza dom potrzebne są logowanie, HTTPS, backup i rozdzielenie ról. Panel admina jest osobną aplikacją, więc można go zabezpieczyć niezależnie.
+
+16. **Skąd wiadomo, jaka wersja aplikacji działa na serwerze i co się zmieniło?**
+    Każda aplikacja (web, admin) ma własny numer SemVer, widoczny w jej interfejsie i w etykiecie obrazu Dockera. Zmiany opisuję ręcznie po polsku w `CHANGELOG.md`, przez Changesets. Nie wybrałem changelogu z commitów, bo commity są po angielsku i nie mówią, której aplikacji dotyczą, ani release-please, bo wymaga GitHuba, a repo jest lokalne (ADR 006).
 
 ---
 
@@ -360,7 +401,7 @@ Rzeczy, których nie da się ustalić z repo. Propozycje odpowiedzi zaakceptowa�
 | Kim jest „właściciel produktu” i kim administrator?             | w praktyce autor i domownicy. Repo mówi tylko o „użytkowniku” i „właścicielu produktu” w lekcjach.                                                                            |
 | Ile osób faktycznie używa aplikacji i ile jest przepisów?       | kilka profili domowych. Seed ma jeden profil „Domowy” (cel 2000 kcal, 4 posiłki). Liczb z produkcji repo nie zna.                                                             |
 | Skąd pochodzą wartości odżywcze produktów?                      | wpisywane ręcznie z etykiet albo tabel wartości odżywczych. Integracji zewnętrznych brak.                                                                                     |
-| Kto odpowiada za backup i jak często?                           | codzienny zrzut bazy na osobny dysk. W ADR 002 to „do ustalenia”.                                                                                                             |
+| Kto odpowiada za backup i jak często?                           | codzienny zrzut bazy na osobny dysk. Zapisane w ADR 002 jako ustalone 2026-12-02, jeszcze niewdrożone.                                                                        |
 | Czy aplikacja ma wspierać diety specjalne (np. bezglutenowa)?   | dziś tylko przez zamienniki i grupy. Brak oznaczeń alergenów w modelu.                                                                                                        |
 | Co z prywatnością danych (plany jedzenia)?                      | dane zostają na domowym serwerze, bez zewnętrznych usług. Przy kontach potrzebne będą zasady RODO.                                                                            |
 | Dlaczego Next.js i jeden stack? (pytanie techniczne, może paść) | ADR 001: jeden język i wspólne typy od bazy do UI, brak potrzeby osobnego API.                                                                                                |
@@ -369,11 +410,19 @@ Rzeczy, których nie da się ustalić z repo. Propozycje odpowiedzi zaakceptowa�
 
 ## Co się zmieniło od ostatniej wersji
 
-Kod bez zmian (HEAD nadal 6cc52b2). Zmiany dotyczą dokumentacji projektu, która teraz zgadza się z kodem:
+Poprzednia wersja: commit 6cc52b2. Od niej doszły commity b060135 (dokumentacja), 073011e, 024b5bf i 4023103 (stany posiłku, 1 porcja na posiłek, podsumowanie dnia).
 
-- PWA, tryb offline, upload zdjęć, wolumen na zdjęcia i endpointy HTTP są w `docs/architecture.md` i ADR 002 oznaczone jako planowane. Ten opis mówi teraz wprost, że aplikacja działa tylko online i bez zdjęć (sekcje 3, 5, 9, 10).
-- `apps/web/CLAUDE.md` potwierdza, że profili nie da się usuwać, usuwa się tylko zapamiętany wybór profilu („Zmień profil”, sekcja 3).
-- `tasks/todo.md`: CRUD przepisów i ostrzeżenie o kcal zamiennika odhaczone, plan Zjedzony / Pomiń ma krok 1 zrobiony, krok 2 czeka (sekcja 5).
-- `CLAUDE.md` i `tasks/lessons.md`: nowy krok workflow, zmiany → `/review` → `/opisy` (sekcja 12, pytanie 11).
-- Zmiany w `docs/conventions.md` (wspólne formularze, błąd `ValidationError`) są techniczne i nie wpływają na opis biznesowy.
-- Sekcja 13: propozycje odpowiedzi na otwarte pytania (model biznesowy, metryki, role, skala, źródło wartości odżywczych, backup, diety, prywatność) zaakceptowane przez właściciela produktu 2026-12-02; sekcja nazywa się teraz „Ustalone odpowiedzi”.
+- **Zjedzony / Pominięty działa w aplikacji** (ADR 005 pkt 7): przełączniki z cofnięciem, Zjedzony tylko z przepisem i tylko dziś albo wstecz, wybór przepisu dla pominiętego przywraca go do planu, zmiana z nieaktualnej karty kończy się „Odśwież stronę”. Część „W toku” w sekcji 5 usunięta, reguły w sekcji 7 bez dopisku „niezacommitowane” (sekcje 3, 4, 5, 6, 7, 10).
+- **Posiłek w planie to zawsze 1 porcja** (lessons 2026-12-02, ADR 005 pkt 6, migracja usuwająca kolumnę porcji). Liczba porcji tylko na ekranie przepisu, do policzenia składników. Nowa decyzja nr 9 w sekcji 8 zastąpiła „ostrzeżenia zamiast blokad” (ta reguła zostaje w sekcji 7). Nowe ryzyko w sekcji 9: migracja przeliczyła zapisane dni (sekcje 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12).
+- **Podsumowanie dnia**: spożyte kcal na tle celu, zaplanowane z komunikatem, tabela makro spożyte / zaplanowane (sekcje 3, 4, 5, 6, 7).
+- **Karta posiłku**: zjedzone i pominięte zwinięte, akcje Zmień / Pomiń / Zjedzony w jednej linii (sekcje 3, 5).
+- **Backup** w ADR 002 ustalony (codzienny zrzut na osobny dysk), jeszcze niewdrożony (sekcje 9, 12, 13).
+- **Nowe pozycje w `tasks/todo.md`**: usuwanie profilu z planami, ostrzeżenie kcal produktu na żywo w adminie, oznaczanie przepisów z odbiegającym zamiennikiem (sekcja 10).
+
+## Aktualizacja 2026-12-03 (wersjonowanie aplikacji)
+
+Podstawa: commit 4023103 plus niezacommitowane zmiany (ADR 006).
+
+- **Osobne wersje web i admina przez Changesets** (ADR 006): własny SemVer od `0.1.0`, własny `CHANGELOG.md` po polsku, wersja w interfejsie i w etykiecie obrazu Dockera. Nowa podsekcja „Wersjonowanie i wydania” w sekcji 7, decyzja nr 11 w sekcji 8, historia 4 w sekcji 11, pytanie 16 w sekcji 12, wiersze w sekcjach 4, 5, 9, 10 (rozwinięcie nagłówka „Stan na”).
+- **Poprawione odwołanie do `CLAUDE.md`**: opisy to Workflow pkt 9 (było pkt 7), review to pkt 8, a pkt 7 to changeset przy zmianie widocznej dla użytkownika (pytanie 11, sekcja 12).
+- Usunięta wzmianka, że wersjonowanie jest rozpoczęte i pominięte.
