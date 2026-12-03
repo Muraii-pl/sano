@@ -1,6 +1,6 @@
 # Sano: opis funkcjonalny
 
-Stan na: 2026-12-03 (commit 4023103, plus niezacommitowane zmiany: osobne wersjonowanie aplikacji, ADR 006). Funkcje z tej pracy (UC-D1, sekcja 4) działają w kodzie working tree, ale nie są jeszcze w żadnym commicie, a tagi `@sano/web@0.1.0` i `@sano/admin@0.1.0` jeszcze nie istnieją (`git tag` jest puste).
+Stan na: 2026-12-03 (commit 15bbfe8). Tagi `@sano/web@0.1.0` i `@sano/admin@0.1.0` istnieją (`git tag`).
 
 Dokument opisuje, co aplikacja robi i jak się zachowuje, na podstawie działającego kodu. Rzeczy, których w kodzie jeszcze nie ma, są oznaczone „(planowane)”. Kontekst biznesowy („po co”) jest w `docs/learning/opis-biznesowy.md`.
 
@@ -77,17 +77,17 @@ Dolny pasek zakładek: „Dzień” (`/`, także `/posilek/*` i `/przepisy/*`) i
 
 Menu: Przepisy, Grupy, Produkty, Miary, Ustawienia (`apps/admin/src/features/navigation/admin-nav.tsx`). W górnym pasku na każdym ekranie obok „Sano, panel admina” jest wersja („v0.1.0”, `apps/admin/src/app/layout.tsx`).
 
-| Trasa                                 | Ekran           | Co pokazuje                                                                                                              | Akcje                                                                                                        | Dokąd prowadzi                      |
-| ------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
-| `/?szukaj=&status=&grupa=&usunieto=`  | Przepisy        | Tabela: nazwa, status, grupy, czas, makro na porcję, liczba składników, znacznik archiwalnego produktu                   | Filtry (GET), „Dodaj przepis”                                                                                | `/przepisy/nowy`, `/przepisy/<id>`  |
-| `/przepisy/nowy`                      | Nowy przepis    | Formularz: nazwa, grupy, czasy, porcje bazowe, edytor składników z zamiennikami, kroki, wskazówki, podgląd makro na żywo | Zapis (`createRecipeAction`)                                                                                 | `/przepisy/<id>?dodano=1`           |
-| `/przepisy/[id]?dodano=`              | Edycja przepisu | Formularz (gdy `can.edit`) albo podgląd, braki do publikacji, przyciski statusu                                          | Zapis (`updateRecipeAction`), Opublikuj… / Archiwizuj… / Usuń szkic… (`changeRecipeStatusAction`, pole `op`) | `/?usunieto=1` po usunięciu         |
-| `/produkty?szukaj=&status=&usunieto=` | Produkty        | Tabela: nazwa, status, makro na 100 g, miary, liczba przepisów                                                           | Filtry (GET), „Dodaj produkt”                                                                                | `/produkty/nowy`, `/produkty/<id>`  |
-| `/produkty/nowy`                      | Nowy produkt    | Formularz: nazwa, kcal / B / T / W na 100 g, miary ze słownika z wagą                                                    | Zapis (`createProductAction`)                                                                                | `/produkty/<id>?dodano=1`           |
-| `/produkty/[id]?dodano=`              | Produkt         | Formularz (tylko szkic) albo odczyt, ostrzeżenie kcal, przepisy używające produktu, przyciski statusu                    | Zapis (`updateProductAction`), Opublikuj / Archiwizuj / Usuń (`changeProductStatusAction`)                   | `/produkty?usunieto=1` po usunięciu |
-| `/grupy`                              | Grupy przepisów | Lista grup z liczbą przepisów                                                                                            | Dodaj, zmień nazwę, usuń                                                                                     | ta sama strona                      |
-| `/miary`                              | Miary           | Słownik miar z liczbą produktów                                                                                          | Dodaj, zmień nazwę, usuń                                                                                     | ta sama strona                      |
-| `/ustawienia`                         | Ustawienia      | Progi ostrzeżeń kcal produktu i zamiennika (%)                                                                           | Zapis (`updateSettingsAction`)                                                                               | ta sama strona                      |
+| Trasa                                 | Ekran           | Co pokazuje                                                                                                                                          | Akcje                                                                                                        | Dokąd prowadzi                      |
+| ------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| `/?szukaj=&status=&grupa=&usunieto=`  | Przepisy        | Tabela: nazwa, status, grupy, czas, makro na porcję, liczba składników, znacznik archiwalnego produktu                                               | Filtry (GET), „Dodaj przepis”                                                                                | `/przepisy/nowy`, `/przepisy/<id>`  |
+| `/przepisy/nowy`                      | Nowy przepis    | Formularz: nazwa, grupy, czasy, porcje bazowe, edytor składników z zamiennikami, kroki, wskazówki, podgląd makro na żywo                             | Zapis (`createRecipeAction`)                                                                                 | `/przepisy/<id>?dodano=1`           |
+| `/przepisy/[id]?dodano=`              | Edycja przepisu | Formularz (gdy `can.edit`) albo podgląd, braki do publikacji, przyciski statusu                                                                      | Zapis (`updateRecipeAction`), Opublikuj… / Archiwizuj… / Usuń szkic… (`changeRecipeStatusAction`, pole `op`) | `/?usunieto=1` po usunięciu         |
+| `/produkty?szukaj=&status=&usunieto=` | Produkty        | Tabela: nazwa, status, makro na 100 g, miary, liczba przepisów                                                                                       | Filtry (GET), „Dodaj produkt”                                                                                | `/produkty/nowy`, `/produkty/<id>`  |
+| `/produkty/nowy`                      | Nowy produkt    | Formularz: nazwa, kcal / B / T / W na 100 g (z ostrzeżeniem kcal na żywo), miary ze słownika z wagą                                                  | Zapis (`createProductAction`)                                                                                | `/produkty/<id>?dodano=1`           |
+| `/produkty/[id]?dodano=`              | Produkt         | Formularz (tylko szkic) z ostrzeżeniem kcal na żywo albo odczyt z ostrzeżeniem z zapisanych wartości, przepisy używające produktu, przyciski statusu | Zapis (`updateProductAction`), Opublikuj / Archiwizuj / Usuń (`changeProductStatusAction`)                   | `/produkty?usunieto=1` po usunięciu |
+| `/grupy`                              | Grupy przepisów | Lista grup z liczbą przepisów                                                                                                                        | Dodaj, zmień nazwę, usuń                                                                                     | ta sama strona                      |
+| `/miary`                              | Miary           | Słownik miar z liczbą produktów                                                                                                                      | Dodaj, zmień nazwę, usuń                                                                                     | ta sama strona                      |
+| `/ustawienia`                         | Ustawienia      | Progi ostrzeżeń kcal produktu i zamiennika (%)                                                                                                       | Zapis (`updateSettingsAction`)                                                                               | ta sama strona                      |
 
 ## 4. Przypadki użycia
 
@@ -295,14 +295,17 @@ Wspólny wzorzec błędów (`apps/*/src/features/forms/action-result.ts`, funkcj
 - Scenariusz główny:
   1. `/produkty/<id>` → `catalog.products.get`: produkt, przepisy, które go używają, `kcalCheck` (`checkKcalConsistency` z progiem z ustawień) i dozwolone operacje `can`.
   2. Zapis → `catalog.products.update` → `product.update(details)` → `save(product, expectedStatus)`.
-  3. `refresh()`, „Zapisano zmiany.”. Ostrzeżenie kcal przelicza się po zapisie.
+  3. `refresh()`, „Zapisano zmiany.”.
+  4. Ostrzeżenie kcal jest **na żywo**, przed zapisem: `ProductForm` na każdą zmianę pól kcal / B / T / W woła `previewProductKcal(pola, kcalTolerancePercent)` (`packages/core/src/preview.ts`) i przekazuje wynik do `KcalWarning variant="live"`. Próg (`productKcalTolerancePercent`) dostarcza serwer: strona produktu z `product.kcalCheck.tolerancePercent`, strona nowego produktu z `settings.get` (`new-product-form.tsx`). W widoku tylko do odczytu (produkt opublikowany lub archiwalny) ostrzeżenie liczy serwer z zapisanych wartości (`kcalCheck` z `GetProduct`) i pokazuje je pod wartościami odżywczymi (`KcalWarning variant="saved"`); nad formularzem ostrzeżenia już nie ma.
 - Błędy:
   - Edycja nieszkicu (spreparowany POST): „Nie można edytować produktu „X”: nie jest szkicem”.
   - Miara spoza produktu: „Miara „X” nie należy do tego produktu”.
   - Status zmieniony w innej karcie: „Produkt zmienił się w międzyczasie (albo został usunięty). Odśwież stronę.” (`ConflictError`, `prisma-product-repository.ts`).
-- Ostrzeżenie (nie blokada): „Sprawdź kalorie: nie zgadzają się z makroskładnikami.” z wartościami wpisanymi i wyliczonymi.
+- Ostrzeżenie (nie blokada): „Sprawdź kalorie: nie zgadzają się z makroskładnikami.” z wartościami wpisanymi i wyliczonymi („Wpisano X, a z makro (4 kcal/g białka i węglowodanów, 9 kcal/g tłuszczu) wychodzi Y (różnica Z%). Próg ostrzeżenia: P%”). Wariant `live` dopisuje „(z ustawień)” i nie ma linku do ustawień (przejście gubiłoby niezapisane pola), wariant `saved` ma link „ustawieniach”.
+- Kiedy podgląd milczy (`previewProductKcal` zwraca `null`): któreś pole puste lub niepoprawne (`fieldNumber`), wartości przekraczają limity zapisu (`isPlausiblePer100g`, ta sama reguła co `assertPlausiblePer100g`: podgląd nie ostrzega, gdy zapis i tak odrzuci wartości błędem, który pokaże walidacja), albo próg z bazy jest niepoprawny (`validTolerance`: nieskończony lub ujemny, możliwy tylko po ręcznym wpisie w bazie; zamiast rzucać z domeny w trakcie renderu, podgląd się wyłącza).
+- Dostępność: `KcalWarning variant="live"` ma stale obecny w DOM region `<p role="status" className="sr-only">` z samym tytułem (czytniki ekranu pomijają region, który pojawia się od razu z treścią; liczby zmieniają się z każdym klawiszem i zasypałyby ogłoszeniami). Widoczny tytuł ma wtedy `aria-hidden`, żeby nie był czytany drugi raz. Ten sam wzorzec ma `SubstituteKcalWarning` w `ingredients-editor.tsx`.
 - Wynik: zmienione wartości. Miara z tą samą pozycją słownika zachowuje id (przepisy jej nie tracą). Usunięta miara → przepisy dostają `measureId = null` i pokazują same gramy.
-- Gdzie: `apps/admin/src/app/produkty/[id]/page.tsx` → `features/products/product-details.tsx`, `product-form.tsx` → `actions.ts#updateProductAction` → `GetProduct`, `UpdateProduct` → `Product.update`, `checkKcalConsistency` (`packages/domain/src/catalog/kcal-consistency.ts`).
+- Gdzie: `apps/admin/src/app/produkty/[id]/page.tsx` → `features/products/product-details.tsx`, `product-form.tsx` → `actions.ts#updateProductAction` → `GetProduct`, `UpdateProduct` → `Product.update`. Ostrzeżenie: `features/products/kcal-warning.tsx` (`KcalWarning`), na żywo `previewProductKcal` (`packages/core/src/preview.ts`), z zapisanych wartości `GetProduct` → `toKcalCheckDto` (`packages/core/src/application/catalog/kcal-check-dto.ts`, jedno mapowanie dla serwera i podglądu; `finiteOrNull` zamienia `Infinity` na `null`, bo JSON go nie zna; `KcalCheckDto.enteredKcal` to wpisane kcal) → `checkKcalConsistency` (`packages/domain/src/catalog/kcal-consistency.ts`).
 
 #### UC-A4. Publikacja, archiwizacja i usunięcie produktu
 
@@ -401,7 +404,7 @@ Wspólny wzorzec błędów (`apps/*/src/features/forms/action-result.ts`, funkcj
 - Aktor: admin. Cel: zmienić progi ostrzeżeń kcal bez wdrożenia.
 - Scenariusz: `/ustawienia` → `settings.get` (brak wiersza w bazie = wartość domyślna z `DEFAULT_APP_SETTINGS`) → zapis → `settings.update` (zod 0–100, liczba całkowita) → `AppSettings.with` → upsert kluczy w jednej transakcji.
 - Błędy: „Próg: podaj wartość”, „Próg: podaj liczbę całkowitą”, „Próg: od 0 do 100%”.
-- Wynik: „Zapisano ustawienia.”. Nowy próg działa od razu w ostrzeżeniu produktu (po odczycie) i w podglądzie zamienników (po ponownym wczytaniu formularza).
+- Wynik: „Zapisano ustawienia.”. Nowy próg działa przy następnym wczytaniu strony: w ostrzeżeniu produktu (na żywo w formularzu i w widoku do odczytu) oraz w podglądzie zamienników. Otwarty formularz zachowuje próg sprzed zmiany, bo dostał go od serwera przy renderze.
 - Gdzie: `apps/admin/src/features/settings/*` → `packages/core/src/application/settings/settings-use-cases.ts` → `AppSettings` (`packages/domain/src/settings/app-settings.ts`) → `PrismaSettingsRepository`.
 
 ### Proces deweloperski (poza aplikacją)
@@ -634,7 +637,7 @@ Niektóre reguły są celowo powtórzone w zod i w domenie (komentarze w `recipe
 
 | Ostrzeżenie | Funkcja domeny                                         | Wzór                                                                              | Próg (ustawienie, domyślnie) | Minimalna różnica               | Gdzie widać                           |
 | ----------- | ------------------------------------------------------ | --------------------------------------------------------------------------------- | ---------------------------- | ------------------------------- | ------------------------------------- |
-| Produkt     | `checkKcalConsistency` (`catalog/kcal-consistency.ts`) | `oczekiwane = 4·B + 9·T + 4·W`, `odchylenie =                                     | kcal − oczekiwane            | / oczekiwane`. Zgodne, gdy `    | różnica                               | < 10`**lub**`odchylenie ≤ próg`            | `productKcalTolerancePercent`, 15%                                                                                      | `MIN_KCAL_DIFFERENCE = 10` kcal | Strona produktu po zapisie: „Sprawdź kalorie: nie zgadzają się z makroskładnikami.” |
+| Produkt     | `checkKcalConsistency` (`catalog/kcal-consistency.ts`) | `oczekiwane = 4·B + 9·T + 4·W`, `odchylenie =                                     | kcal − oczekiwane            | / oczekiwane`. Zgodne, gdy `    | różnica                               | < 10`**lub**`odchylenie ≤ próg`            | `productKcalTolerancePercent`, 15%                                                                                      | `MIN_KCAL_DIFFERENCE = 10` kcal | Formularz produktu, na żywo (`previewProductKcal`), oraz widok do odczytu z zapisanych wartości: „Sprawdź kalorie: nie zgadzają się z makroskładnikami.” Podgląd milczy przy niepełnych polach, wartościach ponad limity zapisu i niepoprawnym progu |
 | Zamiennik   | `checkSubstituteKcal` (`recipes/substitute-kcal.ts`)   | kcal zamiennika dla jego gramów vs kcal składnika dla jego gramów. Podobne, gdy ` | różnica                      | < 10`**lub**`odchylenie ≤ próg` | `substituteKcalTolerancePercent`, 10% | `MIN_SUBSTITUTE_KCAL_DIFFERENCE = 10` kcal | Formularz przepisu, na żywo: „Inna kaloryczność niż składnik: zamiennik X kcal, składnik Y kcal (różnica Z%, próg P%).” |
 
 Przykłady z seeda:
@@ -827,7 +830,7 @@ Kroki słownie:
     Port `Clock` z implementacją `zonedClock(APP_TIME_ZONE)` przez `Intl.DateTimeFormat.formatToParts`. Serwer w Dockerze ma UTC, a po północy czasu polskiego „dziś” z zegara serwera byłoby jeszcze wczoraj. Daty są tekstem RRRR-MM-DD, a arytmetyka idzie na północy UTC (`calendar.ts`), więc zmiana czasu nie przesuwa dni.
 
 15. **Jak działa podgląd makro na żywo w adminie, skoro domena ma być na serwerze?**
-    Domena jest czysta, więc może działać w przeglądarce. `@sano/core/preview` nie ma `server-only`, zamienia tekst z pól na liczby (`parseDecimal`) i woła `nutritionPerServing` oraz `checkSubstituteKcal`. Reguła jest jedna, bez kopii w aplikacji. Dane produktów (makro na 100 g) dostarcza serwer w `RecipeFormDto`.
+    Domena jest czysta, więc może działać w przeglądarce. `@sano/core/preview` nie ma `server-only`, zamienia tekst z pól na liczby (`parseDecimal`) i woła `nutritionPerServing`, `checkSubstituteKcal` oraz `checkKcalConsistency` (ostrzeżenie kcal produktu, `previewProductKcal`; limity zapisu sprawdza wspólne `isPlausiblePer100g`). Reguła jest jedna, bez kopii w aplikacji. Dane produktów (makro na 100 g) dostarcza serwer w `RecipeFormDto`, a próg ostrzeżenia produktu serwer przekazuje do formularza jako prop. Wynik mapuje na DTO to samo `toKcalCheckDto` co strona serwerowa.
 
 16. **Dlaczego składniki przepisu zapisujesz metodą „usuń i wstaw”?**
     Nic poza przepisem nie wskazuje na id składników, a aktualizacja wiersz po wierszu złamałaby `@@unique([recipeId, productId])` przy zamianie produktów między wierszami. Miary produktu zapisuję odwrotnie, po id (`upsert`), bo wskazują na nie przepisy.
@@ -883,32 +886,24 @@ Kroki słownie:
 
 ### Rozbieżności między dokumentacją a kodem
 
-1. Komentarz w `packages/core/src/application/meal-planning/day-plan.ts#loadRecipesFor` (linie 67–68): „Przepis usunięty (szkic) po wyborze”. Szkicu nie da się wybrać do posiłku (`DayPlan.chooseRecipe` wymaga opublikowanego), a opublikowanego nie da się usunąć, więc opisany przypadek zachodzi tylko po ręcznej zmianie w bazie.
-
-2. `tasks/todo.md`, zadanie „plan dnia bez porcji”, krok 3: „makro z nagłówkiem „Na 1 porcję””. W kodzie karta posiłku pokazuje `MacroFacts` bez nagłówka (`apps/web/src/features/day-plan/meal-card.tsx`); 1 porcja wynika tylko z linku `?porcje=1` i komentarza w kodzie.
-3. `apps/web/CLAUDE.md`: „`"use client"` tylko tam, gdzie potrzebna jest interakcja (np. licznik porcji…)”. Licznik porcji (`apps/web/src/features/recipes/servings-stepper.tsx`) nie jest komponentem klienckim, tylko zestawem linków `?porcje=N`. Klienckie są m.in. `meal-state-buttons.tsx` i `date-picker.tsx`.
-
-4. `tasks/todo.md` (blok „W toku”): „agent pisze pliki `.changeset/<nazwa>.md` ręcznie, bo `changeset add` jest interaktywne”. `docs/conventions.md` i ADR 006 podają już tryb nieinteraktywny `pnpm changeset add --minor @sano/web -m "…"` (odrzuca nazwy z `packages/*`). Obowiązuje `docs/conventions.md`; notatka w `tasks/todo.md` jest nieaktualna. Samego trybu bez pytań nie sprawdzałem uruchomieniem, opieram się na dokumentacji.
-5. ADR 006 mówi, że tagi `@sano/web@0.1.0` i `@sano/admin@0.1.0` stawia `pnpm release:tag` po pierwszym commicie; `git tag` jest dziś puste, a zmiany są niezacommitowane. To stan przejściowy, nie błąd.
-
-Rozbieżności z poprzedniej wersji są rozwiązane (lista w sekcji 14 poprzedniej wersji i poniżej).
+Brak znanych rozbieżności. Ostatnie (nagłówek „Na 1 porcję” w opisie kroku 3 zadania „plan dnia bez porcji”, komentarz `loadRecipesFor`, przykład `"use client"` w `apps/web/CLAUDE.md`) poprawiono 2026-12-03.
 
 ### Otwarte pytania
 
-1. `ChangeMealState` rzuca `ConflictError` („Stan posiłku zmienił się w innej karcie…”) wewnątrz funkcji zmiany, a `changeDay` łapie każdy pierwszy `ConflictError` i ponawia. Wynik jest poprawny (drugie sprawdzenie da ten sam błąd), ale kosztuje dodatkowy odczyt dnia. Czy to zamierzone, czy błąd „nieaktualnego ekranu” powinien omijać ponowienie (np. osobny typ błędu)?
+1. Wersja w `pnpm dev` zostaje stara po `release:version` do restartu serwera (opisane w `docs/conventions.md`). Czy to wystarcza, czy `next.config.ts` ma ją odświeżać? Nie ustalono.
+2. `release:status` jest tylko przypomnieniem (nie widzi zmian tylko w `packages/*`). Czy dodać hook lub krok w `/review`, który to wymusza? ADR 006 tego nie zakłada.
 
-2. Wersja w `pnpm dev` zostaje stara po `release:version` do restartu serwera (opisane w `docs/conventions.md`). Czy to wystarcza, czy `next.config.ts` ma ją odświeżać? Nie ustalono.
-3. `release:status` jest tylko przypomnieniem (nie widzi zmian tylko w `packages/*`). Czy dodać hook lub krok w `/review`, który to wymusza? ADR 006 tego nie zakłada.
-
-### Ustalone (dawniej otwarte pytania, decyzje właściciela produktu 2026-12-02)
+### Ustalone (dawniej otwarte pytania, decyzje właściciela produktu 2026-12-02 i 2026-12-03)
 
 1. **`DayPlan.restore` a zjedzony posiłek bez przepisu:** odczyt ma tolerować takie dane i traktować posiłek jak zaplanowany, żeby jeden zły wiersz nie blokował zmian w całym dniu. **Zrobione** (commit 073011e): `DayPlan.restore` zamienia taki posiłek na `PLANNED`, poprawka trafia do bazy przy następnym zapisie dnia.
-2. **Ostrzeżenie kcal produktu:** ma być na żywo w formularzu (przez `@sano/core/preview`), zgodnie z lekcją UI. Zadanie w `tasks/todo.md`; dziś nadal pokazuje się po zapisie.
+2. **Ostrzeżenie kcal produktu:** ma być na żywo w formularzu (przez `@sano/core/preview`). **Zrobione** (commit 15bbfe8): `previewProductKcal`, `KcalWarning` w wariantach `live` i `saved`.
 3. **Równoległa edycja szkicu produktu:** zostaje „ostatni zapis wygrywa”. Szkic edytuje jeden admin, kontrola wersji nie jest potrzebna.
 4. **Nazwa przepisu:** celowo nieunikalna, bo dwa warianty przepisu mogą się nazywać tak samo.
 5. **Oznaczanie przepisów z „niepodobnym” zamiennikiem na liście w adminie:** zadanie po MVP (`tasks/todo.md`).
 6. **Usuwanie profili:** zadanie po MVP (`tasks/todo.md`); dziś profilu nie da się usunąć.
 7. **`PublishRecipe` bez sprawdzania wersji:** zostaje, wystarczy ostrzeżenie w tekście potwierdzenia.
+8. **`ChangeMealState` a ponowienie w `changeDay` (decyzja 2026-12-03):** zostaje `ConflictError` dla nieaktualnej karty; jedno zbędne ponowienie (dodatkowy odczyt) jest akceptowalne, bez osobnego typu błędu.
+9. **Podsumowanie przyszłego dnia (decyzja 2026-12-03, review S13):** główna liczba zostaje „spożyte” (P7), bez zamiany na zaplanowane kcal.
 
 ## 14. Co się zmieniło od ostatniej wersji
 
@@ -923,10 +918,18 @@ Zmienione sekcje: nagłówek, 2 (aktorzy), 3 (ekran `/`), 4 (wstęp, UC-W5, UC-W
 
 Bez zmian: sekcje 1 i 9 (przepływ wyboru przepisu nie zależał od porcji), przypadki admina.
 
-### Aktualizacja 2026-12-03 (niezacommitowane, ADR 006)
+### Aktualizacja 2026-12-03 (ADR 006, później commit d122eea)
 
 Stan bazowy bez zmian: commit 4023103. Dodano osobne wersjonowanie aplikacji web i admin (Changesets):
 
 - Nowy przypadek UC-D1 (sekcja 4, podsekcja „Proces deweloperski”): przepływ `changeset add` → `release:status` → `release:version` → commit → `release:tag` → `docker:up`, ograniczenia, gdzie widać wersję, mapa funkcji na kod.
 - Zmienione sekcje: nagłówek, 1 (akapit o wersjach), 2 (deweloper jako aktor), 3 (wersja na `/profil` w web i w górnym pasku admina), 4 (UC-D1), 10 (wiersz „Wersjonowanie i identyfikacja wdrożenia”), 11 (pytania 22–25), 12 (ćwiczenie 9, dawne 9 jest teraz 10), 13 (rozbieżności 4–5, otwarte pytania 2–3).
 - Bez zmian: sekcje 5–9 i pozostałe przypadki użycia.
+
+### Aktualizacja 2026-12-03 (commit 15bbfe8)
+
+Stan bazowy: wcześniejszy opis z commitu 4023103 plus ADR 006 (teraz w commicie d122eea). Od tego czasu: 39bd164 (poprawki dokumentacji) i 15bbfe8 (ostrzeżenie kcal produktu na żywo).
+
+- Ostrzeżenie kcal produktu liczy się przy wpisywaniu, a nie po zapisie: `previewProductKcal` (`@sano/core/preview`), `toKcalCheckDto` i `KcalCheckDto.enteredKcal`, `isPlausiblePer100g` w domenie, `KcalWarning` w wariantach `live` i `saved`, region `role="status"` stale w DOM. `previewSubstituteKcal` także zwraca `null` przy niepoprawnym progu.
+- Poprawione miejsca: sekcja 3 (ekrany produktu), UC-A3 (nowe kroki, warunki milczenia podglądu, dostępność, mapa na kod), UC-A11 (kiedy działa nowy próg), sekcja 7 (wiersz ostrzeżenia produktu), pytanie 15, sekcja 13 (rozbieżności rozwiązane, „Ustalone” pkt 2 zrobiony), nagłówek.
+- UC-D1 bez zmian merytorycznych; tagi 0.1.0 już istnieją.
