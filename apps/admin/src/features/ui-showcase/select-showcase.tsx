@@ -1,0 +1,234 @@
+"use client";
+
+import { Button } from "@sano/ui";
+import { MultiSelect, Select, type SelectOption } from "@sano/ui/select";
+import { useState, type FormEvent } from "react";
+
+const PRODUCTS: SelectOption[] = [
+  "Awokado",
+  "Banan",
+  "Borówki",
+  "Brokuł",
+  "Brzoskwinia",
+  "Cebula",
+  "Ciecierzyca",
+  "Cukinia",
+  "Czosnek",
+  "Dynia",
+  "Fasola czerwona",
+  "Jabłko",
+  "Jajko",
+  "Jogurt naturalny",
+  "Kasza gryczana",
+  "Kasza jaglana",
+  "Łosoś",
+  "Makaron pełnoziarnisty",
+  "Marchew",
+  "Masło orzechowe",
+  "Mleko 2%",
+  "Oliwa z oliwek",
+  "Owsianka",
+  "Papryka czerwona",
+  "Pierś z kurczaka",
+  "Pomidor",
+  "Ryż basmati",
+  "Ser twarogowy",
+  "Szpinak",
+  "Ziemniaki",
+].map((label, index) => ({ value: `p${index}`, label }));
+
+const MEASURES: SelectOption[] = [
+  { value: "szt", label: "sztuka" },
+  { value: "lyz", label: "łyżka" },
+  { value: "lyzc", label: "łyżeczka" },
+  { value: "szkl", label: "szklanka", disabled: true },
+  { value: "gar", label: "garść" },
+];
+
+const GROUPS: SelectOption[] = [
+  { value: "g1", label: "Śniadania" },
+  { value: "g2", label: "Obiady" },
+  { value: "g3", label: "Kolacje" },
+  { value: "g4", label: "Przekąski" },
+  { value: "g5", label: "Do 400 kcal" },
+  { value: "g6", label: "Wegetariańskie" },
+];
+
+/** Przykłady obu list: tryb kontrolowany, niekontrolowany w formularzu, błąd, blokada. */
+export function SelectShowcase() {
+  const [product, setProduct] = useState("");
+  const [groups, setGroups] = useState<string[]>(["g2"]);
+  const [submitted, setSubmitted] = useState<string>("");
+  const [edgeSubmitted, setEdgeSubmitted] = useState<string>("");
+  const [blocked, setBlocked] = useState(false);
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setSubmitted(JSON.stringify({ measure: data.get("measure"), groupId: data.getAll("groupId") }));
+  }
+
+  function onEdgeSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setEdgeSubmitted(
+      JSON.stringify({
+        staleMeasure: data.getAll("staleMeasure"),
+        staleGroups: data.getAll("staleGroups"),
+        empty: data.getAll("empty"),
+        duplicated: data.getAll("duplicated"),
+      }),
+    );
+  }
+
+  return (
+    <div className="grid max-w-3xl gap-10">
+      <section className="grid gap-4">
+        <h2 className="text-xl font-bold">Kontrolowane</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Select
+            id="demo-product"
+            label="Produkt"
+            placeholder="Wybierz produkt…"
+            hint="30 pozycji: przewijanie i wpisywanie pierwszych liter."
+            options={PRODUCTS}
+            value={product}
+            onValueChange={setProduct}
+          />
+          <MultiSelect
+            id="demo-groups"
+            label="Grupy przepisu"
+            placeholder="Wybierz grupy…"
+            options={GROUPS}
+            value={groups}
+            onValueChange={setGroups}
+          />
+        </div>
+        <p className="text-muted text-sm" aria-live="polite">
+          Stan: produkt = <code>{product || "(pusty)"}</code>, grupy ={" "}
+          <code>{groups.join(", ") || "(brak)"}</code>
+        </p>
+      </section>
+
+      <section className="grid gap-4">
+        <h2 className="text-xl font-bold">W formularzu (FormData)</h2>
+        <form onSubmit={onSubmit} className="grid gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select
+              id="demo-measure"
+              name="measure"
+              label="Miara domowa"
+              placeholder="Bez miary (same gramy)"
+              options={MEASURES}
+              defaultValue="lyz"
+            />
+            <MultiSelect
+              id="demo-form-groups"
+              name="groupId"
+              label="Grupy"
+              options={GROUPS}
+              defaultValue={["g1", "g5"]}
+            />
+          </div>
+          <div className="flex gap-2">
+            <Button type="submit">Wyślij</Button>
+            <Button type="reset" variant="secondary">
+              Reset
+            </Button>
+          </div>
+          <p className="text-muted text-sm" aria-live="polite">
+            FormData: <code>{submitted || "(nie wysłano)"}</code>
+          </p>
+        </form>
+      </section>
+
+      <section className="grid gap-4">
+        <h2 className="text-xl font-bold">Błąd i blokada</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Select
+            id="demo-error"
+            label="Pora"
+            placeholder="Wybierz porę…"
+            options={[
+              { value: "AT", label: "O godzinie" },
+              { value: "AFTER", label: "Po poprzednim posiłku" },
+            ]}
+            error="Wybierz porę posiłku."
+          />
+          <MultiSelect
+            id="demo-error-groups"
+            label="Grupy"
+            options={GROUPS}
+            error="Przepis musi mieć co najmniej jedną grupę."
+          />
+          <Select
+            id="demo-disabled"
+            label="Miara (zablokowana)"
+            placeholder="Najpierw produkt"
+            options={MEASURES}
+            disabled
+          />
+          <MultiSelect
+            id="demo-disabled-groups"
+            label="Grupy (zablokowane)"
+            options={GROUPS}
+            defaultValue={["g1"]}
+            disabled
+          />
+        </div>
+      </section>
+
+      <section className="grid gap-4">
+        <h2 className="text-xl font-bold">Przypadki brzegowe</h2>
+        <p className="text-muted text-sm">
+          Wartość spoza opcji (np. usunięta miara lub grupa) nie trafia do formularza. Pusta lista
+          się nie rozwija. Powtórzona wartość liczy się raz.
+        </p>
+        <form onSubmit={onEdgeSubmit} className="grid gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select
+              id="demo-stale-measure"
+              name="staleMeasure"
+              label="Miara usuniętego produktu"
+              placeholder="Bez miary (same gramy)"
+              options={MEASURES}
+              defaultValue="usunieta"
+            />
+            <MultiSelect
+              id="demo-stale-groups"
+              name="staleGroups"
+              label="Grupy z usuniętą grupą"
+              options={GROUPS}
+              defaultValue={["g2", "usunieta"]}
+            />
+            <Select id="demo-empty" name="empty" label="Pusta lista" options={[]} />
+            <MultiSelect
+              id="demo-duplicated"
+              name="duplicated"
+              label="Powtórzona wartość"
+              options={[...GROUPS.slice(0, 2), { value: "g1", label: "Śniadania (kopia)" }]}
+              disabled={blocked}
+            />
+          </div>
+          <div className="flex gap-2">
+            <Button type="submit">Wyślij</Button>
+            <Button type="button" variant="secondary" onClick={() => setBlocked((b) => !b)}>
+              {blocked ? "Odblokuj" : "Zablokuj"} „Powtórzona wartość”
+            </Button>
+          </div>
+          <p className="text-muted text-sm" aria-live="polite">
+            FormData: <code>{edgeSubmitted || "(nie wysłano)"}</code>
+          </p>
+        </form>
+      </section>
+
+      <section className="grid gap-4 pb-8">
+        <h2 className="text-xl font-bold">Na dole strony</h2>
+        <p className="text-muted text-sm">
+          Gdy pod polem brakuje miejsca, lista otwiera się w górę.
+        </p>
+        <Select id="demo-bottom" label="Produkt" options={PRODUCTS} />
+      </section>
+    </div>
+  );
+}

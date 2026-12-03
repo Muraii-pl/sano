@@ -1,0 +1,62 @@
+# UI: własne komponenty zamiast wbudowanych
+
+Gałąź `feat/ui-select` (worktree `../sano-ui-select`). Plik do kontynuacji po `/clear`.
+
+## Zrobione
+
+- [x] `Select` i `MultiSelect` w `@sano/ui/select` (`packages/ui/src/select/`), ikona `ChevronDownIcon`.
+  - Wzorzec WAI-ARIA „select-only combobox”: fokus na polu, `aria-activedescendant`, klawiatura jak w natywnej liście (strzałki, Home/End, PageUp/PageDown, Enter/Spacja, Escape, Tab, wpisywanie pierwszych liter), pozycje `disabled` pomijane, lista otwiera się w górę przy braku miejsca, zamyka się po kliknięciu obok.
+  - Formularze: ukryte `<input name>` (multi: jeden na wartość, jak grupa checkboxów → `formData.getAll`), tryb kontrolowany (`value` + `onValueChange`) i niekontrolowany (`defaultValue`), `form.reset()` przywraca wartość domyślną.
+  - `placeholder` w `Select` to wybieralna pusta pozycja, jak w `SelectField` (np. „Wszystkie”, „Bez miary”).
+  - Strona robocza `/komponenty` w adminie (`apps/admin/src/features/ui-showcase/`).
+  - Sprawdzone przed review: typecheck, skrypt Playwright (26 kontroli: klawiatura, mysz, FormData, reset, błąd, blokada, otwieranie w górę, 390 px, brak błędów konsoli), zrzuty, przegląd `web-design-guidelines` (poprawione: hover, `overscroll-contain`, „wybrano N”).
+  - Poza zakresem: przewijanie w poziomie na 390 px daje nawigacja admina (stan sprzed zmian, admin jest desktop-first).
+- [x] Poprawki z review (2026-12-03), wszystkie uwagi:
+  - Do formularza trafia tylko to, co widać: wartość spoza opcji nie jest wysyłana (`Select`: brak inputu, `MultiSelect`: tylko wartości z `options`, w ich kolejności, bez powtórzeń). Pusta lista się nie rozwija i pokazuje „Brak pozycji”.
+  - Lint obejmuje `packages/ui` (`eslint.config.mjs`, skrypt `lint`); refy (`rootRef`, `triggerRef`, `listRef`) tworzy komponent i podaje do `useListbox`, który ich nie zwraca, więc `react-hooks/refs` nie ma czego zgłaszać.
+  - Dostępność: w `Select` `aria-selected` ma aktywna pozycja (wzorzec APG), znacznik ✓ pokazuje wartość; `MultiSelect` ogłasza „Obiady: zaznaczono/odznaczono” (`aria-live`); `aria-controls` tylko przy otwartej liście; etykieta zablokowanego pola nie daje fokusu.
+  - Zachowanie: lista przewija się tylko po zmianie z klawiatury i tylko sama (bez `scrollIntoView`), najechanie myszą jej nie przewija, dotyk nie przestawia aktywnej pozycji; próg otwierania w górę 300 px (lista 288 px), pozycja liczona na nowo przy przewinięciu i zmianie rozmiaru okna; `disabled` zamyka otwartą listę i blokuje wybór; bufor wpisywania czyszczony przy zamknięciu; tryb kontrolowany ustalany przy pierwszym renderze (ostrzeżenie przy zmianie).
+  - Wygląd: `size="lg"` (44 px) dla `apps/web`, token `--radius-check` zamiast `rounded-[3px]`, wyłączona pozycja przekreślona.
+  - `onValueChange` w JSDoc: ukryty input nie emituje `change`, auto-wysyłkę filtra opieraj na wartości z `onValueChange`.
+  - Strona `/komponenty`: sekcja „Przypadki brzegowe”. Changeset `--empty` (strona robocza bez linku w nawigacji, prawdziwy changeset przyjdzie z podmianą w formularzach).
+  - Sprawdzone: `pnpm lint` (z `packages/ui`), typecheck, format; Playwright na `/komponenty` (25 kontroli, każda uwaga z review osobno, konsola bez błędów i ostrzeżeń), zrzuty 1280 i 390 px.
+
+## Podmiana w kodzie (po merge'u)
+
+Kolejność od najprostszych. Po każdej: lint, typecheck, sprawdzenie formularza w przeglądarce (także wartość po błędzie walidacji, tasks/lessons.md).
+
+- [ ] `apps/web/src/features/profile/profile-form.tsx`: `SelectField` pory i grupy → `Select` z `size="lg"` (`onValueChange` zamiast `onChange={(e) => …e.target.value}`). Changeset `@sano/web`.
+- [ ] `apps/admin/src/features/products/product-form.tsx`: miara (`name="measureUnitId"`, wiele wierszy o tej samej nazwie, kolejność wierszy = kolejność w FormData).
+- [ ] `apps/admin/src/features/recipes/ingredients-editor.tsx`: produkt i miara. Produktów będzie dużo: rozważ od razu `Combobox` z wyszukiwaniem (niżej).
+- [ ] `apps/admin/src/features/recipes/recipe-filters.tsx` i `products/product-filters.tsx`: natywne `<select name defaultValue key>` w formularzu GET → `Select` z `name` i `defaultValue` (`key` zostaje, żeby zresetować po zmianie adresu). Jeśli filtr ma się wysyłać od razu po zmianie: URL z wartości z `onValueChange`, nie `form.requestSubmit()` (ukryty input ma wtedy jeszcze starą wartość).
+- [ ] `apps/admin/src/features/recipes/recipe-form.tsx`: checkboxy grup (`name="groupId"`) → `MultiSelect` z `name="groupId"`. Błąd „co najmniej jedna grupa” przez `error`.
+- [ ] Usunąć `SelectField` z `@sano/ui`, gdy nie ma już użyć, i zaktualizować `packages/ui/CLAUDE.md`.
+- [ ] Usunąć stronę `/komponenty` albo zostawić ją jako katalog komponentów (decyzja użytkownika).
+- [ ] `/review` podmiany, potem `/opisy`.
+
+## Ograniczenia obecnej wersji (do decyzji przy podmianie)
+
+- Lista jest `absolute` w polu: kontener z `overflow: hidden/auto` (np. tabela przewijana w poziomie) ją przytnie. Rozwiązanie: portal + `position: fixed` albo Popover API (`popover` + CSS anchor positioning).
+- `required` to tylko `aria-required`: ukryty input nie blokuje wysyłki. Walidacja i tak jest w Server Actions.
+- Brak wirtualizacji: przy ponad ~50 pozycjach lepszy `Combobox` z wyszukiwaniem.
+- Ogłaszanie przez czytnik (R2, R3 z review) sprawdzone tylko w drzewie dostępności Playwright, nie w NVDA ani VoiceOver: sprawdzić przy pierwszej podmianie.
+
+## Co jeszcze możemy dodać (propozycje)
+
+Priorytet: **P1** = przyda się przy najbliższej podmianie, **P2** = poprawi spójność, **P3** = później.
+
+1. **P1 `Combobox` (lista z wyszukiwaniem)**: pole tekstowe filtruje pozycje (bez polskich znaków: „lo” znajdzie „Łosoś”), dla produktów w składnikach i zamiennikach. Opcjonalnie wirtualizacja długiej listy.
+2. **P1 `Checkbox` / `CheckboxGroup` i `Radio` / `RadioGroup`**: dziś natywne `accent-ink`. Ten sam kwadracik co w `MultiSelect`, wspólny obszar kliknięcia z etykietą.
+3. **P1 `ConfirmDialog` / `Dialog`**: potwierdzanie usunięć (przepis, produkt, grupa, miara) zamiast natychmiastowego usunięcia. Natywny `<dialog>` + `showModal()`, fokus w środku, Escape, `overscroll-contain`.
+4. **P2 `SegmentedControl`**: 2–4 wzajemnie wykluczające się opcje widoczne naraz (pora: „O godzinie” / „Po poprzednim”, filtr statusu). Wygodniejsze na telefonie niż lista.
+5. **P2 `NumberField` ze stepperem −/+**: gramy, porcje, kcal; `inputMode="decimal"`, przecinek jako separator, przyciski `size: "icon"`.
+6. **P2 `Toast` / `StatusMessage`**: jeden komunikat „Zapisano” / błąd z `aria-live="polite"` dla `FormState` zamiast osobnych `<p>` w każdym formularzu.
+7. **P2 `FieldFrame` dla wszystkich pól**: etykieta + podpowiedź + błąd w jednym miejscu (dziś osobno w `TextField`, `SelectField` i `select/parts.tsx`).
+8. **P2 `Chip` / `Tag`**: grupy przepisu na listach i jako opcja `MultiSelect` (wybrane pozycje jako chipy z „×” pod polem).
+9. **P2 `MultiSelect`: „Zaznacz wszystkie” / „Wyczyść”, grupowanie opcji (`optgroup`)** i krótki opis pozycji (np. kcal przy produkcie).
+10. **P3 `DatePicker` / kalendarz**: wybór dowolnej daty planu (pasek tygodnia + kalendarz z tasks/lessons.md), zamiast `<input type="date">`.
+11. **P3 `TimeField`**: godzina posiłku, ten sam wygląd na Androidzie i iOS.
+12. **P3 `Tabs`**: przepis (Składniki / Kroki / Wskazówki) na telefonie.
+13. **P3 `Popover` / `Tooltip`**: zamienniki składnika i wyjaśnienia makro bez przechodzenia na inny ekran.
+14. **P3 `Skeleton` i `EmptyState`**: dziś powtarzane ręcznie (`bg-ink-soft animate-pulse`, teksty „Nie ma jeszcze…”).
+15. **P3 `Switch`**: ustawienia włącz/wyłącz w adminie.

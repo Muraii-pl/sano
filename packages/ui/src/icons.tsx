@@ -94,6 +94,15 @@ export function CheckIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Szewron w dół: pole, które rozwija listę (np. `Select`). */
+export function ChevronDownIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M6 9l6 6 6-6" />
+    </Icon>
+  );
+}
+
 /** Strzałka w lewo: wstecz (np. poprzedni tydzień). SVG zamiast znaku „←”, który fonty rysują różnie. */
 export function ArrowLeftIcon(props: SVGProps<SVGSVGElement>) {
   return (

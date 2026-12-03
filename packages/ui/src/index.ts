@@ -19,6 +19,7 @@ export {
   ArrowRightIcon,
   CalendarIcon,
   CheckIcon,
+  ChevronDownIcon,
   SkipIcon,
   SwapIcon,
   TrashIcon,
