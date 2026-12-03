@@ -52,6 +52,7 @@ Wyprowadzony z wymagań i zrzutów w `docs/reference/screens/`. Nazwy encji mog�
 - Makro posiłku liczymy z gramów każdego składnika: `wartość_na_100g × gramy / 100`, a potem sumujemy. Zamienniki nie wchodzą do sumy.
 - Zamienniki przeliczamy tą samą regułą co składniki (gramy, miara domowa, makro dla danej ilości), żeby podgląd pokazywał ilości dla wybranej liczby porcji. Na ekranie przepisu makro składników i zamienników pokazujemy **na 100 g** (decyzja z 2026-11-27): porównanie zamiennika z oryginałem odbywa się na 100 g. Ostrzeżenie kcal zamiennika w adminie liczy `checkSubstituteKcal` z wartości na 100 g i gramów obu wierszy.
 - Na ekranie przepisu pokazujemy makro **na jedną porcję**.
+- Ekran przepisu startuje od bazowej liczby porcji. Gdy jest większa niż 1, licznik porcji stale pokazuje „Zalecana liczba porcji: N” (decyzja 2026-12-03), także po zmianie −/+: przepis rozpisany na kilka porcji (np. danie robione dla kilku osób) nie musi dać się sensownie zrobić w jednej.
 - W planie dnia posiłek = 1 porcja przepisu (`summarizeDay` z `MEAL_SERVINGS`). Zmiana porcji na ekranie przepisu (`?porcje=N`) przelicza tylko gramy do przygotowania i niczego nie zapisuje w planie.
 - **Podgląd w formularzu admina (decyzja 2026-11-30): na żywo**, w trakcie edycji. Te same reguły domeny (`nutritionPerServing`, `checkSubstituteKcal`) przez klienckie wejście `@sano/core/preview`, które tylko zamienia tekst z pól na liczby. Niepełne wiersze są pomijane z informacją.
 - Zaokrąglamy dopiero przy wyświetlaniu, nigdy w trakcie obliczeń.

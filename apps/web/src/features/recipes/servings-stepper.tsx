@@ -10,7 +10,8 @@ interface ServingsStepperProps {
 }
 
 /**
- * Licznik porcji „− N +”. Zwykłe linki do `?porcje=N`: przeliczenie robi serwer (domena),
+ * Licznik porcji „− N +” z zalecaną liczbą porcji (bazową z przepisu), gdy jest
+ * większa niż 1. Zwykłe linki do `?porcje=N`: przeliczenie robi serwer (domena),
  * działa bez JS. `replace` nie zaśmieca historii, `scroll={false}` nie przewija na górę.
  */
 export function ServingsStepper({ recipeId, servings, baseServings }: ServingsStepperProps) {
@@ -18,8 +19,10 @@ export function ServingsStepper({ recipeId, servings, baseServings }: ServingsSt
     <div className="flex items-center justify-between gap-4">
       <div>
         <p className="font-bold">Ile porcji chcesz zrobić?</p>
-        {servings !== baseServings ? (
-          <p className="text-muted text-sm">Przepis bazowo: {formatServings(baseServings)}</p>
+        {/* Przepis rozpisany na kilka porcji (np. danie, którego nie robi się na jedną osobę):
+            stała informacja, także po −/+, żeby było wiadomo, do czego wrócić. */}
+        {baseServings > 1 ? (
+          <p className="text-muted text-sm">Zalecana liczba porcji: {baseServings}</p>
         ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-2">

@@ -15,6 +15,7 @@ import {
 import type { SelectOption } from "./types";
 import { useControllable, useFormReset } from "./use-controllable";
 import { useListbox } from "./use-listbox";
+import { useRequired } from "./use-required";
 
 const NONE: readonly string[] = [];
 
@@ -42,8 +43,13 @@ export interface MultiSelectProps {
   hint?: ReactNode;
   hideLabel?: boolean;
   disabled?: boolean;
-  /** Tylko `aria-required`: walidację (np. „co najmniej jedna grupa”) robi Server Action. */
+  /**
+   * Pole wymagane: wysyłka bez wyboru zatrzymuje formularz, pokazuje `requiredMessage` i daje
+   * polu fokus. Walidację (np. „co najmniej jedna grupa”) i tak powtarza Server Action.
+   */
   required?: boolean;
+  /** Komunikat pustego pola wymaganego, np. „Wybierz co najmniej jedną grupę.” */
+  requiredMessage?: string;
   autoFocus?: boolean;
   /** `lg` (44 px) w aplikacji na telefon (`apps/web`); domyślnie `md`. */
   size?: SelectSize;
@@ -71,6 +77,7 @@ export function MultiSelect({
   hideLabel,
   disabled,
   required,
+  requiredMessage = "Wybierz co najmniej jedną pozycję.",
   autoFocus,
   size = "md",
   className,
@@ -135,6 +142,14 @@ export function MultiSelect({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const missing = useRequired(rootRef, {
+    required,
+    disabled,
+    isEmpty: selectedOptions.length === 0,
+  });
+  // Komunikat pustego pola ma pierwszeństwo: jest świeższy niż błąd z ostatniej wysyłki.
+  const shownError = missing ? requiredMessage : error;
+
   const onLabelClick = () => {
     if (!disabled) triggerRef.current?.focus();
   };
@@ -153,7 +168,9 @@ export function MultiSelect({
       hideLabel={hideLabel}
       hint={hint}
       hintId={hintId}
-      error={error}
+      error={shownError}
+      // Komunikat pustego pola pojawia się po próbie wysyłki: czytnik ma go ogłosić od razu.
+      errorAlert={missing}
       errorId={errorId}
       className={className}
     >
@@ -171,10 +188,13 @@ export function MultiSelect({
           aria-activedescendant={
             listbox.activeIndex >= 0 ? listbox.optionId(listbox.activeIndex) : undefined
           }
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy(hint, hintId, error, errorId)}
+          aria-invalid={shownError ? true : undefined}
+          aria-describedby={describedBy(hint, hintId, shownError, errorId)}
           aria-required={required || undefined}
           aria-disabled={disabled || undefined}
+          // Znacznik dla `use-required` (`REQUIRED_MISSING_ATTR`): fokus dostaje pierwsze
+          // takie pole w dokumencie.
+          data-required-missing={missing ? "" : undefined}
           onClick={disabled ? undefined : listbox.toggle}
           onKeyDown={listbox.onTriggerKeyDown}
           className={triggerClass(size)}

@@ -42,6 +42,8 @@ interface FieldFrameProps {
   hint?: ReactNode;
   hintId: string;
   error?: string;
+  /** Błąd jako `role="alert"` (ogłaszany od razu), np. komunikat pustego pola wymaganego. */
+  errorAlert?: boolean;
   errorId: string;
   className?: string;
   children: ReactNode;
@@ -56,6 +58,7 @@ export function FieldFrame({
   hint,
   hintId,
   error,
+  errorAlert,
   errorId,
   className = "",
   children,
@@ -78,7 +81,11 @@ export function FieldFrame({
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} className="text-margin text-sm font-bold">
+        <p
+          id={errorId}
+          role={errorAlert ? "alert" : undefined}
+          className="text-margin text-sm font-bold"
+        >
           {error}
         </p>
       ) : null}
@@ -94,23 +101,28 @@ interface ListboxPopupProps {
 }
 
 /**
- * Rozwinięta lista. Otwiera się w górę, gdy pod polem brakuje miejsca. Dzieci to wyłącznie
- * `ListboxOption` w kolejności indeksów (`use-listbox` szuka pozycji po indeksie dziecka).
+ * Rozwinięta lista w top layer (`popover="manual"`, `use-listbox`): kontener z `overflow` jej nie
+ * przytnie. Otwiera się w górę, gdy pod polem brakuje miejsca. W DOM zostaje potomkiem pola, więc
+ * klik w listę nie jest „kliknięciem obok”. Dzieci to wyłącznie `ListboxOption` w kolejności
+ * indeksów (`use-listbox` szuka pozycji po indeksie dziecka).
  */
 export function ListboxPopup({ listbox, listRef, multiple, children }: ListboxPopupProps) {
   if (!listbox.open) return null;
-  const side = listbox.placement === "above" ? "bottom-full mb-1" : "top-full mt-1";
   return (
     <ul
       ref={listRef}
       id={listbox.listId}
+      popover="manual"
       role="listbox"
       aria-labelledby={listbox.labelId}
       aria-multiselectable={multiple || undefined}
       tabIndex={-1}
+      style={listbox.popupStyle}
       // Fokus zostaje na polu: kliknięcie w listę nie może go zabrać (to zamknęłoby listę przez blur).
       onMouseDown={(event) => event.preventDefault()}
-      className={`bg-sheet border-line rounded-control absolute inset-x-0 z-30 max-h-72 overflow-y-auto overscroll-contain border py-1 shadow-lg ${side}`}
+      // `z-30` tylko dla przeglądarek bez Popover API (iOS < 17): tam lista jest zwykłym `fixed`
+      // i przodek z `transform`/`filter` przesunąłby ją. Wysokość (`maxHeight`) liczy `use-listbox`.
+      className="bg-sheet border-line rounded-control text-graphite z-30 overflow-y-auto overscroll-contain border p-0 py-1 shadow-lg"
     >
       {children}
     </ul>

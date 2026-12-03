@@ -2,6 +2,8 @@ import { loadEnvConfig } from "@next/env";
 import type { NextConfig } from "next";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+// Rozszerzenie `.ts`: Node 24 ładuje `next.config.ts` natywnie (bez bundlera).
+import { devOrigins } from "../../scripts/dev-origins.ts";
 
 // Monorepo: wspólny `.env` leży w roocie repo, a Next.js sam czyta tylko katalog aplikacji.
 // W Dockerze zmienne przychodzą ze środowiska kontenera, a brak pliku nie jest błędem.
@@ -21,6 +23,8 @@ const { version } = JSON.parse(
 
 const nextConfig: NextConfig = {
   env: { APP_VERSION: version },
+  // Dev z 127.0.0.1, LAN/VPN i Tailscale (scripts/dev-origins.ts).
+  allowedDevOrigins: devOrigins(),
   // Docker: samodzielny serwer; tracing od roota monorepo, żeby objąć packages/*.
   output: "standalone",
   outputFileTracingRoot: path.resolve(import.meta.dirname, "../.."),

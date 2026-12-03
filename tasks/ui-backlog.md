@@ -1,6 +1,6 @@
 # UI: własne komponenty zamiast wbudowanych
 
-Gałąź `feat/ui-select` (worktree `../sano-ui-select`). Plik do kontynuacji po `/clear`.
+Na `master` od commitu 71eaffd (wcześniej gałąź `feat/ui-select`). Plik do kontynuacji po `/clear`.
 
 ## Zrobione
 
@@ -28,16 +28,24 @@ Kolejność od najprostszych. Po każdej: lint, typecheck, sprawdzenie formularz
 - [ ] `apps/web/src/features/profile/profile-form.tsx`: `SelectField` pory i grupy → `Select` z `size="lg"` (`onValueChange` zamiast `onChange={(e) => …e.target.value}`). Changeset `@sano/web`.
 - [ ] `apps/admin/src/features/products/product-form.tsx`: miara (`name="measureUnitId"`, wiele wierszy o tej samej nazwie, kolejność wierszy = kolejność w FormData).
 - [ ] `apps/admin/src/features/recipes/ingredients-editor.tsx`: produkt i miara. Produktów będzie dużo: rozważ od razu `Combobox` z wyszukiwaniem (niżej).
-- [ ] `apps/admin/src/features/recipes/recipe-filters.tsx` i `products/product-filters.tsx`: natywne `<select name defaultValue key>` w formularzu GET → `Select` z `name` i `defaultValue` (`key` zostaje, żeby zresetować po zmianie adresu). Jeśli filtr ma się wysyłać od razu po zmianie: URL z wartości z `onValueChange`, nie `form.requestSubmit()` (ukryty input ma wtedy jeszcze starą wartość).
-- [ ] `apps/admin/src/features/recipes/recipe-form.tsx`: checkboxy grup (`name="groupId"`) → `MultiSelect` z `name="groupId"`. Błąd „co najmniej jedna grupa” przez `error`.
+- [ ] `apps/admin/src/features/recipes/recipe-filters.tsx` i `products/product-filters.tsx`: natywne `<select name defaultValue key>` w formularzu GET → `Select` z `name` i `defaultValue` (`key` zostaje, żeby zresetować po zmianie adresu). Filtry wysyłają się dopiero przyciskiem (decyzja 4), więc problem braku zdarzenia `change` ich nie dotyczy.
+- [x] (2026-12-03) `apps/admin/src/features/recipes/recipe-form.tsx`: checkboxy grup (`name="groupId"`) → `MultiSelect` z `name="groupId"`. Błąd „co najmniej jedna grupa” przez `error`.
 - [ ] Usunąć `SelectField` z `@sano/ui`, gdy nie ma już użyć, i zaktualizować `packages/ui/CLAUDE.md`.
-- [ ] Usunąć stronę `/komponenty` albo zostawić ją jako katalog komponentów (decyzja użytkownika).
+- [ ] Strona `/komponenty` zostaje do czasu Storybooka (decyzja 3); osobne zadanie: Storybook jako aplikacja obok admina i web.
 - [ ] `/review` podmiany, potem `/opisy`.
 
-## Ograniczenia obecnej wersji (do decyzji przy podmianie)
+## Decyzje użytkownika (2026-12-03)
 
-- Lista jest `absolute` w polu: kontener z `overflow: hidden/auto` (np. tabela przewijana w poziomie) ją przytnie. Rozwiązanie: portal + `position: fixed` albo Popover API (`popover` + CSS anchor positioning).
-- `required` to tylko `aria-required`: ukryty input nie blokuje wysyłki. Walidacja i tak jest w Server Actions.
+1. **Przycinanie listy przez kontener z `overflow` rozwiązujemy przed podmianą w formularzach**: lista poza przepływem dokumentu (Popover API `popover="manual"` w top layer + pozycja liczona z pola, albo portal z `position: fixed`). Dziś lista jest `absolute` w polu.
+2. **`required`: komunikat dla użytkownika.** Walidacja zostaje w Server Actions, ale pole z `required` pokazuje komunikat przy próbie wysyłki bez wyboru (np. „Wybierz co najmniej jedną grupę.”), zamiast samego `aria-required`.
+3. **Strona `/komponenty` w przyszłości przechodzi do Storybooka** obok admina i web (osobna aplikacja w monorepo). Do tego czasu zostaje jako strona robocza.
+4. **Filtry (`recipe-filters`, `product-filters`) wysyłają się dopiero po akceptacji** (przycisk), nie od razu po zmianie wartości.
+5. Changeset przy tej zmianie pusty; prawdziwy wpis przychodzi z podmianą w formularzach.
+
+## Ograniczenia obecnej wersji
+
+- ~~Lista `absolute` przycinana przez `overflow`~~: zrobione 2026-12-03 (Popover API, top layer). Otwarta lista nie zamyka się, gdy pole zniknie z widoku przewijanego kontenera (Chrome zamyka wtedy natywny `<select>`): do decyzji.
+- ~~`required` to tylko `aria-required`~~: zrobione 2026-12-03 (`use-required.ts`, komunikat `requiredMessage`).
 - Brak wirtualizacji: przy ponad ~50 pozycjach lepszy `Combobox` z wyszukiwaniem.
 - Ogłaszanie przez czytnik (R2, R3 z review) sprawdzone tylko w drzewie dostępności Playwright, nie w NVDA ani VoiceOver: sprawdzić przy pierwszej podmianie.
 

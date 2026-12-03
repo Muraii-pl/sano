@@ -15,6 +15,7 @@ import {
 import type { SelectOption } from "./types";
 import { useControllable, useFormReset } from "./use-controllable";
 import { useListbox } from "./use-listbox";
+import { useRequired } from "./use-required";
 
 export interface SelectProps {
   id: string;
@@ -46,8 +47,13 @@ export interface SelectProps {
   hint?: ReactNode;
   hideLabel?: boolean;
   disabled?: boolean;
-  /** Tylko `aria-required`: ukryty input nie blokuje wysyłki, walidację robi Server Action. */
+  /**
+   * Pole wymagane: wysyłka bez wyboru (albo z wybranym placeholderem) zatrzymuje formularz,
+   * pokazuje `requiredMessage` i daje polu fokus. Walidację i tak powtarza Server Action.
+   */
   required?: boolean;
+  /** Komunikat pustego pola wymaganego. */
+  requiredMessage?: string;
   autoFocus?: boolean;
   /** `lg` (44 px) w aplikacji na telefon (`apps/web`); domyślnie `md`. */
   size?: SelectSize;
@@ -74,6 +80,7 @@ export function Select({
   hideLabel,
   disabled,
   required,
+  requiredMessage = "Wybierz pozycję.",
   autoFocus,
   size = "md",
   className,
@@ -109,6 +116,14 @@ export function Select({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const missing = useRequired(rootRef, {
+    required,
+    disabled,
+    isEmpty: !selected || selected.value === "",
+  });
+  // Komunikat pustego pola ma pierwszeństwo: jest świeższy niż błąd z ostatniej wysyłki.
+  const shownError = missing ? requiredMessage : error;
+
   const onLabelClick = () => {
     if (!disabled) triggerRef.current?.focus();
   };
@@ -126,7 +141,9 @@ export function Select({
       hideLabel={hideLabel}
       hint={hint}
       hintId={hintId}
-      error={error}
+      error={shownError}
+      // Komunikat pustego pola pojawia się po próbie wysyłki: czytnik ma go ogłosić od razu.
+      errorAlert={missing}
       errorId={errorId}
       className={className}
     >
@@ -144,10 +161,13 @@ export function Select({
           aria-activedescendant={
             listbox.activeIndex >= 0 ? listbox.optionId(listbox.activeIndex) : undefined
           }
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy(hint, hintId, error, errorId)}
+          aria-invalid={shownError ? true : undefined}
+          aria-describedby={describedBy(hint, hintId, shownError, errorId)}
           aria-required={required || undefined}
           aria-disabled={disabled || undefined}
+          // Znacznik dla `use-required` (`REQUIRED_MISSING_ATTR`): fokus dostaje pierwsze
+          // takie pole w dokumencie.
+          data-required-missing={missing ? "" : undefined}
           onClick={disabled ? undefined : listbox.toggle}
           onKeyDown={listbox.onTriggerKeyDown}
           className={triggerClass(size)}

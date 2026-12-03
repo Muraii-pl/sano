@@ -1,4 +1,134 @@
-# W toku: admin — ostrzeżenie kcal produktu na żywo w formularzu (plan 2026-12-03, zaakceptowany: wszystkie propozycje z pytań przyjęte)
+# W toku: poprawki — grupy przepisu jako multiselect (admin), zalecana liczba porcji (web) (plan 2026-12-03, aktualizacja po merge'u `Select`/`MultiSelect`, zaakceptowany)
+
+Kolejność: te poprawki przed zadaniem „zdjęcie potrawy” (niżej, plan czeka na akceptację).
+
+## Cel
+
+1. Admin: wybór grup przepisu przez `MultiSelect` z `@sano/ui/select` (commit 71eaffd) zamiast listy checkboxów w `recipe-form.tsx`.
+2. Przed podmianą `MultiSelect`/`Select` dostają dwie poprawki z decyzji użytkownika (`tasks/ui-backlog.md`, „Decyzje użytkownika”): lista nie jest przycinana przez kontener z `overflow` (decyzja 1) i pole `required` pokazuje komunikat przy wysyłce bez wyboru (decyzja 2).
+3. Web: gdy bazowa liczba porcji przepisu > 1, ekran przepisu pokazuje „Zalecana liczba porcji: x”. Przy bazowej = 1 bez zmian.
+
+## Stan dziś
+
+- Formularz przepisu wysyła grupy jako wiele pól `groupId` (`actions.ts`: `formData.getAll("groupId")`), walidacja „co najmniej jedna” w `recipe-input.ts` (błąd `groupIds`). `MultiSelect` z `name="groupId"` daje ten sam FormData, więc akcja i core bez zmian.
+- `MultiSelect`: lista `absolute` w polu (kontener z `overflow` ją przytnie), `required` = tylko `aria-required`.
+- `ServingsStepper` pokazuje „Przepis bazowo: N porcji” tylko, gdy wybrana liczba ≠ bazowej.
+
+## Propozycje do akceptacji
+
+- P1. **Lista w top layer przez Popover API** (`popover="manual"`, `showPopover()` po otwarciu): nic jej nie przytnie ani nie przykryje, bez portalu i bez `z-index`. Pozycja `position: fixed` liczona z `getBoundingClientRect()` pola (szerokość = szerokość pola, w dół albo w górę jak dziś), aktualizowana przy przewinięciu i zmianie rozmiaru (mechanizm już jest). CSS anchor positioning odpada: Safari/iOS go nie obsługuje w pełni. Popover API: wszystkie aktualne przeglądarki.
+- P2. **Komunikat `required` po stronie klienta:** przy `submit` formularza pole `required` bez wyboru zatrzymuje wysyłkę, pokazuje komunikat (`requiredMessage`, domyślnie „Wybierz pozycję.” / „Wybierz co najmniej jedną pozycję.”) w tym samym miejscu co `error` i przenosi fokus na pole. Komunikat znika po wyborze. Walidacja w Server Action zostaje (źródło prawdy). Działa też z `submitWithoutReset` (nasłuchy `submit` na samym formularzu: `capture` waliduje, zwykły zatrzymuje propagację i daje fokus; przed handlerem Reacta na korzeniu).
+- P3. **Formularz przepisu:** `MultiSelect` z `name="groupId"`, `required`, `requiredMessage="Wybierz co najmniej jedną grupę."`, `error={fieldError(state, "groupIds")}`, podpowiedź jak dziś („W aplikacji „Zmień przepis” podpowiada…”). Pusty słownik grup: zostaje tekst z linkiem do `/grupy` zamiast pola.
+- P4. **Zalecana liczba porcji** jako stała linia pod „Ile porcji chcesz zrobić?” w `ServingsStepper`: „Zalecana liczba porcji: 4” (zawsze, gdy bazowa > 1, także po −/+). Zastępuje „Przepis bazowo: …”. Tylko ekran przepisu (posiłek w planie to zawsze 1 porcja).
+
+## Plan
+
+- [x] 1. **`@sano/ui/select`: lista w top layer (P1).**
+      Zrobione (2026-12-03): `<ul popover="manual">` + `showPopover()` w `useLayoutEffect` (`use-listbox.ts`), położenie `position: fixed` liczone z prostokąta pola (`popupStyle`: lewa krawędź i szerokość pola, w dół albo w górę, odstęp 4 px; UA `inset: 0` / `margin: auto` nadpisane), przeliczane przy przewinięciu (strony i kontenera) i zmianie rozmiaru, najwyżej raz na klatkę; bez Popover API lista zostaje `fixed` z `z-30`. `placement` zastąpione `popupStyle`. `/komponenty`: sekcja „W kontenerze z overflow”. Sprawdzone: lint (z `packages/ui`), typecheck, format; Playwright na `localhost:7411/komponenty` (scratchpad sesji `check-select.cjs`, `BASE` w zmiennej): 36/36 — 25 dotychczasowych + 11 nowych (lista jest otwartym popoverem, wystaje poza kontener i jest klikalna przy dole, klik w opcję przełącza i zostawia listę z fokusem na polu, lista idzie za polem po przewinięciu kontenera i strony, szerokość = pole, klik obok / Escape / Tab zamykają), konsola czysta; zrzut.
+- [x] 2. **`required` z komunikatem (P2)** w `Select` i `MultiSelect`.
+      Zrobione (2026-12-03): hook `packages/ui/src/select/use-required.ts` — nasłuch `submit` na samym formularzu (przed obsługą Reacta na korzeniu): puste pole wymagane (brak wyboru albo placeholder; zablokowane pomijane) robi `preventDefault` + `stopPropagation`, więc nie rusza ani `submitWithoutReset`, ani `<form action>`; fokus dostaje pierwsze puste pole (`WeakSet` wysyłek), komunikat pokazuje każde puste. Komunikat ma pierwszeństwo przed `error` z serwera, znika po wyborze i po `form.reset()`. Props `requiredMessage` (domyślnie „Wybierz pozycję.” / „Wybierz co najmniej jedną pozycję.”). `/komponenty`: sekcja „Pole wymagane” (`useActionState` + `submitWithoutReset`). Sprawdzone: lint, typecheck, format; Playwright `localhost:7411/komponenty` 49/49 (13 nowych: zatrzymanie pustej wysyłki, oba komunikaty, fokus na pierwszym pustym, `aria-invalid`/`aria-describedby`, znikanie komunikatu tylko przy wybranym polu, fokus na jedynym pustym, wysyłka po wyborze z poprawnym FormData, wartości po akcji bez resetu, reset bez komunikatów), konsola czysta; zrzut.
+- [x] 3. **Admin: grupy przepisu na `MultiSelect` (P3)** + changeset `--minor @sano/admin`.
+      Zrobione (2026-12-03): `recipe-form.tsx` — `MultiSelect` (`name="groupId"`, kontrolowany przez dotychczasowy stan `groupIds`, `required` + „Wybierz co najmniej jedną grupę.”, `error` z serwera, podpowiedź jako `hint`); pusty słownik grup: etykieta + tekst z linkiem do `/grupy`. Akcja, `recipe-input.ts` i core bez zmian. Przepis archiwalny ma osobny widok `RecipeReadOnly` (bez zmian). `.changeset/deep-apples-drive.md`. Sprawdzone: lint, typecheck, format; Playwright 1280 px (scratchpad `check-recipe-groups.cjs`) 14/14 na `localhost:7411`: nowy przepis bez grup (komunikat, brak wysyłki, fokus na polu, podpowiedź), edycja opublikowanego „Bulgur z indykiem i cukinią” (dodanie grupy, błąd serwera pustej nazwy — grupy zostają, zapis i przeładowanie, usunięcie wszystkich → komunikat, przywrócenie oryginalnych „Do 450 kcal, Obiady” i zapis), konsola czysta; zrzuty. Uwaga: komunikat klienta zatrzymuje wysyłkę, więc błędy serwera innych pól pojawią się dopiero po wybraniu grupy.
+- [x] 4. **Web: zalecana liczba porcji (P4)** + changeset `--minor @sano/web`, zdanie w `docs/architecture.md#przeliczanie-porcji`.
+      Zrobione (2026-12-03): `servings-stepper.tsx` — przy `baseServings > 1` stała linia „Zalecana liczba porcji: N” pod „Ile porcji chcesz zrobić?” (też po −/+), zamiast „Przepis bazowo: …” (to pokazywało się tylko przy zmienionej liczbie). Przy bazowej 1 brak linii. `.changeset/old-geese-sell.md`, `docs/architecture.md`. **Seed bez zmian:** ma już „Bulgur z indykiem i cukinią” z `servings: 2` (przeoczone przy pytaniu 2), a `pnpm db:seed` czyści profile i plany użytkownika. Sprawdzone: lint, typecheck, format; Playwright 390 px na `localhost:7410` (scratchpad `check-servings.cjs`) 9/9: Bulgur (linia przy wejściu, licznik od 2, po + i przy `?porcje=1` linia zostaje, brak „Przepis bazowo”), Owsianka z bazową 1 (brak linii, też przy `?porcje=3`), konsola czysta; zrzut sekcji składników.
+- [ ] 5. Lint, typecheck, format, `/review`, poprawki, commit, `/opisy`. Odhaczyć w `tasks/ui-backlog.md` pozycję `recipe-form.tsx` i decyzje 1–2.
+      Review (2026-12-03): brak błędów; poprawione wszystkie ryzyka i uwagi stylu poza opisami (`/opisy`), treścią „Zalecana…” (decyzja użytkownika) i poziomem changesetów. `use-required.ts`: komunikat renderowany (`flushSync`) przed fokusem + `role="alert"`; fokus na pierwszym pustym polu w kolejności dokumentu bez timerów (nasłuch `capture` waliduje i stawia `data-required-missing`, zwykły robi `stopPropagation` i `querySelector`); ref wartości w `useLayoutEffect`; JSDoc (hydratacja, `onSubmitCapture`, zachowanie jak `:user-invalid`). `use-listbox.ts`: wysokość z `documentElement.clientHeight` (nie `innerHeight`), `maxHeight` z miejsca po wybranej stronie (120–288 px), nasłuch `visualViewport`, zamknięcie, gdy pole schowa się poza okno albo przewijany przodek, sprzątanie efektu robi `hidePopover()` + `close()` (`<Activity>`). Formularz przepisu: „Grupy” jako `fieldset`/`legend` `text-lg` (pole z ukrytą etykietą), błąd przy pustym słowniku z `id` i `role="alert"`. `scripts/dev-origins.ts` wspólne dla obu `next.config.ts` (import z `.ts`, `allowImportingTsExtensions`), tailscale z limitem 1 s i tylko w dev. `@types/react-dom` w `packages/ui`. Sprawdzone: lint, typecheck, format, `next build` obu aplikacji; Playwright: `check-select.cjs` (komunikat i `aria-invalid` w chwili fokusu, `role=alert`, lista zamknięta po schowaniu pola, niskie okno 844×340 — lista w oknie, nawigacja kliencka bez `pointerdown` nie zostawia nic w top layer i po powrocie lista zamknięta), `check-recipe-groups.cjs`, `check-servings.cjs` — wszystko OK, konsola czysta. Zostało: commit, `/opisy`.
+
+## Pliki
+
+- `packages/ui/src/select/` (`parts.tsx`, `use-listbox.ts`, `select.tsx`, `multi-select.tsx`), `packages/ui/CLAUDE.md`, `tasks/ui-backlog.md`
+- `apps/admin/src/features/ui-showcase/select-showcase.tsx`
+- `apps/admin/src/features/recipes/recipe-form.tsx`
+- `apps/web/src/features/recipes/servings-stepper.tsx`
+- `docs/architecture.md`, `.changeset/*.md`, `tasks/todo.md`
+
+## Ryzyka
+
+- **Popover w top layer a fokus i klik obok:** element w top layer nie jest potomkiem pola w drzewie renderowania, ale zostaje potomkiem w DOM, więc `rootRef.contains` i `onMouseDown` z `preventDefault` działają dalej; sprawdzić blur i klik w listę.
+- **Pozycja `fixed` przy przewijaniu:** lista musi iść za polem (przeliczenie przy `scroll`); przy szybkim przewijaniu możliwe opóźnienie o klatkę.
+- **Walidacja klienta a `submitWithoutReset`:** zatrzymanie wysyłki musi nastąpić przed wywołaniem akcji; sprawdzić, że błąd klienta nie czyści błędów serwera innych pól.
+- **Reset formularza React 19:** wybór grup musi zostać po błędzie walidacji (lessons).
+
+## Weryfikacja
+
+Playwright 1280 px (admin, `/komponenty` i formularz przepisu) i 390 px (web), zrzuty, lint (z `packages/ui`), typecheck, format.
+
+## Pytania (odpowiedzi 2026-12-03)
+
+1. Treść: „Zalecana liczba porcji: x” w miejscu „Przepis bazowo: …” — **tak**.
+2. Seed: **dopisać** przepis z bazową liczbą porcji > 1 (w kroku 4).
+3. Domyślne komunikaty `required`: „Wybierz pozycję.” / „Wybierz co najmniej jedną pozycję.” — **tak**.
+
+---
+
+# W toku: zdjęcie potrawy — upload w adminie, wyświetlanie w web (plan 2026-12-03, czeka na akceptację)
+
+## Cel
+
+Admin dodaje, podmienia i usuwa zdjęcie przepisu. Web pokazuje je na ekranie przepisu (nad faktami) i jako miniaturę na liście wyboru przepisu; admin jako miniaturę w tabeli przepisów. Przepis bez zdjęcia (cały seed) wygląda poprawnie.
+
+## Stan dziś
+
+- Schemat: `Recipe.imageUrl String?` (bez migracji w tym zadaniu, patrz P5). Domena (`Recipe.imageUrl`), mapper, repozytorium i DTO (`RecipeSummaryDto`, `RecipeDetailsDto`, przepis w planie dnia) już przenoszą pole, ale nic go nie ustawia ani nie wyświetla.
+- Docker: tylko wolumen `postgres-data`; aplikacje działają jako użytkownik `app` w `output: "standalone"`.
+- `sharp` jest dopuszczony do buildu w `pnpm-workspace.yaml` (Next używa go do optymalizacji obrazów).
+- Next 16: Server Action ma limit 1 MB (`serverActions.bodySizeLimit`); `next/image` z lokalnym adresem wymaga `images.localPatterns` (z `search: ""`, inaczej zapytania są dozwolone).
+
+## Propozycje do akceptacji (szczegóły w „Pytania”)
+
+- P1. **Wolumen Dockera, nie MinIO.** Wolumen `recipe-images`: admin zapisuje (rw), web czyta (ro). W dev katalog `data/recipe-images/` w repo (w `.gitignore`). Ścieżka ze zmiennej `RECIPE_IMAGES_DIR` (`.env.example`). Dostęp przez port `RecipeImageStorage` w core, więc zamiana na MinIO później to nowa implementacja, bez zmian w use case'ach. Decyzja w nowym ADR 007.
+- P2. **Obróbka przy uploadzie (admin, `sharp`):** JPEG/PNG/WebP do 10 MB; obrót wg EXIF, usunięcie metadanych (GPS z telefonu), zmniejszenie do najwyżej 1600 px dłuższego boku, zapis jako WebP. Nazwa pliku `<id przepisu>-<skrót treści>.webp`, więc plik nigdy się nie zmienia (cache `immutable`), a podmiana to nowa nazwa.
+- P3. **Serwowanie:** Route Handler `GET /zdjecia/[plik]` w web i w adminie (czyta przez fasadę core, waliduje nazwę, `Cache-Control: public, max-age=31536000, immutable`, 404 dla braku). Wyświetlanie przez `next/image` z `sizes` pod telefon (ekran przepisu: pełna szerokość, proporcje 4:3; miniatury 64 px).
+- P4. **Upload osobną sekcją „Zdjęcie” na stronie edycji przepisu**, z własną akcją (Dodaj / Zmień / Usuń), nie jako pole głównego formularza. Główny formularz jest kontrolowany i po błędzie walidacji wysyłałby plik ponownie. Nowy przepis: najpierw zapis szkicu, potem zdjęcie (jak miary po utworzeniu produktu). Archiwalny przepis: zdjęcie tylko do odczytu (`isEditable`).
+- P5. **Kolumna `imageUrl` bez migracji:** trzyma ścieżkę `/zdjecia/<plik>.webp`. Zmiana nazwy na klucz pliku byłaby czystsza, ale wymaga migracji; propozycja: zostawić.
+- P6. **Brak zdjęcia:** ekran przepisu bez obrazka (bez pustego miejsca); miniatury na listach jako neutralny kwadrat z ikoną z `@sano/ui`, żeby wiersze były wyrównane.
+
+## Plan
+
+- [ ] 1. **Domena:** `Recipe.changeImage(url | undefined)` (tylko gdy `isEditable()`, inaczej `DomainError`); `RECIPE_IMAGE_*` stałe (maks. rozmiar wejścia, maks. bok, dozwolone typy). Weryfikacja: skrypt (zmiana na szkicu i opublikowanym, odmowa na archiwalnym, usunięcie).
+- [ ] 2. **Core:** port `RecipeImageStorage` (`save(recipeId, bytes) → plik`, `read(plik)`, `remove(plik)`), implementacja `FileSystemRecipeImageStorage` (katalog z `RECIPE_IMAGES_DIR`, zapis atomowy: plik tymczasowy + `rename`, walidacja nazwy przeciw `../`), obróbka `sharp` w infrastrukturze. Use case'y admina: `SetRecipeImage` (walidacja typu i rozmiaru, obróbka, zapis pliku, zapis przepisu z kontrolą wersji, usunięcie starego pliku po udanym zapisie; przy błędzie zapisu przepisu usunięcie nowego pliku), `RemoveRecipeImage`; usunięcie szkicu przepisu usuwa też plik. Odczyt pliku w obu fasadach (`recipes.image.read`). Weryfikacja: skrypt na prawdziwym katalogu tymczasowym (JPEG z EXIF-obrotem i GPS → WebP bez metadanych, ≤ 1600 px; za duży i zły typ odrzucone; podmiana usuwa stary plik; `../etc/passwd` odrzucone).
+- [ ] 3. **Konfiguracja i Docker:** `RECIPE_IMAGES_DIR` w `.env.example` i compose; wolumen `recipe-images` (admin rw, web ro), katalog z właścicielem `app` w obrazie; `serverActions.bodySizeLimit: "11mb"` tylko w adminie; `images.localPatterns` `/zdjecia/**` z `search: ""` w obu `next.config.ts`; `data/` w `.gitignore` i `.dockerignore`. ADR 007 (wolumen vs MinIO, kopia zapasowa wolumenu razem z bazą), `docs/architecture.md#integracje-zewnętrzne`. Weryfikacja: `pnpm docker:up`, upload w kontenerze admina, odczyt w kontenerze web, restart bez utraty plików.
+- [ ] 4. **Route Handler `/zdjecia/[plik]`** w web i adminie. Weryfikacja: curl (200 z `image/webp` i nagłówkiem cache, 404 dla braku, 400/404 dla złej nazwy), `next/image` `/_next/image?url=/zdjecia/...&w=640` zwraca mniejszy plik.
+- [ ] 5. **Admin UI:** sekcja „Zdjęcie” na stronie edycji przepisu (podgląd, wybór pliku, Zapisz / Usuń z potwierdzeniem, błędy przy polu, stan wysyłania), miniatura w tabeli przepisów. Weryfikacja: Playwright 1280 px (upload, podmiana, usunięcie, za duży plik, zły typ, archiwalny bez sekcji edycji), zrzuty.
+- [ ] 6. **Web UI:** zdjęcie nad faktami na ekranie przepisu (`next/image`, `priority`, `sizes="(max-width: 640px) 100vw, 640px"`), miniatury na liście wyboru przepisu; przepis bez zdjęcia bez zmian w układzie. Weryfikacja: Playwright 390 px (z i bez zdjęcia, brak przesunięć układu, konsola czysta), zrzuty.
+- [ ] 7. **Changesety** (`--minor @sano/admin --minor @sano/web`), lint, typecheck, format, `next build` obu aplikacji, `/review`, poprawki, commit, `/opisy`.
+
+## Pliki
+
+- `packages/domain/src/recipes/recipe.ts` (+ stałe, eksport w `index.ts`)
+- `packages/core/src/application/recipes/` (port, use case'y, rejestracja w module i fasadach), `packages/core/src/infrastructure/files/` (system plików + `sharp`), `packages/core/package.json` (`sharp`)
+- `apps/admin/src/app/zdjecia/[plik]/route.ts`, `apps/web/src/app/zdjecia/[plik]/route.ts`
+- `apps/admin/src/features/recipes/` (nowa sekcja zdjęcia, akcje, tabela), `apps/web/src/features/recipes/recipe-details.tsx`, `apps/web/src/features/recipe-choice/recipe-choice.tsx`
+- `apps/*/next.config.ts`, `docker-compose.yml`, `Dockerfile`, `.env.example`, `.gitignore`, `.dockerignore`
+- `docs/decisions/007-recipe-images.md`, `docs/architecture.md`, `apps/admin/CLAUDE.md`, `apps/web/CLAUDE.md`
+- `.changeset/*.md`, `tasks/todo.md`
+
+## Ryzyka
+
+- **Plik i baza nie są w jednej transakcji.** Kolejność: zapis nowego pliku → zapis przepisu → usunięcie starego pliku. Przy awarii zostaje najwyżej osierocony plik, nigdy przepis wskazujący na brak pliku. Osierocone pliki: sprzątanie później (dług techniczny).
+- **`sharp` w obrazie standalone:** natywna biblioteka musi trafić do `.next/standalone`; sprawdzić w kontenerze, nie tylko w dev.
+- **Uprawnienia wolumenu:** nowy wolumen należy do roota, a aplikacja działa jako `app`; katalog musi istnieć w obrazie z właścicielem `app` przed montażem.
+- **Limit 11 MB na Server Action** w adminie dotyczy wszystkich akcji admina (globalny); admin jest tylko w VPN, więc ryzyko DoS akceptowalne.
+- **Kopia zapasowa:** od teraz dane są w dwóch miejscach (baza + wolumen). ADR 007 musi to opisać.
+- **HEIC z iPhone'a:** prebuilt `sharp` nie dekoduje HEIC. Przeglądarka na iOS zwykle wysyła JPEG przy wyborze z galerii; jeśli nie, komunikat „nieobsługiwany format”.
+- **Cache Components:** Route Handler czyta plik przy żądaniu, bez cache Next; strony z `imageUrl` już są dynamiczne (odczyt bazy).
+
+## Weryfikacja
+
+Skrypty domeny i core w scratchpadzie, curl na Route Handlerach, Playwright 1280 px (admin) i 390 px (web) z zrzutami, `pnpm docker:up` z uploadem i restartem kontenerów, lint, typecheck, format, `next build`.
+
+## Pytania
+
+1. Przechowywanie: wolumen Dockera (P1, rekomendacja) czy od razu MinIO?
+2. Miniatury: lista wyboru przepisu w web i tabela w adminie (rekomendacja). Czy także karta posiłku w planie dnia?
+3. Limity: wejście do 10 MB, JPEG/PNG/WebP, zapis WebP do 1600 px (P2). Pasuje?
+4. Upload osobną sekcją na stronie edycji, po zapisie szkicu (P4), czy pole w głównym formularzu?
+5. Kolumna `imageUrl` z adresem `/zdjecia/<plik>` bez migracji (P5)?
+6. Brak zdjęcia: na listach neutralny kwadrat z ikoną (P6) czy wiersz bez miniatury?
+
+---
+
+# Zakończone: admin — ostrzeżenie kcal produktu na żywo w formularzu (2026-12-03, commity 15bbfe8, 4cdb5a6)
 
 ## Cel
 
@@ -24,7 +154,7 @@ Ostrzeżenie „kalorie nie zgadzają się z makroskładnikami” pojawia się i
       Zrobione (2026-12-03): `.changeset/thick-weeks-check.md` (`@sano/admin` minor); zdanie o podglądzie w `docs/architecture.md` (kontrola kcal); reguła „na żywo, bez linków w formularzu” w `apps/admin/CLAUDE.md`. Pozycja w kolejce odhaczona.
 - [x] 6. **Weryfikacja całości:** lint, typecheck, format; Playwright 1280 px na `pnpm dev`: nowy produkt (wpisanie niezgodnych kcal → ostrzeżenie bez zapisu, poprawa → znika, puste pole → brak), szkic (to samo, plus po błędzie walidacji ostrzeżenie zgodne z polami), opublikowany produkt z niezgodnymi kcal (ostrzeżenie zostaje), konsola bez błędów; zrzuty.
       Zrobione w kroku 2–4 (Playwright 3×15/15, zrzuty `admin-kcal-new.png`, `admin-kcal-draft-error.png`, `admin-kcal-published.png` w scratchpadzie).
-- [ ] 7. `/review`, poprawki, potem `/opisy`.
+- [x] 7. `/review`, poprawki, potem `/opisy` (opisy: commit 4cdb5a6).
       Review i poprawki zrobione (2026-12-03), wszystkie wg rekomendacji: R1 reguła w `apps/admin/CLAUDE.md` zawężona do „nie dodawaj nowych linków”, istniejące linki (`/miary`, `/grupy`, `/produkty`) w długu technicznym; R2 regiony ogłaszane `p.sr-only[role=status]` stale w DOM, tylko z tytułem, w `KcalWarning` (`variant: "live" | "saved"`) i w `SubstituteKcalWarning`; R4 domena wystawia `isPlausiblePer100g` (wspólne z `assertPlausiblePer100g`), podgląd nie ostrzega ponad limity; R5 `validTolerance` w obu podglądach; S1 `KcalCheckDto.enteredKcal`; S2 jeden `fieldNumber`; S3 `finiteOrNull`; S4 w długu technicznym (po MVP); S5–S8 poprawione. R3 (`docs/learning` „po zapisie”) do `/opisy`. Weryfikacja: `product-kcal-preview.mts` 24/24, Playwright `admin-kcal-live.mjs` 2×22/22 (w tym regiony, kcal > 900, przepis z zamiennikiem), lint, typecheck, format, `next build` admina.
 
 ## Pliki

@@ -2,7 +2,8 @@
 
 import { Button } from "@sano/ui";
 import { MultiSelect, Select, type SelectOption } from "@sano/ui/select";
-import { useState, type FormEvent } from "react";
+import { submitWithoutReset } from "@sano/ui/form-hooks";
+import { useActionState, useState, type FormEvent } from "react";
 
 const PRODUCTS: SelectOption[] = [
   "Awokado",
@@ -54,6 +55,11 @@ const GROUPS: SelectOption[] = [
   { value: "g6", label: "Wegetariańskie" },
 ];
 
+/** Akcja jak w formularzach z Server Actions: dostaje FormData po walidacji pól wymaganych. */
+function requiredDemoAction(_previous: string, data: FormData): string {
+  return JSON.stringify({ meal: data.get("meal"), groupId: data.getAll("groupId") });
+}
+
 /** Przykłady obu list: tryb kontrolowany, niekontrolowany w formularzu, błąd, blokada. */
 export function SelectShowcase() {
   const [product, setProduct] = useState("");
@@ -61,6 +67,7 @@ export function SelectShowcase() {
   const [submitted, setSubmitted] = useState<string>("");
   const [edgeSubmitted, setEdgeSubmitted] = useState<string>("");
   const [blocked, setBlocked] = useState(false);
+  const [requiredSent, requiredAction] = useActionState(requiredDemoAction, "");
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -220,6 +227,74 @@ export function SelectShowcase() {
             FormData: <code>{edgeSubmitted || "(nie wysłano)"}</code>
           </p>
         </form>
+      </section>
+
+      <section className="grid gap-4">
+        <h2 className="text-xl font-bold">Pole wymagane</h2>
+        <p className="text-muted text-sm">
+          Wysyłka bez wyboru zatrzymuje formularz, pokazuje komunikat i przenosi fokus na pierwsze
+          puste pole. Formularz jak w aplikacji: <code>useActionState</code> i{" "}
+          <code>submitWithoutReset</code>.
+        </p>
+        <form
+          action={requiredAction}
+          onSubmit={submitWithoutReset(requiredAction)}
+          noValidate
+          className="grid gap-4"
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select
+              id="demo-required-meal"
+              name="meal"
+              label="Posiłek"
+              placeholder="Wybierz posiłek…"
+              options={[
+                { value: "sniadanie", label: "Śniadanie" },
+                { value: "obiad", label: "Obiad" },
+                { value: "kolacja", label: "Kolacja" },
+              ]}
+              required
+            />
+            <MultiSelect
+              id="demo-required-groups"
+              name="groupId"
+              label="Grupy"
+              options={GROUPS}
+              required
+              requiredMessage="Wybierz co najmniej jedną grupę."
+            />
+          </div>
+          <div className="flex gap-2">
+            <Button type="submit">Zapisz</Button>
+            <Button type="reset" variant="secondary">
+              Reset
+            </Button>
+          </div>
+          <p className="text-muted text-sm" aria-live="polite">
+            Wysłano: <code>{requiredSent || "(nie wysłano)"}</code>
+          </p>
+        </form>
+      </section>
+
+      <section className="grid gap-4">
+        <h2 className="text-xl font-bold">W kontenerze z overflow</h2>
+        <p className="text-muted text-sm">
+          Lista jest w top layer (Popover API): kontener z <code>overflow: hidden</code> i
+          przewijaniem jej nie przycina, a przy przewinięciu kontenera idzie za polem.
+        </p>
+        <div
+          id="demo-overflow-box"
+          className="border-line rounded-control h-40 overflow-auto border p-4"
+        >
+          <div className="grid h-72 content-start gap-4">
+            <MultiSelect
+              id="demo-overflow-groups"
+              label="Grupy w przewijanym kontenerze"
+              options={GROUPS}
+              defaultValue={["g1"]}
+            />
+          </div>
+        </div>
       </section>
 
       <section className="grid gap-4 pb-8">

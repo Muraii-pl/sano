@@ -3,9 +3,11 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type FocusEvent,
+  type CSSProperties,
   type KeyboardEvent,
   type RefObject,
 } from "react";
@@ -14,11 +16,78 @@ import {
 const TYPEAHEAD_RESET_MS = 500;
 /** Skok PageUp / PageDown. */
 const PAGE_STEP = 10;
+/** Największa wysokość listy (px); mniejsza, gdy po żadnej stronie pola nie ma tyle miejsca. */
+const MAX_LIST_HEIGHT = 288;
+/** Odstęp listy od pola (px), jak dawne `mt-1`. */
+const GAP = 4;
+/** Margines listy od krawędzi okna (px). */
+const EDGE = 8;
+/** Lista nie bywa niższa (px): przy mniejszym miejscu wystaje, ale da się w niej przewijać. */
+const MIN_LIST_HEIGHT = 120;
+
 /**
- * Tyle miejsca (px) pod polem wystarcza, żeby lista otworzyła się w dół: wysokość listy
- * (`max-h-72` = 288 px w `parts.tsx`) plus odstęp `mt-1` i zapas na cień.
+ * Wysokość obszaru, w którym liczy się `position: fixed` (layout viewport). Nie `innerHeight`:
+ * ta przy przybliżeniu (Chrome Android) i przy klawiaturze ekranowej (iOS Safari) to wysokość
+ * visual viewport, a prostokąt pola jest liczony względem layout viewport.
  */
-const MIN_SPACE_BELOW = 300;
+function viewportHeight() {
+  return document.documentElement.clientHeight;
+}
+
+/**
+ * Położenie listy względem okna. Lista jest w top layer (Popover API) z `position: fixed`,
+ * więc nie przycina jej żaden kontener z `overflow` i nie przykrywa żaden `z-index`. Otwiera się
+ * w dół, chyba że pod polem brakuje miejsca, a nad nim jest go więcej; wysokość nie przekracza
+ * miejsca po wybranej stronie, więc lista mieści się w oknie (np. telefon poziomo).
+ */
+function popupStyle(rect: DOMRect): CSSProperties {
+  const height = viewportHeight();
+  const spaceBelow = height - rect.bottom - GAP - EDGE;
+  const spaceAbove = rect.top - GAP - EDGE;
+  const above = spaceBelow < MAX_LIST_HEIGHT && spaceAbove > spaceBelow;
+  const space = above ? spaceAbove : spaceBelow;
+  // UA nadaje popoverowi `inset: 0` i `margin: auto`: ustawiamy wszystkie strony wprost.
+  return {
+    position: "fixed",
+    margin: 0,
+    left: rect.left,
+    width: rect.width,
+    right: "auto",
+    top: above ? "auto" : rect.bottom + GAP,
+    bottom: above ? height - rect.top + GAP : "auto",
+    maxHeight: Math.max(MIN_LIST_HEIGHT, Math.min(MAX_LIST_HEIGHT, space)),
+  };
+}
+
+/**
+ * Pole całkiem schowane: poza oknem albo poza widocznym obszarem przewijanego przodka.
+ * Lista w top layer wisiałaby wtedy oderwana od pola (np. nad nagłówkiem strony).
+ */
+function isHidden(element: HTMLElement): boolean {
+  const rect = element.getBoundingClientRect();
+  const outside = (clip: { top: number; bottom: number; left: number; right: number }) =>
+    rect.bottom <= clip.top ||
+    rect.top >= clip.bottom ||
+    rect.right <= clip.left ||
+    rect.left >= clip.right;
+  if (
+    outside({
+      top: 0,
+      left: 0,
+      bottom: viewportHeight(),
+      right: document.documentElement.clientWidth,
+    })
+  ) {
+    return true;
+  }
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    const { overflowX, overflowY } = getComputedStyle(parent);
+    if (overflowX !== "visible" || overflowY !== "visible") {
+      if (outside(parent.getBoundingClientRect())) return true;
+    }
+  }
+  return false;
+}
 
 interface ListboxItem {
   label: string;
@@ -49,7 +118,8 @@ export interface Listbox {
   /** Lista rozwinięta. Zablokowane pole nigdy nie ma rozwiniętej listy. */
   open: boolean;
   activeIndex: number;
-  placement: "below" | "above";
+  /** Położenie rozwiniętej listy (`style` dla `<ul popover>`). */
+  popupStyle: CSSProperties | undefined;
   listId: string;
   labelId: string;
   optionId: (index: number) => string;
@@ -79,7 +149,7 @@ export function useListbox({
 }: UseListboxArgs): Listbox {
   const [expanded, setExpanded] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [placement, setPlacement] = useState<"below" | "above">("below");
+  const [position, setPosition] = useState<CSSProperties>();
   // Przewijamy listę tylko po zmianie z klawiatury albo po otwarciu, nie po ruchu myszy.
   const scrollToActive = useRef(false);
   const typeahead = useRef<{ buffer: string; timer?: ReturnType<typeof setTimeout> }>({
@@ -122,9 +192,7 @@ export function useListbox({
 
   const updatePlacement = useCallback(() => {
     const rect = rootRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const below = window.innerHeight - rect.bottom;
-    setPlacement(below < MIN_SPACE_BELOW && rect.top > below ? "above" : "below");
+    if (rect) setPosition(popupStyle(rect));
   }, [rootRef]);
 
   const openAt = useCallback(
@@ -197,26 +265,54 @@ export function useListbox({
 
   // Kliknięcie poza polem zamyka listę. Sam `blur` nie wystarcza: Safari nie daje fokusu
   // elementom po kliknięciu, więc kliknięcie obok nie zawsze go wywołuje.
-  // Przewinięcie strony albo zmiana rozmiaru okna liczy na nowo, czy lista mieści się pod polem.
+  // Przewinięcie strony (także kontenera z polem) albo zmiana rozmiaru okna przesuwa listę za
+  // polem i liczy na nowo, czy mieści się pod nim. Najwyżej raz na klatkę.
   useEffect(() => {
     if (!open) return;
+    let frame = 0;
     const onPointerDown = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) close();
     };
     const onViewportChange = (event: Event) => {
       // Przewijanie samej listy nie zmienia jej położenia względem okna.
       if (event.target === listRef.current) return;
-      updatePlacement();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        // Pole schowane po przewinięciu (jak natywny `<select>` w Chrome): zamykamy listę.
+        const root = rootRef.current;
+        if (root && isHidden(root)) close();
+        else updatePlacement();
+      });
     };
     document.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("resize", onViewportChange);
     window.addEventListener("scroll", onViewportChange, true);
+    // Przybliżenie (pinch-zoom) i klawiatura ekranowa zmieniają tylko visual viewport.
+    window.visualViewport?.addEventListener("resize", onViewportChange);
+    window.visualViewport?.addEventListener("scroll", onViewportChange);
     return () => {
+      window.visualViewport?.removeEventListener("resize", onViewportChange);
+      window.visualViewport?.removeEventListener("scroll", onViewportChange);
       document.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("resize", onViewportChange);
       window.removeEventListener("scroll", onViewportChange, true);
+      cancelAnimationFrame(frame);
     };
   }, [open, close, rootRef, listRef, updatePlacement]);
+
+  // Lista ma `popover="manual"`: do top layer trafia dopiero po `showPopover()`. Przed malowaniem,
+  // żeby nie mignęła. Bez Popover API (starsze przeglądarki) lista zostaje `fixed` z `z-index`.
+  // Sprzątanie zdejmuje ją z top layer i zamyka listę: także wtedy, gdy Next ukrywa stronę
+  // (`<Activity>` po nawigacji gestem wstecz albo Alt+←), a element zostaje w DOM.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!open || !list || typeof list.showPopover !== "function") return;
+    if (!list.matches(":popover-open")) list.showPopover();
+    return () => {
+      if (list.matches(":popover-open")) list.hidePopover();
+      close();
+    };
+  }, [open, listRef, close]);
 
   // Aktywna pozycja widoczna w przewijanej liście. Przewijamy tylko samą listę, nie stronę
   // (`scrollIntoView` przewinąłby też wszystkich przodków), i tylko po zmianie z klawiatury.
@@ -346,7 +442,7 @@ export function useListbox({
   return {
     open,
     activeIndex: open ? activeIndex : -1,
-    placement,
+    popupStyle: open ? position : undefined,
     listId,
     labelId,
     optionId,

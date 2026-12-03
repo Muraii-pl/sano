@@ -3,8 +3,9 @@
 import { submitWithoutReset } from "@sano/ui/form-hooks";
 import type { RecipeFormDto } from "@sano/core";
 import { Button, IDLE, TextField, fieldError, type FormState } from "@sano/ui";
+import { MultiSelect } from "@sano/ui/select";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import { createRecipeAction, updateRecipeAction } from "./actions";
 import { IngredientsEditor } from "./ingredients-editor";
 import { LineListEditor } from "./line-list-editor";
@@ -100,10 +101,11 @@ function RecipeFields({
     baseServings: toInput(recipe?.baseServings ?? 1),
   });
 
-  const toggleGroup = (id: string, checked: boolean) =>
-    setGroupIds((ids) => (checked ? [...ids, id] : ids.filter((g) => g !== id)));
-
   const groupsError = fieldError(state, "groupIds");
+  const groupOptions = useMemo(
+    () => form.groups.map((group) => ({ value: group.id, label: group.name })),
+    [form.groups],
+  );
 
   return (
     <>
@@ -120,48 +122,44 @@ function RecipeFields({
         className="max-w-xl"
       />
 
-      <fieldset
-        className="flex flex-col gap-2"
-        aria-describedby={groupsError ? "recipe-groups-error" : undefined}
-      >
+      {/* Sekcja jak „Czas i porcje”: nagłówek `legend` `text-lg`, pole z ukrytą etykietą. */}
+      <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-lg font-bold">Grupy</legend>
         {form.groups.length > 0 ? (
-          <>
-            <p className="text-muted text-sm">
-              Co najmniej jedna. W aplikacji „Zmień przepis” podpowiada przepisy z grupy posiłku.
-            </p>
-            <ul className="flex flex-wrap gap-x-6 gap-y-2">
-              {form.groups.map((group) => (
-                <li key={group.id}>
-                  <label className="flex min-h-9 items-center gap-2">
-                    <input
-                      type="checkbox"
-                      name="groupId"
-                      value={group.id}
-                      checked={groupIds.includes(group.id)}
-                      onChange={(e) => toggleGroup(group.id, e.target.checked)}
-                      className="accent-ink size-4"
-                    />
-                    {group.name}
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </>
+          // Grupy wysyłane jak dawniej checkboxy: pole `groupId` na każdą wybraną (`getAll`).
+          // `required` pokazuje komunikat przed wysyłką; regułę i tak sprawdza use case.
+          <MultiSelect
+            id="recipe-groups"
+            name="groupId"
+            label="Grupy"
+            hideLabel
+            hint="Co najmniej jedna. W aplikacji „Zmień przepis” podpowiada przepisy z grupy posiłku."
+            placeholder="Wybierz grupy…"
+            options={groupOptions}
+            value={groupIds}
+            onValueChange={setGroupIds}
+            required
+            requiredMessage="Wybierz co najmniej jedną grupę."
+            error={groupsError}
+            className="max-w-xl"
+          />
         ) : (
-          <p className="text-sm">
-            Nie ma jeszcze grup. Dodaj je w{" "}
-            <Link href="/grupy" className="text-ink font-bold underline underline-offset-4">
-              słowniku grup
-            </Link>
-            .
-          </p>
+          <>
+            <p className="text-sm">
+              Nie ma jeszcze grup. Dodaj je w{" "}
+              <Link href="/grupy" className="text-ink font-bold underline underline-offset-4">
+                słowniku grup
+              </Link>
+              .
+            </p>
+            {/* Bez pola nie ma czego opisać przez `aria-describedby`: błąd ogłaszany od razu. */}
+            {groupsError ? (
+              <p id="recipe-groups-error" role="alert" className="text-margin text-sm font-bold">
+                {groupsError}
+              </p>
+            ) : null}
+          </>
         )}
-        {groupsError ? (
-          <p id="recipe-groups-error" className="text-margin text-sm font-bold">
-            {groupsError}
-          </p>
-        ) : null}
       </fieldset>
 
       <fieldset className="flex flex-col gap-2">
