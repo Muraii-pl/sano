@@ -4,7 +4,7 @@
 
 Zasady ogólne: ../../CLAUDE.md. Tu tylko to, co dotyczy aplikacji użytkownika.
 
-- App Router. Domyślnie Server Components, a `"use client"` tylko tam, gdzie potrzebna jest interakcja (np. licznik porcji, rozwijanie zamienników).
+- App Router. Domyślnie Server Components, a `"use client"` tylko tam, gdzie potrzebna jest interakcja (np. przyciski Zjedzony / Pomiń, wybór daty, formularz profilu). Licznik porcji to linki z serwera (`?porcje=N`), nie komponent kliencki.
 - Odczyt danych w Server Components, mutacje (plan dnia, wybór przepisu, stan posiłku) przez Server Actions. Posiłek w planie to zawsze 1 porcja; porcje zmienia się tylko na ekranie przepisu (`?porcje=`), bez zapisu. Jedno i drugie przez use case'y z `@sano/core`.
 - Przeliczeń porcji i makro nie implementuj w komponentach, używaj `packages/domain`.
 - Mobile-first: projektuj pod ekran telefonu.

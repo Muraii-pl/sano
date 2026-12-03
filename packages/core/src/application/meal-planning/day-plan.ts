@@ -64,8 +64,9 @@ async function loadRecipesFor(
   const ids = [
     ...new Set(plans.flatMap((p) => p.meals.flatMap((m) => (m.recipeId ? [m.recipeId] : [])))),
   ];
-  // Jeden odczyt na cały tydzień. Przepis usunięty (szkic) po wyborze: nie ma go w wyniku,
-  // więc posiłek wraca do „Wybierz przepis”.
+  // Jeden odczyt na cały tydzień, bez filtra statusu: przepis zarchiwizowany po wyborze nadal
+  // liczy się w planie. Usunąć można tylko szkic, a szkicu nie da się wybrać w web, więc brak
+  // przepisu w wyniku to tylko ręczna zmiana w bazie; posiłek wraca wtedy do „Wybierz przepis”.
   const recipes = new Map<RecipeId, Recipe>(
     (await recipesRepo.findByIds(ids)).map((r) => [r.id, r] as const),
   );
