@@ -1,6 +1,6 @@
 # Sano: opis biznesowy
 
-Stan na: 2026-12-03 (commit 15bbfe8)
+Stan na: 2026-12-03 (commit 87a4abc)
 
 Dokument do nauki i do rozmowy rekrutacyjnej. Opisuje produkt, nie implementację. Kontekst techniczny w jednym zdaniu: dwie aplikacje webowe (aplikacja użytkownika na telefon i panel admina) na wspólnej bazie i wspólnej logice reguł, uruchamiane na domowym serwerze.
 
@@ -116,7 +116,7 @@ Dla admina: makro i ostrzeżenia na żywo w formularzach przepisu i produktu (li
 - kcal i makro posiłku liczone zawsze z 1 porcji przepisu (bez licznika porcji w planie);
 - stany posiłku Zjedzony / Pominięty z cofnięciem (przełączniki na karcie posiłku, akcje Zmień / Pomiń / Zjedzony w jednej linii, zjedzony i pominięty posiłek zwinięty);
 - podsumowanie dnia: spożyte kcal na tle celu, zaplanowane kcal z komunikatem względem celu, tabela makro spożyte / zaplanowane;
-- szczegóły przepisu z licznikiem porcji (do policzenia składników do przygotowania, bez zapisu w planie), składnikami, zamiennikami, krokami i wskazówkami;
+- szczegóły przepisu z licznikiem porcji i informacją „Zalecana liczba porcji: N” (tylko gdy przepis jest rozpisany na więcej niż 1 porcję; do policzenia składników do przygotowania, bez zapisu w planie), składnikami, zamiennikami, krokami i wskazówkami;
 - numer wersji aplikacji na dole strony `/profil` (ADR 006);
 - działa w przeglądarce telefonu i tylko z siecią. Instalacja jako aplikacja (PWA) i tryb offline są planowane (`docs/architecture.md`).
 
@@ -149,28 +149,28 @@ Dla admina: makro i ostrzeżenia na żywo w formularzach przepisu i produktu (li
 
 ## 6. Słownik pojęć biznesowych
 
-| Pojęcie                   | Znaczenie                                                                                                                                                                  |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Profil**                | Osoba planująca posiłki, bez hasła: nazwa, dzienny cel kcal i szablon posiłków. Wybrany profil aplikacja pamięta w przeglądarce.                                           |
-| **Cel kcal**              | Dzienna liczba kalorii profilu (800–6000). Podsumowanie dnia porównuje z nim spożyte i zaplanowane kcal.                                                                   |
-| **Szablon posiłków**      | Stały układ dnia profilu: 1–8 posiłków w kolejności, każdy z nazwą, porą i grupą przepisów. Z niego powstaje nowy dzień.                                                   |
-| **Posiłek**               | Pozycja w planie dnia: kopia nazwy, pory i grupy z szablonu, wybrany przepis (albo pusty) i stan. Zawsze 1 porcja przepisu, bez licznika porcji.                           |
-| **Pora posiłku**          | Konkretna godzina, przedział od–do albo „dowolna pora dnia”.                                                                                                               |
-| **Plan dnia**             | Posiłki jednego profilu na jedną datę. Zapisuje się dopiero przy pierwszej zmianie, wcześniej to podgląd z szablonu.                                                       |
-| **Tydzień**               | Pasek pon–nd na ekranie głównym z zaplanowanymi kcal pod każdym dniem. Służy do wyboru dnia.                                                                               |
-| **Przepis**               | Nazwa, czasy, bazowa liczba porcji, składniki z gramaturą, kroki, wskazówki i co najmniej jedna grupa.                                                                     |
-| **Grupa przepisów**       | Etykieta, np. „Śniadania” albo „Do 450 kcal”. Przepis może mieć kilka grup. Posiłek w szablonie wskazuje jedną.                                                            |
-| **Składnik / produkt**    | Produkt to pozycja katalogu z makro na 100 g. Składnik to produkt w przepisie z ilością w gramach.                                                                         |
-| **Miara domowa**          | Sztuka, łyżka, szklanka. Nazwa pochodzi ze słownika, waga jest przy produkcie (łyżka mąki to nie łyżka oleju). Służy tylko do prezentacji.                                 |
-| **Zamiennik**             | Alternatywny produkt dla składnika, z własną gramaturą dobraną do podobnych kcal. Tylko podgląd, nie wchodzi do makro.                                                     |
-| **Porcja**                | Jednostka przeliczenia. Przepis ma porcje bazowe. Na ekranie przepisu użytkownik wybiera 1–20 porcji, żeby wiedzieć, ile przygotować; w planie posiłek to zawsze 1 porcja. |
-| **Makroskładniki**        | Kalorie, białko, tłuszcze i węglowodany. Na ekranie przepisu na porcję, przy składnikach na 100 g.                                                                         |
-| **Szkic**                 | Status produktu lub przepisu w przygotowaniu: edytowalny, niewidoczny dla użytkownika, jedyny, który można usunąć.                                                         |
-| **Opublikowany**          | Dostępny: produkt do przepisów, przepis w aplikacji. Opublikowanego produktu nie da się edytować, przepis tak.                                                             |
-| **Archiwalny**            | Wycofany: tylko do odczytu, niedostępny dla nowych przepisów i wyborów, ale zostaje tam, gdzie już był.                                                                    |
-| **Stan posiłku**          | Zaplanowany, zjedzony albo pominięty, ustawiany przyciskami z cofnięciem. „Spożyte” liczą się tylko ze zjedzonych, „zaplanowane” ze wszystkich poza pominiętymi.           |
-| **Spożyte / zaplanowane** | Dwie sumy w podsumowaniu dnia. Spożyte (główna liczba) na tle celu, zaplanowane z komunikatem: zostało do celu, plan osiąga cel albo ponad cel.                            |
-| **Ustawienia aplikacji**  | Wartości zmieniane przez admina w panelu: próg ostrzeżenia kcal produktu (domyślnie 15%) i zamiennika (domyślnie 10%).                                                     |
+| Pojęcie                   | Znaczenie                                                                                                                                                                                                                                                 |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Profil**                | Osoba planująca posiłki, bez hasła: nazwa, dzienny cel kcal i szablon posiłków. Wybrany profil aplikacja pamięta w przeglądarce.                                                                                                                          |
+| **Cel kcal**              | Dzienna liczba kalorii profilu (800–6000). Podsumowanie dnia porównuje z nim spożyte i zaplanowane kcal.                                                                                                                                                  |
+| **Szablon posiłków**      | Stały układ dnia profilu: 1–8 posiłków w kolejności, każdy z nazwą, porą i grupą przepisów. Z niego powstaje nowy dzień.                                                                                                                                  |
+| **Posiłek**               | Pozycja w planie dnia: kopia nazwy, pory i grupy z szablonu, wybrany przepis (albo pusty) i stan. Zawsze 1 porcja przepisu, bez licznika porcji.                                                                                                          |
+| **Pora posiłku**          | Konkretna godzina, przedział od–do albo „dowolna pora dnia”.                                                                                                                                                                                              |
+| **Plan dnia**             | Posiłki jednego profilu na jedną datę. Zapisuje się dopiero przy pierwszej zmianie, wcześniej to podgląd z szablonu.                                                                                                                                      |
+| **Tydzień**               | Pasek pon–nd na ekranie głównym z zaplanowanymi kcal pod każdym dniem. Służy do wyboru dnia.                                                                                                                                                              |
+| **Przepis**               | Nazwa, czasy, bazowa liczba porcji, składniki z gramaturą, kroki, wskazówki i co najmniej jedna grupa.                                                                                                                                                    |
+| **Grupa przepisów**       | Etykieta, np. „Śniadania” albo „Do 450 kcal”. Przepis może mieć kilka grup. Posiłek w szablonie wskazuje jedną.                                                                                                                                           |
+| **Składnik / produkt**    | Produkt to pozycja katalogu z makro na 100 g. Składnik to produkt w przepisie z ilością w gramach.                                                                                                                                                        |
+| **Miara domowa**          | Sztuka, łyżka, szklanka. Nazwa pochodzi ze słownika, waga jest przy produkcie (łyżka mąki to nie łyżka oleju). Służy tylko do prezentacji.                                                                                                                |
+| **Zamiennik**             | Alternatywny produkt dla składnika, z własną gramaturą dobraną do podobnych kcal. Tylko podgląd, nie wchodzi do makro.                                                                                                                                    |
+| **Porcja**                | Jednostka przeliczenia. Przepis ma porcje bazowe (na ekranie przepisu jako „Zalecana liczba porcji”, gdy jest ich więcej niż 1). Na ekranie przepisu użytkownik wybiera 1–20 porcji, żeby wiedzieć, ile przygotować; w planie posiłek to zawsze 1 porcja. |
+| **Makroskładniki**        | Kalorie, białko, tłuszcze i węglowodany. Na ekranie przepisu na porcję, przy składnikach na 100 g.                                                                                                                                                        |
+| **Szkic**                 | Status produktu lub przepisu w przygotowaniu: edytowalny, niewidoczny dla użytkownika, jedyny, który można usunąć.                                                                                                                                        |
+| **Opublikowany**          | Dostępny: produkt do przepisów, przepis w aplikacji. Opublikowanego produktu nie da się edytować, przepis tak.                                                                                                                                            |
+| **Archiwalny**            | Wycofany: tylko do odczytu, niedostępny dla nowych przepisów i wyborów, ale zostaje tam, gdzie już był.                                                                                                                                                   |
+| **Stan posiłku**          | Zaplanowany, zjedzony albo pominięty, ustawiany przyciskami z cofnięciem. „Spożyte” liczą się tylko ze zjedzonych, „zaplanowane” ze wszystkich poza pominiętymi.                                                                                          |
+| **Spożyte / zaplanowane** | Dwie sumy w podsumowaniu dnia. Spożyte (główna liczba) na tle celu, zaplanowane z komunikatem: zostało do celu, plan osiąga cel albo ponad cel.                                                                                                           |
+| **Ustawienia aplikacji**  | Wartości zmieniane przez admina w panelu: próg ostrzeżenia kcal produktu (domyślnie 15%) i zamiennika (domyślnie 10%).                                                                                                                                    |
 
 ---
 
@@ -432,3 +432,24 @@ Podstawa: commit 4023103 do 15bbfe8 (commity 39bd164 i pozostałe to poprawki do
 
 - **Ostrzeżenie „kalorie nie zgadzają się z makroskładnikami” na żywo w formularzu produktu** (nowy produkt i szkic), wcześniej dopiero po zapisie. Opublikowany i archiwalny produkt pokazuje je z zapisanych wartości, z linkiem do Ustawień. Podgląd nie ostrzega ponad limity zapisu. Zmiana minor dla admina (changeset). Ogłaszanie dla czytników ekranu, także dla ostrzeżenia zamiennika. Zmienione: sekcje 3, 4, 5, 7, 8 (decyzja 8), 10 (pozycja usunięta z planów), 11 (historia 3), 12 (pytanie 14).
 - **Decyzje z 2026-12-03 w `tasks/todo.md`**: `ChangeMealState` zostaje z `ConflictError` (jedno zbędne ponowienie akceptowalne), a w przyszłym dniu główna liczba podsumowania zostaje „spożyte”. Bez zmian w opisie: pierwsza to szczegół implementacji, druga to świadome zostawienie obecnego zachowania (w przyszłym dniu „spożyte” to 0).
+
+## Aktualizacja 2026-12-03 (listy wyboru Select i MultiSelect)
+
+Podstawa: commity 15bbfe8 do 71eaffd (4cdb5a6 to tylko opisy).
+
+- **Wpływ na produkt w tym commicie: żaden dla użytkownika (od 87a4abc to już nieaktualne, zob. następna aktualizacja).** Doszły dwa komponenty list wyboru (jedna pozycja i wiele pozycji) we wspólnej bibliotece wyglądu oraz robocza strona `/komponenty` w adminie, niepodlinkowana w nawigacji, do oglądania i sprawdzania ich (apps/admin, `tasks/ui-backlog.md`). W tym commicie formularze web i admina nadal używały natywnych list i checkboxów; od 87a4abc formularz przepisu w adminie używa MultiSelect, a natywne zostają lista pory i grupy w profilu (web), miara w produkcie i filtry.
+- **Po co (cel zapisany w `tasks/ui-backlog.md`)**: jednolity wygląd list w stylu „Zeszytu w kratkę”, wygodniejszy wybór na dotyku i dostępność z klawiatury i czytnika ekranu. Planowana podmiana: lista pory i grupy w profilu (web), filtry przepisów i produktów oraz wybór grup przepisu w formularzu przepisu (admin, checkboxy grup zastąpi lista wielokrotnego wyboru). Wszystko to (planowane), bez zmiany reguł biznesowych.
+- **Do powiedzenia na rozmowie**: to inwestycja w spójność i dostępność interfejsu, a nie nowa funkcja. Zakres celowo wydzielony i sprawdzany osobno, zanim trafi do formularzy, żeby nie mieszać go ze zmianami funkcjonalnymi. Nie zmieniono sekcji 1-13.
+
+## Aktualizacja 2026-12-03 (grupy przepisu jako lista wyboru, zalecana liczba porcji)
+
+Podstawa: commit 87a4abc (71eaffd..HEAD). Zmiany widoczne dla użytkownika, dlatego poprzednia aktualizacja o „braku wpływu na produkt” przestaje być aktualna.
+
+- **Admin: grupy przepisu wybiera się z listy wielokrotnego wyboru** zamiast checkboxów. Bez wybranej grupy formularz pokazuje „Wybierz co najmniej jedną grupę” jeszcze przed wysyłką; reguła „przepis ma co najmniej jedną grupę” nadal jest sprawdzana na serwerze (apps/admin `recipe-form.tsx`). Reguły biznesowe bez zmian.
+- **Web: ekran przepisu pokazuje „Zalecana liczba porcji: N”**, gdy bazowa liczba porcji przepisu jest większa niż 1 (decyzja użytkownika 2026-12-03). Zastępuje dawne „Przepis bazowo” i jest widoczna stale, także po zmianie licznika, żeby było wiadomo, do czego wrócić. Przy przepisie na 1 porcję linii nie ma. Posiłek w planie nadal liczy się jako 1 porcja.
+- **Poprawki list wyboru**: lista otwiera się nad stroną (nie jest przycinana przez przewijane kontenery) i dopasowuje wysokość do ekranu telefonu. Pole wymagane pokazuje komunikat przy próbie wysyłki.
+- **Poprawione nieaktualne miejsce**: zdanie z poprzedniej aktualizacji, że formularze „nadal używają natywnych list i checkboxów”, nie jest już prawdziwe dla formularza przepisu w adminie. Nadal natywne: lista pory i grupy w profilu (web), miara w formularzu produktu, filtry przepisów i produktów (planowane do podmiany, `tasks/ui-backlog.md`).
+- **Decyzje użytkownika z `tasks/ui-backlog.md` (2026-12-03)**: strona `/komponenty` w przyszłości przejdzie do Storybooka jako osobna aplikacja (planowane), a filtry po podmianie mają wysyłać się dopiero po akceptacji przyciskiem (planowane).
+- **Ryzyko techniczne bez wpływu na biznes**: admin dostał listę dozwolonych adresów developerskich, bo bez niej komponenty interaktywne nie działały przy otwarciu przez adres IP (dotyczy tylko pracy deweloperskiej).
+- **Do powiedzenia na rozmowie**: drobna zmiana treści („zalecana liczba porcji”) wynikała z obserwacji, że „Przepis bazowo” mówiło mało, a dla dania na kilka osób warto stale pokazywać, ile porcji autor przepisu miał na myśli.
+- Zmienione sekcje: sekcja 5 (zakres MVP, ekran przepisu), sekcja 6 (słownik: porcja), nagłówek „Stan na”.
