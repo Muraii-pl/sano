@@ -34,10 +34,20 @@ FROM workspace AS build
 ARG APP
 RUN test -n "${APP}" || (echo "Ustaw --build-arg APP=web|admin" && exit 1)
 RUN pnpm --filter "@sano/${APP}" build
+# APP_VERSION trafia do etykiety obrazu. Podana wersja musi się zgadzać z package.json aplikacji,
+# żeby etykieta nie kłamała; `unknown` (zwykłe `docker compose build`) przechodzi bez sprawdzenia.
+# ARG dopiero po buildzie: inna wartość nie unieważnia cache `next build`.
+ARG APP_VERSION=unknown
+RUN test "${APP_VERSION}" = unknown \
+    || test "${APP_VERSION}" = "$(node -p "require('./apps/${APP}/package.json').version")" \
+    || (echo "APP_VERSION=${APP_VERSION} nie zgadza się z apps/${APP}/package.json" && exit 1)
 
 # ---------- app: lekki obraz runtime z serwerem standalone ----------
 FROM node:${NODE_VERSION}-bookworm-slim AS app
 ARG APP
+ARG APP_VERSION=unknown
+LABEL org.opencontainers.image.title="sano-${APP}" \
+      org.opencontainers.image.version="${APP_VERSION}"
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     HOSTNAME=0.0.0.0 \

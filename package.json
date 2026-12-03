@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
     "build": "pnpm --filter \"./apps/*\" build",
+    "docker:up": "bash scripts/docker-up.sh",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
     "format": "prettier --write .",
@@ -16,9 +17,14 @@
     "db:generate": "pnpm --filter @sano/db generate",
     "db:migrate": "pnpm --filter @sano/db migrate:dev",
     "db:deploy": "pnpm --filter @sano/db migrate:deploy",
-    "db:seed": "pnpm --filter @sano/db seed"
+    "db:seed": "pnpm --filter @sano/db seed",
+    "changeset": "changeset",
+    "release:status": "changeset status --verbose",
+    "release:version": "changeset version",
+    "release:tag": "changeset tag"
   },
   "devDependencies": {
+    "@changesets/cli": "3.1.0",
     "prettier": "3.10.1",
     "prettier-plugin-tailwindcss": "0.8.1"
   }

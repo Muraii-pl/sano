@@ -2,6 +2,7 @@ import { getWebCore } from "@sano/core/web";
 import { MAIN_CONTENT_ID, NotebookHeader, buttonStyles } from "@sano/ui";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { APP_VERSION } from "@/features/app-version/app-version";
 import { forgetProfileAction } from "@/features/profile/actions";
 import { loadCurrentProfile } from "@/features/profile/current-profile";
 import { PROFILE_FORM_LIMITS } from "@/features/profile/form-limits";
@@ -28,6 +29,11 @@ export default function ProfilePage() {
         >
           <CurrentProfile />
         </Suspense>
+        <p className="text-muted mt-10 text-center text-xs">
+          <span translate="no">Sano</span> <span className="sr-only">wersja </span>
+          <span aria-hidden="true">v</span>
+          {APP_VERSION}
+        </p>
       </main>
     </>
   );

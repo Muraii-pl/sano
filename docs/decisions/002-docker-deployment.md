@@ -19,7 +19,7 @@ Aplikacja jest prywatna i ma działać na własnym serwerze w sieci lokalnej, z 
 
 ## Konsekwencje
 
-- Lokalnie i na serwerze działa to samo `docker compose up`.
+- Lokalnie i na serwerze działa to samo `docker compose up`. Zalecane `pnpm docker:up` (2026-12-03): to samo z `--build`, plus wersje aplikacji w etykietach obrazów (ADR 006).
 - Brak autoryzacji jest akceptowalny tylko dlatego, że dostęp mają wyłącznie użytkownicy VPN. Wystawienie aplikacji na zewnątrz wymaga najpierw dodania logowania.
 - PWA (service worker) wymaga HTTPS poza `localhost`, więc na serwerze potrzebny będzie certyfikat (TODO: reverse proxy, np. Caddy lub nginx, z certyfikatem wewnętrznym).
 

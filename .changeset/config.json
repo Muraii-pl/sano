@@ -1,0 +1,13 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@4.1.0/schema.json",
+  "baseBranch": "master",
+  "access": "restricted",
+  "format": "prettier",
+  "changelog": "@changesets/cli/changelog",
+  "commit": false,
+  "privatePackages": { "version": true, "tag": true },
+  "ignore": ["@sano/core", "@sano/db", "@sano/domain", "@sano/ui"],
+  "fixed": [],
+  "linked": [],
+  "updateInternalDependencies": "patch"
+}

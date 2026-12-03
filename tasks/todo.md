@@ -1,3 +1,89 @@
+# Zakończone: osobne wersjonowanie web i admin (Changesets, ADR 006, 2026-12-03)
+
+Status: **zakończone** (2026-12-03): kroki 1–6 zrobione, zacommitowane, tagi `@sano/web@0.1.0` i `@sano/admin@0.1.0` postawione przez `pnpm release:tag`.
+
+## Ustalenia z pracy (przeniesione do ADR 006 i `docs/conventions.md`)
+
+- Ustalenia:
+  - changeset wymieniający tylko `@sano/core` (lub inny `packages/*`) przechodzi bez błędu, ale niczego nie wydaje → wpis zawsze wskazuje aplikację(e);
+  - `pnpm release:status` kończy się kodem 1, gdy `apps/*` mają zmiany względem `master` bez changesetu (to przypomnienie, nie błąd); zmiana bez wydania → `pnpm changeset add --empty` (tak podpowiada sam `status`);
+  - `changeset init` jest interaktywny; `changeset add` ma tryb bez pytań (`pnpm changeset add --minor @sano/web -m "…"`, odrzuca `packages/*`) i tego używa agent (ustalone w review 2026-12-03);
+  - `@changesets/cli` 3.1.0, config wg `schema.json` z `@changesets/config` 4.1.0, `format: "prettier"`, więc wygenerowany `CHANGELOG.md` przechodzi `format:check`;
+  - admin pokazuje wersję w górnym pasku (nawigacja jest u góry), nie w stopce;
+  - obraz Dockera z wersją tylko przez `pnpm docker:up`; zwykłe `docker compose up --build` daje etykietę `unknown`;
+  - ~~zadanie B dostanie własny changeset~~ → B jest już w HEAD (`073011e`–`4023103`), więc weszło do wpisu `0.1.0` (poprawka z review 2026-12-03).
+- Przy okazji (2026-12-03, poza tym zadaniem): `CLAUDE.md` Workflow pkt 4 i 6 (stan w `todo.md` wystarcza po `/clear`); `.claude/agents/business-analyst.md` i `functional-analyst.md` dostały `model: sonnet` (decyzja użytkownika po `/usage`).
+
+Odpowiedzi użytkownika (2026-12-02): P1 Changesets, P2 start od `0.1.0`, P3 admin w stopce nawigacji i web na `/profil`, P4 etykieta wersji w obrazie Dockera tak.
+
+## Cel
+
+`@sano/web` i `@sano/admin` mają niezależne wersje (SemVer), z których da się w przyszłości wygenerować `CHANGELOG.md` dla każdej aplikacji osobno. Wersja jest widoczna w działającej aplikacji i w obrazie Dockera, żeby było wiadomo, co jest wdrożone.
+
+## Stan dziś
+
+- Obie aplikacje mają w `package.json` `"version": "0.1.0"`, nigdzie nieużywane. Brak tagów git i zdalnego repo (tylko lokalnie).
+- Commity: Conventional Commits ze scope'ami (`feat(web)`, `feat(admin)`, `feat(core)`, `feat:` bez scope'u).
+- Pakiety `packages/*` są wewnętrzne: zmiana w `core`/`domain`/`ui` może zmienić obie aplikacje.
+
+## Propozycja: Changesets (`@changesets/cli`)
+
+- Przy zmianie widocznej dla użytkownika dodajemy plik `.changeset/<nazwa>.md`: które aplikacje (`@sano/web: minor`, `@sano/admin: patch`) i jedno zdanie po polsku dla changelogu.
+- „Wydanie” to `pnpm release:version` (`changeset version`): podbija wersje w `apps/*/package.json` i dopisuje wpisy do `apps/web/CHANGELOG.md` i `apps/admin/CHANGELOG.md`. Potem `pnpm release:tag` (`changeset tag`) tworzy tagi `@sano/web@0.2.0`, `@sano/admin@0.1.1`.
+- Pakiety `packages/*` ignorowane w wersjonowaniu (`ignore` w configu): nie mają własnych wersji ani changelogów. Zmiana w `core` → changeset dla aplikacji, na które wpływa.
+- Działa lokalnie, bez GitHuba. Nic nie publikuje do npm (pakiety są `private`).
+
+Dlaczego nie samo generowanie z commitów (git-cliff, release-please): commity mają opisy po angielsku i techniczne, `feat:` bez scope'u lub `feat(core)` nie mówi, której aplikacji dotyczy, a release-please wymaga GitHuba. Changeset to świadomy, krótki wpis dla użytkownika.
+
+## Plan
+
+- [x] 1. Changesets: `pnpm add -Dw @changesets/cli`, `.changeset/config.json` (`privatePackages: { version: true, tag: true }`, `ignore: ["@sano/core", "@sano/domain", "@sano/db", "@sano/ui"]`, `baseBranch: "master"`, `commit: false`), skrypty w root `package.json`: `changeset`, `release:version`, `release:tag`. Weryfikacja: próbny changeset → `changeset status` pokazuje plan podbicia; plik usunięty przed końcem kroku. **Zrobione (2026-12-02):** `@changesets/cli` 3.1.0 (init jest interaktywny, config napisany ręcznie wg `schema.json`), `format: "prettier"`, dodatkowo `release:status`. Próbne `changeset version` podbiło tylko `apps/*`, `packages/*` bez zmian; changeset tylko z `@sano/core` jest po cichu pomijany (do opisania w konwencjach).
+- [x] 2. Wersja startowa: obie aplikacje zostają na `0.1.0`, tagi `@sano/web@0.1.0` i `@sano/admin@0.1.0` na bieżącym commicie dopiero przy pierwszym commicie z tą zmianą (na prośbę). Początkowe `CHANGELOG.md` z wpisem „0.1.0: stan wyjściowy MVP” (krótka lista głównych funkcji). **Zrobione (2026-12-02):** stan z HEAD; po review (2026-12-03) wpis web uzupełniony o zadanie B (stany posiłku, 1 porcja, zjedzone na tle celu), bo B było już zacommitowane. Próba: `changeset version` dopisuje nową wersję nad `0.1.0`.
+- [x] 3. Wersja w aplikacji: `next.config.ts` w każdej aplikacji czyta `version` z własnego `package.json` i wystawia `env.APP_VERSION` (inline w buildzie, bez czytania pliku w runtime). Wyświetlenie dyskretne: admin w stopce nawigacji, web na stronie `/profil` (stopka „Sano 0.1.0”). Weryfikacja: lint, typecheck, strony w `pnpm dev`. **Zrobione (2026-12-03):** `features/app-version/app-version.ts` w obu aplikacjach (`APP_VERSION`; `dev` to tylko zapas, `env` ustawia wersję także w `pnpm dev`). Admin: wersja w górnym pasku przy „panel admina” (`text-paper/70`, `sr-only` „wersja”), web: stopka „Sano v0.1.0” na `/profil` poza `Suspense`. Lint i typecheck OK, curl pokazuje `v0.1.0` na `localhost:7411/` i `localhost:7410/profil`.
+- [x] 4. Docker: etykieta OCI `org.opencontainers.image.version` w obrazie `app`. **Zrobione (2026-12-03):** `scripts/docker-up.sh` (`pnpm docker:up`) ustawia `WEB_VERSION`/`ADMIN_VERSION` z `package.json`, compose przekazuje je jako `APP_VERSION` (domyślnie `unknown`), Dockerfile w etapie `build` przerywa build przy niezgodności z `package.json`, a w etapie `app` ustawia etykiety `title` i `version`. Weryfikacja: `WEB_VERSION=9.9.9` → build przerwany z komunikatem; poprawny build → `docker inspect`: `sano-web 0.1.0`, `sano-admin 0.1.0`. Bez `up`, bo porty 7410/7411 zajmuje `pnpm dev`.
+- [x] 5. Dokumentacja. **Zrobione (2026-12-03):** ADR `006-app-versioning.md`; `docs/conventions.md` sekcja „Wersje i changelog” (wzór pliku, poziomy SemVer, wpis tylko na aplikację, `release:status`, wydanie, `docker:up`); `CLAUDE.md`: komendy `release:*` i Workflow pkt 7 (changeset), dalsze punkty przesunięte na 8–9; ADR 002: wzmianka o `pnpm docker:up`; `.changeset/README.md` zamiast domyślnego angielskiego tekstu: wskaźnik do konwencji i ADR. Weryfikacja: `prettier --check` zmienionych plików OK, cele linków istnieją, `release:status` kończy się kodem 1 (zgodnie z opisem: zmiany w `apps/*` bez changesetu). Otwarte: czy pokazanie wersji w UI dostaje własny changeset, czy wchodzi w `0.1.0`. `docs/learning/opis-biznesowy.md` odwołuje się do „Workflow pkt 7” (teraz 8–9) — poprawi `/opisy`.
+      Pierwotny zakres:
+  - ADR `docs/decisions/006-app-versioning.md` (szablon `000-template.md`): kontekst, decyzja Changesets, konsekwencje, alternatywy (git-cliff, release-please, jedna wspólna wersja);
+  - `docs/conventions.md`, sekcja „Wersje i changelog”: kiedy changeset (SemVer niżej), wpis zawsze na aplikację, nie na `packages/*`, jak wydać (`release:version` → przegląd → commit → `release:tag`), `release:status` przed commitem, `docker:up`;
+  - `CLAUDE.md`: Komendy (`pnpm changeset`, `release:*`) i punkt w Workflow „zmiana widoczna dla użytkownika → changeset”; `docs/decisions/002-docker-deployment.md`: wzmianka o `pnpm docker:up`;
+  - weryfikacja: `pnpm format:check` dla zmienionych plików, linki między dokumentami.
+- [x] 6. `/review`, potem `/opisy`. **Review zrobione (2026-12-03)**, poprawki przyjęte przez użytkownika:
+  - błąd: `apps/web/CHANGELOG.md` 0.1.0 opisywał stan sprzed zadania B (porcje w planie) → przepisany pod HEAD;
+  - Dockerfile: `ARG APP_VERSION` i sprawdzenie wersji przeniesione za `next build` (sprawdzone: 9.9.9 → błąd, przejście 0.1.0 → `unknown` bierze `next build` z cache);
+  - konwencje/ADR 006/CLAUDE.md: zalecany `pnpm changeset add --minor @sano/web -m "…"` (sprawdzone: działa bez pytań, `@sano/core` odrzuca), changeset mieszany aplikacja + pakiet wywraca `release:status` (sprawdzone), czego `release:status` nie widzi, restart dev po wydaniu, domyślny format changelogu przyjęty świadomie (ADR), tagi 0.1.0 w ADR, neutralny przykład wpisu;
+  - UI: w obu aplikacjach `sr-only` „wersja” + `aria-hidden` „v” (curl: `v0.1.0` na `/profil` i `/` admina), „na dole strony Profil” zamiast „stopka”;
+  - drobne: komentarz o zapasie `dev`, kolejność importów w `apps/web/next.config.ts`, `@changesets/cli` przypięty na `3.1.0` (lockfile zaktualizowany), `docker:up` przez `bash`;
+  - pominięte: wspólny odczyt wersji w obu `next.config.ts` (4 linie, akceptowalne).
+    Weryfikacja: lint, typecheck, `format:check`, `bash -n` czyste. `/opisy` (2026-12-03): biznesowy (wartość, MVP, reguły „Wersjonowanie i wydania”, decyzja 11, wdrożenie, historia STAR 4, pytanie 16, odwołanie do Workflow pkt 8–9), funkcjonalny (UC-D1 wydanie wersji, mapa na kod, wymaganie niefunkcjonalne, pytania 22–25, ćwiczenie 9). Otwarte po opisach: czy serwer startuje przez `pnpm docker:up`; czy wymuszać changeset (hook / krok w `/review`).
+
+## SemVer dla aplikacji (propozycja do `conventions.md`)
+
+- `major`: zmiana, po której użytkownik musi coś zrobić inaczej lub traci dane/funkcję (przed 1.0 nie używamy, zostajemy na `0.x`).
+- `minor`: nowa funkcja widoczna dla użytkownika.
+- `patch`: poprawka błędu, drobna zmiana wyglądu.
+- Refaktor bez zmiany zachowania: bez changesetu.
+
+## Pliki
+
+Zmienione (kroki 1–4): `package.json` (skrypty `changeset`, `release:status|version|tag`, `docker:up`), `pnpm-lock.yaml`, `.changeset/config.json`, `.changeset/README.md`, `apps/{web,admin}/CHANGELOG.md`, `apps/{web,admin}/next.config.ts`, `apps/{web,admin}/src/features/app-version/app-version.ts`, `apps/admin/src/app/layout.tsx`, `apps/web/src/app/profil/page.tsx`, `Dockerfile`, `docker-compose.yml`, `scripts/docker-up.sh`, `CLAUDE.md` (komenda Dockera).
+
+Zmienione (krok 5): `docs/decisions/006-app-versioning.md` (nowy), `docs/conventions.md`, `CLAUDE.md`, `docs/decisions/002-docker-deployment.md`.
+
+## Ryzyka
+
+- ~~`changeset version` może podbić `packages/*`~~: sprawdzone, `ignore` działa, podbija tylko `apps/*`.
+- ~~`format:check` po `release:version`~~: rozwiązane przez `format: "prettier"` w configu.
+- Changeset to dyscyplina: łatwo zapomnieć. Łagodzenie: reguła w `CLAUDE.md`, `pnpm changeset status` przed commitem.
+
+## Pytania (odpowiedzi 2026-12-02 w nagłówku)
+
+- **P1.** Changesets (świadome wpisy po polsku) czy generowanie changelogu z commitów (git-cliff, wpisy techniczne po angielsku)? Proponuję Changesets.
+- **P2.** Start od `0.1.0` dla obu i tagi dopiero przy commicie? Czy wersje od razu `1.0.0`?
+- **P3.** Gdzie pokazać wersję: admin w stopce nawigacji, web na `/profil`? Czy nigdzie w UI (tylko `package.json` i tagi)?
+- **P4.** Etykieta wersji w obrazie Dockera: dodać czy pominąć w MVP? Proponuję dodać, to mała zmiana.
+
+---
+
 # Zrobione: plan dnia bez porcji (zawsze 1 porcja na posiłek)
 
 Decyzja użytkownika (2026-12-02): „w planie liczymy tylko 1 porcję, a zmiany porcji w przepisie służą tylko do policzenia, ile potrzebujemy rzeczy do przygotowania”. Wchodzi przed krokiem 4 planu B, bo zmienia podsumowanie dnia.
@@ -13,6 +99,35 @@ Decyzja użytkownika (2026-12-02): „w planie liczymy tylko 1 porcję, a zmiany
 Przy okazji (uwagi użytkownika 2026-12-02): zjedzony i pominięty posiłek zwinięty z „Szczegóły” (`<details>`) na kcal i makro; na karcie kcal osobno i mniejsze makro (`MacroFacts`); Zmień / Pomiń / Zjedzony w jednej linii, rozciągnięte (`Button` `size: "fill"`) z ikonami (`SwapIcon`, `SkipIcon`, `CheckIcon` w `@sano/ui`).
 
 Wynik (2026-12-02): migracja zastosowana, klient wygenerowany, dev zrestartowany; `meal-state-core` 28/28, regresja `meal-core` 28/28 i `step9-core` 33/33 (bez sprawdzeń porcji; „brak planów w bazie” pada tylko przez własny dzień użytkownika 1.12 w profilu „Domowy”), `review-fixes` 17/17; Playwright `web-meal-state.mjs` 24/24 (390 px: kcal osobno, 3 kolumny makro, bez − N +, Zmień / Pomiń / Zjedzony w jednej linii po 114 px bez ucięć, link `?porcje=1`, zwijanie i rozwijanie); lint, typecheck, format czyste. Nie testowane osobno: ekran przepisu z `?porcje=N` (bez zmian w kodzie, niczego nie zapisuje).
+
+---
+
+# Przekazanie do nowej sesji (2026-12-03): po planie dnia (B)
+
+Stan: plan dnia B zakończony i zacommitowany (`073011e`, `024b5bf`, `4023103`), review poprawione, `/opisy` puszczone.
+
+## Niezacommitowane z tej sesji
+
+- ~~Opisy do `4023103` i zmiany z sesji wersjonowania~~ → zacommitowane 2026-12-03 (osobne commity: wersjonowanie, opisy, agenci).
+
+## Do zrobienia (małe)
+
+- [ ] Rozbieżność z `/opisy`: krok 3 zadania „plan dnia bez porcji” zapowiada makro z nagłówkiem „Na 1 porcję”, a karta pokazuje `MacroFacts` bez nagłówka (decyzja użytkownika: mniejsze makro, kcal osobno) — poprawić opis w tym pliku.
+- [ ] Rozbieżność: `apps/web/CLAUDE.md` podaje „licznik porcji” jako przykład `"use client"`, a `servings-stepper.tsx` to linki z serwera — zmienić przykład.
+- [ ] Komentarz w `packages/core/src/application/meal-planning/day-plan.ts` (`loadRecipesFor`) o „przepisie usuniętym (szkic) po wyborze”: nieosiągalne bez ręcznej zmiany w bazie, poprawić.
+- [ ] Do decyzji: `ChangeMealState` rzuca `ConflictError` (nieaktualna karta) w środku `changeDay`, który raz ponawia przy `ConflictError` → jedno zbędne ponowienie. Propozycja: zostawić albo osobny typ błędu.
+- [ ] Do decyzji (review S13): w przyszłym dniu główna liczba podsumowania = zaplanowane kcal zamiast „0 kcal spożyte”? Dziś zostaje P7.
+
+## Weryfikacja: gdzie są skrypty
+
+Skrypty są w scratchpadzie sesji (`/tmp/claude-1000/-home-muraii-Private-sano/37c28078-2dee-4614-825d-c7d8930431a2/scratchpad/`, może zniknąć po restarcie): `meal-state-core.mts` (32/32), `web-meal-state.mjs` (25/25) + `web-meal-state-data.mts`, `web-summary.mjs` (15/15) + `web-summary-data.mts`, `regression/{meal-core,step9-core,review-fixes}.mts`. Stare `meal-core` i `step9-core` zakładają „Domowy bez planów” i padają na danych użytkownika (dni 1.12 i 2.12 w profilu „Domowy”): nie usuwać tych danych, poprawić założenie w skryptach. `web-step5`–`web-step9` nieaktualne (porcje w planie usunięte, zadanie po MVP).
+
+## Następne zadania (kolejka, wybór użytkownika)
+
+1. ~~Wersjonowanie web i admin z changelogiem~~ (zakończone 2026-12-03).
+2. Admin: ostrzeżenie kcal produktu na żywo w formularzu.
+3. Zdjęcie potrawy (upload w adminie, wyświetlanie w web).
+4. PWA + offline.
 
 ---
 
@@ -566,6 +681,8 @@ Weryfikacja: lint i typecheck czyste, `next build` bez dostępu do bazy, `docker
 - [x] Web: szczegóły przepisu (porcje +/-, składniki z miarami, zamienniki w podglądzie, kroki, wskazówki)
 - [x] Web: plan dnia, część A (profil, szablon, tydzień i plan wybranego dnia z wyborem przepisu): zakończone 2026-12-02.
 - [x] Web: plan dnia, część B: stany Zjedzony / Pomiń z cofnięciem, pełne podsumowanie kcal (spożyte / cel, zaplanowane, makro), 1 porcja na posiłek — 2026-12-02 (do review i commita).
+- [ ] Jeśli przepis zawiera sos wydzielic osobą sekcje na składniki i przygotowanie. Porcje liczą sie z głownej liczby
+- [ ] W opisie przygotowania zróbmy możliwość dodania "referencji" do skladnika (rowniez zammiennika) wraz z ilościa, poniewaz niektóre potrawy wykorzystują np. troche oleju do jednej rzeczy + smazenia
 - [ ] Po MVP: przepisać stare testy Playwright `web-step5`–`web-step9` (sprawdzają porcje − N + w planie, usunięte 2026-12-02).
 - [ ] Po MVP: unikalność nazwy profilu bez rozróżniania wielkości liter w bazie (indeks na `lower(name)`, zmiana schematu do akceptacji; dziś pilnuje tylko use case, review A, D3, 2026-12-02)
 - [ ] Po MVP: lint dla `packages/core` i `packages/domain` z regułami kierunku zależności (`application/**` nie importuje `infrastructure/`, `composition/`, `@sano/db`; domena nie importuje core ani db), zgodnie z zasadą „krytyczne reguły → lint” (review refaktoru core, D6, 2026-12-01)

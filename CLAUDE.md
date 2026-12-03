@@ -25,7 +25,7 @@ Wszystkie z roota repo. Wymagają `.env`, którego wzór jest w `.env.example`.
 - Instalacja: `pnpm install`
 - Baza do developmentu: `pnpm db:up` (Postgres na 127.0.0.1:7432)
 - Uruchomienie lokalne (web + admin): `pnpm dev`. Jedna aplikacja: `pnpm --filter @sano/web dev`
-- Całość w Dockerze: `docker compose up -d --build`
+- Całość w Dockerze: `pnpm docker:up` (to samo co `docker compose up -d --build`, ale z wersjami aplikacji w etykietach obrazów)
 - Lint: `pnpm lint`
 - Typecheck: `pnpm typecheck` (w aplikacjach `next typegen && tsc`)
 - Format: `pnpm format` / `pnpm format:check`
@@ -33,16 +33,19 @@ Wszystkie z roota repo. Wymagają `.env`, którego wzór jest w `.env.example`.
 - Migracja po zmianie schematu: `pnpm db:migrate --name <opis>`, potem `pnpm db:generate`. Prisma 7 nie generuje klienta przy migracji.
 - Seed danych przykładowych: `pnpm db:seed` (czyści i wstawia od nowa)
 - Testy: brak w MVP (decyzja świadoma, patrz Zasady)
+- Wersje (ADR 006): `pnpm release:status` (czy są changesety), `pnpm release:version` (podbicie wersji i `CHANGELOG.md`), `pnpm release:tag` (tagi git po commicie wydania). Nowy wpis bez pytań: `pnpm changeset add --minor @sano/web -m "Zdanie po polsku."` (zasady w docs/conventions.md#wersje-i-changelog)
 
 ## Workflow
 
 1. Zadanie dłuższe niż ~3 kroki → najpierw plan w `tasks/todo.md` (komenda `/plan`), czekaj na akceptację.
 2. Pracuj krok po kroku: po każdym kroku pokaż wynik weryfikacji i czekaj na akceptację przed następnym.
 3. Krok jest skończony, gdy lint i typecheck przechodzą, a zmiana jest sprawdzona w działaniu (np. uruchomiona strona, wywołany use case). Pokaż wynik.
-4. Po każdej korekcie użytkownika dopisz regułę do `tasks/lessons.md`.
-5. Na początku sesji przeczytaj `tasks/lessons.md`.
-6. Po implementacji: `/review` (subagent `reviewer`).
-7. Po review: `/opisy` (subagenty `business-analyst` i `functional-analyst`), żeby `docs/learning/` opisywało aktualny stan aplikacji. Funkcjonalność nie jest skończona bez tego kroku.
+4. Po każdym skończonym kroku odhacz go w `tasks/todo.md` i dopisz, co zrobiono i jak sprawdzono. Plik ma wystarczyć do kontynuacji po `/clear`, bez historii rozmowy. Użytkownik może wtedy zrobić `/clear`, np. przy zmianie tematu albo długiej rozmowie.
+5. Po każdej korekcie użytkownika dopisz regułę do `tasks/lessons.md`.
+6. Na początku sesji (także po `/clear`) przeczytaj `tasks/lessons.md` i sekcje „W toku” w `tasks/todo.md`, a potem kontynuuj od pierwszego nieodhaczonego kroku.
+7. Zmiana widoczna dla użytkownika web lub admina → changeset dla tej aplikacji (`pnpm changeset add --minor|--patch @sano/web -m "…"`, nie dla `packages/*`), patrz docs/conventions.md#wersje-i-changelog.
+8. Po implementacji: `/review` (subagent `reviewer`).
+9. Po review: `/opisy` (subagenty `business-analyst` i `functional-analyst`), żeby `docs/learning/` opisywało aktualny stan aplikacji. Funkcjonalność nie jest skończona bez tego kroku.
 
 ## Zasady
 

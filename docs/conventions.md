@@ -48,6 +48,30 @@ Wpisuj tylko to, co faktycznie obowiązuje.
 - MVP bez testów automatycznych. Weryfikacja ręczna: skrypt w scratchpadzie (use case, formatery), uruchomiona aplikacja, zrzut ekranu.
 - Po MVP: Vitest, zaczynając od `packages/domain` (przykłady liczbowe przeliczeń: 2 → 4 porcje, zamiennik o innej wadze).
 
+## Wersje i changelog
+
+Każda aplikacja (`@sano/web`, `@sano/admin`) ma własną wersję SemVer i `CHANGELOG.md` (ADR 006).
+
+- Zmiana widoczna dla użytkownika → changeset w tym samym commicie co zmiana: aplikacje i poziom plus jedno zdanie po polsku dla użytkownika. Najprościej bez pytań (agent też tak robi): `pnpm changeset add --minor @sano/web -m "Lista zakupów z planu tygodnia."` (kilka aplikacji: `--minor @sano/web --patch @sano/admin`). Polecenie odrzuca nazwy z `packages/*`. Powstaje plik `.changeset/<losowa-nazwa>.md`, który można też napisać ręcznie:
+
+  ```md
+  ---
+  "@sano/web": minor
+  ---
+
+  Lista zakupów z planu tygodnia.
+  ```
+
+- Poziom (do 1.0 zostajemy na `0.x`, `major` nie używamy):
+  - `minor`: nowa funkcja widoczna dla użytkownika;
+  - `patch`: poprawka błędu, drobna zmiana wyglądu;
+  - refaktor bez zmiany zachowania: bez changesetu (`pnpm changeset add --empty`, jeśli `release:status` się upomina).
+- Frontmatter wymienia tylko `@sano/web` i/lub `@sano/admin`, nigdy `packages/*`: ręczny plik tylko z `@sano/core` po cichu niczego nie wydaje, a aplikacja razem z pakietem w jednym pliku wywraca `release:status` i `release:version`. Zmiana w `core`, `domain` albo `ui` → changeset dla aplikacji, na które wpływa (czasem obu).
+- Po `git add`, przed commitem: `pnpm release:status`. Kod 1 znaczy, że `apps/*` zmieniły się względem `master` bez changesetu (przypomnienie, nie awaria). Status porównuje śledzone pliki z `master`, więc nie wyłapie: nowych plików przed `git add`, zmian tylko w `packages/*` ani niczego po commicie na `master`. O changeset w tych przypadkach trzeba zadbać samemu.
+- Wydanie: `pnpm release:version` (podbija wersje, dopisuje `CHANGELOG.md`, usuwa zużyte changesety) → przegląd changelogu → commit `chore: release` → `pnpm release:tag`. Wersji w `package.json` nie zmieniamy ręcznie. Działający `pnpm dev` pokazuje starą wersję do restartu (zmiana `package.json` go nie przeładowuje).
+- Wpisy generuje domyślny format Changesets: angielskie nagłówki (`### Minor Changes`) i skrót commita changesetu przed zdaniem (ADR 006).
+- Wdrożenie z wersją w etykiecie obrazu: `pnpm docker:up` (zwykłe `docker compose up --build` daje `unknown`).
+
 ## Commity i branche
 
 - Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`, `style:` (z opcjonalnym zakresem, np. `feat(ui):`). Opis po angielsku, szczegóły w treści.

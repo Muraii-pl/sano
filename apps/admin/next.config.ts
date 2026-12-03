@@ -1,5 +1,6 @@
 import { loadEnvConfig } from "@next/env";
 import type { NextConfig } from "next";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 // Monorepo: wspólny `.env` leży w roocie repo, a Next.js sam czyta tylko katalog aplikacji.
@@ -12,7 +13,14 @@ loadEnvConfig(
   true,
 );
 
+// Wersja aplikacji (ADR 006): z własnego package.json, podbijana przez `pnpm release:version`.
+// `env` wpisuje ją do kodu w czasie buildu, więc w runtime nie czytamy pliku.
+const { version } = JSON.parse(
+  readFileSync(path.resolve(import.meta.dirname, "package.json"), "utf8"),
+) as { version: string };
+
 const nextConfig: NextConfig = {
+  env: { APP_VERSION: version },
   // Docker: samodzielny serwer; tracing od roota monorepo, żeby objąć packages/*.
   output: "standalone",
   outputFileTracingRoot: path.resolve(import.meta.dirname, "../.."),

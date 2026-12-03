@@ -42,6 +42,8 @@ services:
       target: app
       args:
         APP: web
+        # Wersja do etykiety obrazu; ustawia ją `pnpm docker:up` (ADR 006).
+        APP_VERSION: ${WEB_VERSION:-unknown}
     restart: unless-stopped
     environment: *app-env
     ports:
@@ -56,6 +58,8 @@ services:
       target: app
       args:
         APP: admin
+        # Wersja do etykiety obrazu; ustawia ją `pnpm docker:up` (ADR 006).
+        APP_VERSION: ${ADMIN_VERSION:-unknown}
     restart: unless-stopped
     environment: *app-env
     ports:

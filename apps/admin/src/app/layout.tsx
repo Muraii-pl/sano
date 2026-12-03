@@ -2,6 +2,7 @@ import { SkipLink, THEME_COLOR } from "@sano/ui";
 import { fontVariables } from "@sano/ui/fonts";
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
+import { APP_VERSION } from "@/features/app-version/app-version";
 import { AdminNav, AdminNavLinks } from "@/features/navigation/admin-nav";
 import "./globals.css";
 
@@ -24,7 +25,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <div className="bg-ink text-paper">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 py-1.5">
             <p className="text-sm font-bold">
-              <span translate="no">Sano</span>, panel admina
+              <span translate="no">Sano</span>, panel admina{" "}
+              <span className="text-paper/70 font-normal">
+                <span className="sr-only">wersja </span>
+                <span aria-hidden="true">v</span>
+                {APP_VERSION}
+              </span>
             </p>
             <Suspense fallback={<AdminNavLinks pathname={null} />}>
               <AdminNav />

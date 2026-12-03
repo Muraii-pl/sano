@@ -1,6 +1,7 @@
 import { loadEnvConfig } from "@next/env";
 import type { NextConfig } from "next";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -35,7 +36,14 @@ function tailscaleDnsName(): string[] {
   }
 }
 
+// Wersja aplikacji (ADR 006): z własnego package.json, podbijana przez `pnpm release:version`.
+// `env` wpisuje ją do kodu w czasie buildu, więc w runtime nie czytamy pliku.
+const { version } = JSON.parse(
+  readFileSync(path.resolve(import.meta.dirname, "package.json"), "utf8"),
+) as { version: string };
+
 const nextConfig: NextConfig = {
+  env: { APP_VERSION: version },
   allowedDevOrigins: [
     ...localIPv4Addresses,
     os.hostname(),
