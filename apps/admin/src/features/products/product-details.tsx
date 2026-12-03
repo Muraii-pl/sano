@@ -1,11 +1,12 @@
 import { type ProductDetailsDto } from "@sano/core";
 import { getAdminCore } from "@sano/core/admin";
-import { formatGrams, formatKcal, formatMacroPrecise, formatPercent } from "@sano/core/format";
+import { formatGrams, formatKcal, formatMacroPrecise } from "@sano/core/format";
 import { MAIN_CONTENT_ID, NotebookHeader } from "@sano/ui";
 import Link from "next/link";
 import { connection } from "next/server";
 import { BackToProducts } from "./back-link";
 import { PRODUCT_FORM_LIMITS } from "./form-limits";
+import { KcalWarning } from "./kcal-warning";
 import { loadProduct } from "./load-product";
 import { ProductForm } from "./product-form";
 import { ProductStatusActions } from "./product-status-actions";
@@ -35,12 +36,12 @@ export async function ProductDetails({ id, justCreated }: ProductDetailsProps) {
         id={MAIN_CONTENT_ID}
         className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-4 py-6"
       >
-        <KcalWarning product={product} />
         {product.can.edit ? (
           <ProductForm
             product={product}
             limits={PRODUCT_FORM_LIMITS}
             units={units}
+            kcalTolerancePercent={product.kcalCheck.tolerancePercent}
             justCreated={justCreated}
           />
         ) : (
@@ -51,27 +52,6 @@ export async function ProductDetails({ id, justCreated }: ProductDetailsProps) {
         <ProductUsages product={product} />
       </main>
     </>
-  );
-}
-
-/** Ostrzeżenie, nie blokada: błonnik czy alkohol dają uczciwe różnice. Liczone w domenie. */
-function KcalWarning({ product }: { product: ProductDetailsDto }) {
-  const check = product.kcalCheck;
-  if (check.consistent) return null;
-  const deviation = check.deviation === null ? "" : ` (różnica ${formatPercent(check.deviation)})`;
-  return (
-    <div className="border-margin border-l-4 py-1 pl-3">
-      <p className="font-bold">Sprawdź kalorie: nie zgadzają się z makroskładnikami.</p>
-      <p className="text-sm">
-        Wpisano {formatKcal(product.nutritionPer100g.kcal)}, a z makro (4 kcal/g białka i
-        węglowodanów, 9 kcal/g tłuszczu) wychodzi {formatKcal(check.expectedKcal)}
-        {deviation}. Próg ostrzeżenia: {formatPercent(check.tolerancePercent / 100)}, zmienisz go w{" "}
-        <Link href="/ustawienia" className="text-ink font-bold underline underline-offset-4">
-          ustawieniach
-        </Link>
-        .
-      </p>
-    </div>
   );
 }
 
@@ -102,6 +82,7 @@ function ProductReadOnly({ product }: { product: ProductDetailsDto }) {
           ))}
         </dl>
       </div>
+      <KcalWarning check={product.kcalCheck} variant="saved" />
       <div>
         <h2 className="mb-2 text-lg font-bold">Miary domowe</h2>
         {product.measures.length > 0 ? (

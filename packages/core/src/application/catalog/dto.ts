@@ -31,6 +31,8 @@ export interface ProductUsageDto {
 
 /** Wynik porównania wpisanych kcal z wyliczonymi z makro (4/9/4) przy progu z ustawień. */
 export interface KcalCheckDto {
+  /** Wpisane kcal (na 100 g). */
+  enteredKcal: number;
   expectedKcal: number;
   /** Wpisane minus wyliczone. */
   difference: number;

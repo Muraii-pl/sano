@@ -39,7 +39,7 @@ export async function updateProductAction(
   } catch (error) {
     return toFormError(error);
   }
-  // Odśwież stronę: nowe miary dostają id, a ostrzeżenie kcal liczy się od nowa.
+  // Odśwież stronę: nowe miary dostają id, a formularz startuje od zapisanych wartości.
   refresh();
   return { status: "saved", message: "Zapisano zmiany.", at: Date.now() };
 }

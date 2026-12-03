@@ -2,10 +2,12 @@
 
 import { submitWithoutReset } from "@sano/ui/form-hooks";
 import type { MeasureUnitDto, ProductDetailsDto } from "@sano/core";
+import { previewProductKcal } from "@sano/core/preview";
 import { Button, IDLE, SelectField, TextField, fieldError, type FormState } from "@sano/ui";
 import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 import { createProductAction, updateProductAction } from "./actions";
+import { KcalWarning } from "./kcal-warning";
 
 export interface ProductFormLimits {
   nameMaxLength: number;
@@ -17,6 +19,8 @@ interface ProductFormProps {
   limits: ProductFormLimits;
   /** Słownik miar do listy wyboru. */
   units: MeasureUnitDto[];
+  /** Próg ostrzeżenia kcal produktu z ustawień, w procentach. */
+  kcalTolerancePercent: number;
   /** Po utworzeniu (`?dodano=1`): potwierdzenie do pierwszego zapisu (adres zostaje, komunikat nie). */
   justCreated?: boolean;
 }
@@ -25,7 +29,13 @@ interface ProductFormProps {
  * Formularz produktu (tworzenie i edycja szkicu). Walidacja i reguły są w use case'ach:
  * formularz pokazuje błędy z serwera przy polach (`noValidate`, żeby komunikaty były jedne, po polsku).
  */
-export function ProductForm({ product, limits, units, justCreated = false }: ProductFormProps) {
+export function ProductForm({
+  product,
+  limits,
+  units,
+  kcalTolerancePercent,
+  justCreated = false,
+}: ProductFormProps) {
   const action = product ? updateProductAction.bind(null, product.id) : createProductAction;
   const [state, formAction, pending] = useActionState(action, IDLE);
 
@@ -56,6 +66,7 @@ export function ProductForm({ product, limits, units, justCreated = false }: Pro
         state={state}
         limits={limits}
         units={units}
+        kcalTolerancePercent={kcalTolerancePercent}
       />
       <div className="flex items-center gap-4">
         <Button type="submit" disabled={pending}>
@@ -97,11 +108,13 @@ function ProductFields({
   state,
   limits,
   units,
+  kcalTolerancePercent,
 }: {
   product?: ProductDetailsDto;
   state: FormState;
   limits: ProductFormLimits;
   units: MeasureUnitDto[];
+  kcalTolerancePercent: number;
 }) {
   const unitOptions = units.map((u) => ({ value: u.id, label: u.name }));
   const unitName = (id: string) => units.find((u) => u.id === id)?.name;
@@ -165,6 +178,8 @@ function ProductFields({
             />
           ))}
         </div>
+        {/* Na żywo z pól (domena przez `@sano/core/preview`), nie z zapisanych wartości. */}
+        <KcalWarning check={previewProductKcal(macros, kcalTolerancePercent)} variant="live" />
       </fieldset>
 
       <fieldset className="flex max-w-xl flex-col gap-3">

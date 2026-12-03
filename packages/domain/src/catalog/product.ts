@@ -1,7 +1,7 @@
 import { invariant } from "../shared/domain-error";
 import type { Grams } from "../shared/grams";
 import type { HouseholdMeasureId, MeasureUnitId, ProductId } from "../shared/ids";
-import type { Nutrition } from "../shared/nutrition";
+import type { Nutrition, NutritionValues } from "../shared/nutrition";
 
 /** Miara domowa produktu: pozycja ze słownika z wagą dla tego produktu, np. „sztuka = 160 g”. */
 export interface HouseholdMeasure {
@@ -153,23 +153,34 @@ function validDetails(details: ProductDetails): ProductDetails {
 /** Tolerancja błędu zmiennoprzecinkowego przy sumie makro (np. 33,3 + 33,3 + 33,4). */
 const SUM_EPSILON = 1e-9;
 
-/** Wartości na 100 g muszą być fizycznie możliwe: makro to część masy, kcal nie więcej niż czysty tłuszcz. */
-function assertPlausiblePer100g(n: Nutrition): void {
-  invariant(
-    n.kcal <= MAX_KCAL_PER_100G,
-    `Kalorie na 100 g nie mogą przekroczyć ${MAX_KCAL_PER_100G}`,
-  );
+/**
+ * Wartości na 100 g muszą być fizycznie możliwe: makro to część masy, kcal nie więcej niż czysty
+ * tłuszcz. Zwraca pierwsze naruszenie albo `null`.
+ */
+function implausibilityPer100g(n: NutritionValues): string | null {
+  if (n.kcal > MAX_KCAL_PER_100G)
+    return `Kalorie na 100 g nie mogą przekroczyć ${MAX_KCAL_PER_100G}`;
   for (const [label, value] of [
     ["Białko", n.protein],
     ["Tłuszcze", n.fat],
     ["Węglowodany", n.carbs],
   ] as const) {
-    invariant(value <= 100, `${label} na 100 g nie mogą przekroczyć 100 g`);
+    if (value > 100) return `${label} na 100 g nie mogą przekroczyć 100 g`;
   }
-  invariant(
-    n.protein + n.fat + n.carbs <= 100 + SUM_EPSILON,
-    "Suma białka, tłuszczów i węglowodanów nie może przekroczyć 100 g na 100 g",
-  );
+  if (n.protein + n.fat + n.carbs > 100 + SUM_EPSILON) {
+    return "Suma białka, tłuszczów i węglowodanów nie może przekroczyć 100 g na 100 g";
+  }
+  return null;
+}
+
+/** Czy wartości na 100 g da się zapisać w produkcie (np. podgląd w formularzu przed zapisem). */
+export function isPlausiblePer100g(n: NutritionValues): boolean {
+  return implausibilityPer100g(n) === null;
+}
+
+function assertPlausiblePer100g(n: Nutrition): void {
+  const issue = implausibilityPer100g(n);
+  invariant(issue === null, issue ?? "");
 }
 
 /** Każda miara ze słownika najwyżej raz w produkcie, z dodatnią wagą i własnym id. */

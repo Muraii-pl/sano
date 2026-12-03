@@ -11,6 +11,7 @@ export {
   PRODUCT_STATUSES,
   PRODUCT_NAME_MAX_LENGTH,
   MAX_KCAL_PER_100G,
+  isPlausiblePer100g,
   type ProductProps,
   type ProductDetails,
   type ProductStatus,

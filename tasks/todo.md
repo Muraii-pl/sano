@@ -1,3 +1,54 @@
+# W toku: admin — ostrzeżenie kcal produktu na żywo w formularzu (plan 2026-12-03, zaakceptowany: wszystkie propozycje z pytań przyjęte)
+
+## Cel
+
+Ostrzeżenie „kalorie nie zgadzają się z makroskładnikami” pojawia się i znika w trakcie wpisywania wartości w formularzu produktu (nowy produkt i edycja szkicu), a nie dopiero po zapisie na górze strony produktu. Liczy domena (`checkKcalConsistency`) przez klienckie wejście `@sano/core/preview`, tak jak makro na porcję i kcal zamienników w przepisie (lekcja UI „wartości liczone z pól pokazuj na żywo”).
+
+## Stan dziś
+
+- Reguła: `packages/domain/src/catalog/kcal-consistency.ts` (`checkKcalConsistency`, 4/9/4, `MIN_KCAL_DIFFERENCE = 10`, próg jako ułamek).
+- Serwer: `toProductDetailsDto` (`packages/core/src/application/catalog/product-dto-mapping.ts`) liczy `kcalCheck: KcalCheckDto` z zapisanych wartości i progu z ustawień.
+- UI: `KcalWarning` w `apps/admin/src/features/products/product-details.tsx` nad formularzem, z zapisanych danych. Formularz nowego produktu (`new-product-form.tsx`) ostrzeżenia nie ma wcale, a nie zna progu.
+- Wzorzec: `previewSubstituteKcal` w `packages/core/src/preview.ts` + `SubstituteKcalWarning` w `ingredients-editor.tsx` (próg przychodzi propsem z serwera).
+
+## Plan
+
+- [x] 1. **Core, podgląd:** w `@sano/core/preview` funkcja `previewProductKcal(fields: { kcal, protein, fat, carbs: string }, tolerancePercent: number): KcalCheckDto | null`. Tekst z pól przez `parseDecimal`; `null`, gdy któreś pole jest puste albo niepoprawne (ujemne, nie liczba), bo wtedy błąd pokaże walidacja przy zapisie. Mapowanie wyniku domeny na `KcalCheckDto` (`Infinity` → `null`) wydzielone do jednej funkcji (`toKcalCheckDto`) używanej i przez podgląd, i przez `toProductDetailsDto`, żeby nie było dwóch kopii.
+      Weryfikacja: skrypt w scratchpadzie (zgodne kcal; niezgodne powyżej progu; różnica < 10 kcal przy dużym %; wyliczone 0 kcal → `deviation: null`; przecinek „2,5”; puste i ujemne pole → `null`; wynik podglądu = `kcalCheck` z DTO dla tych samych liczb).
+      Zrobione (2026-12-03): `toKcalCheckDto` w nowym `packages/core/src/application/catalog/kcal-check-dto.ts` (tylko typy z domeny), używa go `toProductDetailsDto` i `previewProductKcal`. Skrypt `/tmp/claude-1000/-home-muraii-Private-sano/f2f6cb13-67e1-49b6-8a82-250cfbbccaa9/scratchpad/product-kcal-preview.mts` (uruchom z `packages/core`: `../db/node_modules/.bin/tsx <plik>`): 12/12, w tym podgląd = `kcalCheck` z DTO serwera. Lint, typecheck, format czyste.
+- [x] 2. **Admin, komponent ostrzeżenia:** `KcalWarning` przeniesiony do osobnego pliku `features/products/kcal-warning.tsx` jako czysty komponent prezentacyjny (bez hooków, więc działa i w kliencie, i na serwerze): przyjmuje `check: KcalCheckDto | null` i wpisane kcal. Treść jak dziś; `role="status"`, żeby czytnik ekranu ogłaszał pojawienie się ostrzeżenia.
+- [x] 3. **Admin, formularz:** `ProductForm` dostaje prop `kcalTolerancePercent`; `ProductFields` liczy `previewProductKcal(macros, kcalTolerancePercent)` przy każdym renderze i pokazuje ostrzeżenie pod siatką „Wartości odżywcze na 100 g”. Próg: na stronie szkicu z `product.kcalCheck.tolerancePercent`, w nowym produkcie z `getAdminCore().settings.get.execute()` w `NewProductForm` (równolegle ze słownikiem miar).
+- [x] 4. **Admin, strona produktu:** ostrzeżenie nad formularzem znika dla szkicu (pokazuje je formularz). Opublikowany i archiwalny (tylko do odczytu) dalej pokazują je z `kcalCheck`, tym samym komponentem, przy wartościach odżywczych. Komentarz w `actions.ts` („ostrzeżenie kcal liczy się od nowa”) poprawiony.
+      Zrobione 2–4 (2026-12-03): `apps/admin/src/features/products/kcal-warning.tsx` (bez hooków, `role="status"`, prop `settingsLink`: w formularzu sam próg „(z ustawień)”, w widoku tylko do odczytu link); `ProductForm` ma prop `kcalTolerancePercent` i liczy `previewProductKcal(macros, …)` pod polami wartości odżywczych; `NewProductForm` czyta próg z `settings.get` równolegle ze słownikiem miar; `product-details.tsx`: ostrzeżenie nad formularzem usunięte, w widoku tylko do odczytu pod wartościami odżywczymi. Weryfikacja: Playwright 1280 px `/tmp/claude-1000/-home-muraii-Private-sano/f2f6cb13-67e1-49b6-8a82-250cfbbccaa9/scratchpad/admin-kcal-live.mjs` (uruchom z `packages/core`: `node <plik> <scratchpad>`), 3 przebiegi po 15/15: nowy produkt (pojawia się bez zapisu, znika po poprawie, puste i tekstowe pole → brak), szkic (jedno ostrzeżenie, znika bez zapisu, po błędzie walidacji liczone z pól i pola zostają), opublikowany (z zapisanych, z linkiem), konsola czysta. Produkt testowy tworzony w UI, na chwilę przestawiany w bazie na PUBLISHED i usuwany na końcu (`test-product-status.mts`, `cleanup-test-products.mts`). Lint, typecheck, format czyste.
+- [x] 5. **Changeset i dokumentacja:** `pnpm changeset add --minor @sano/admin -m "Ostrzeżenie o niezgodnych kaloriach produktu pojawia się już podczas wpisywania wartości."`; pozycja w kolejce odhaczona; `apps/admin/CLAUDE.md`, jeśli opisuje ostrzeżenie „po zapisie”.
+      Zrobione (2026-12-03): `.changeset/thick-weeks-check.md` (`@sano/admin` minor); zdanie o podglądzie w `docs/architecture.md` (kontrola kcal); reguła „na żywo, bez linków w formularzu” w `apps/admin/CLAUDE.md`. Pozycja w kolejce odhaczona.
+- [x] 6. **Weryfikacja całości:** lint, typecheck, format; Playwright 1280 px na `pnpm dev`: nowy produkt (wpisanie niezgodnych kcal → ostrzeżenie bez zapisu, poprawa → znika, puste pole → brak), szkic (to samo, plus po błędzie walidacji ostrzeżenie zgodne z polami), opublikowany produkt z niezgodnymi kcal (ostrzeżenie zostaje), konsola bez błędów; zrzuty.
+      Zrobione w kroku 2–4 (Playwright 3×15/15, zrzuty `admin-kcal-new.png`, `admin-kcal-draft-error.png`, `admin-kcal-published.png` w scratchpadzie).
+- [ ] 7. `/review`, poprawki, potem `/opisy`.
+      Review i poprawki zrobione (2026-12-03), wszystkie wg rekomendacji: R1 reguła w `apps/admin/CLAUDE.md` zawężona do „nie dodawaj nowych linków”, istniejące linki (`/miary`, `/grupy`, `/produkty`) w długu technicznym; R2 regiony ogłaszane `p.sr-only[role=status]` stale w DOM, tylko z tytułem, w `KcalWarning` (`variant: "live" | "saved"`) i w `SubstituteKcalWarning`; R4 domena wystawia `isPlausiblePer100g` (wspólne z `assertPlausiblePer100g`), podgląd nie ostrzega ponad limity; R5 `validTolerance` w obu podglądach; S1 `KcalCheckDto.enteredKcal`; S2 jeden `fieldNumber`; S3 `finiteOrNull`; S4 w długu technicznym (po MVP); S5–S8 poprawione. R3 (`docs/learning` „po zapisie”) do `/opisy`. Weryfikacja: `product-kcal-preview.mts` 24/24, Playwright `admin-kcal-live.mjs` 2×22/22 (w tym regiony, kcal > 900, przepis z zamiennikiem), lint, typecheck, format, `next build` admina.
+
+## Pliki
+
+- `packages/core/src/preview.ts`: `previewProductKcal`
+- `packages/core/src/application/catalog/product-dto-mapping.ts` (albo nowy plik obok): `toKcalCheckDto`
+- `apps/admin/src/features/products/kcal-warning.tsx` (nowy)
+- `apps/admin/src/features/products/product-form.tsx`, `product-details.tsx`, `new-product-form.tsx`, `actions.ts`
+- `.changeset/*.md`, `tasks/todo.md`, ewentualnie `apps/admin/CLAUDE.md`
+
+## Ryzyka
+
+- `@sano/core/preview` trafia do bundla klienta: nowy import nie może wciągnąć `server-only` ani Prismy. `toKcalCheckDto` musi więc leżeć w pliku importującym tylko domenę i typy (dziś `product-dto-mapping.ts` tak ma, sprawdzić przy budowie `next build` admina).
+- Rozjazd z serwerem: podgląd parsuje tekst inaczej niż use case zapisu? Oba używają `parseDecimal`, ale use case może mieć inne granice (np. maksimum). Podgląd tylko ostrzega, zapis i tak waliduje.
+- Link „zmienisz go w ustawieniach” w formularzu wyprowadza ze strony i gubi niezapisane pola (pytanie 2).
+
+## Pytania
+
+1. Ostrzeżenie w formularzu: pod polami wartości odżywczych (propozycja), czy jak dziś na górze strony?
+2. Link do ustawień w ostrzeżeniu wewnątrz formularza: propozycja — w formularzu sam tekst „próg z ustawień: 15%” bez linku (żeby nie zgubić wpisanych danych), a link zostaje w widoku tylko do odczytu. Czy zostawić link wszędzie?
+3. Changeset `minor` (nowe zachowanie) czy `patch` (drobna zmiana)? Propozycja: `minor`.
+
+---
+
 # Zakończone: osobne wersjonowanie web i admin (Changesets, ADR 006, 2026-12-03)
 
 Status: **zakończone** (2026-12-03): kroki 1–6 zrobione, zacommitowane, tagi `@sano/web@0.1.0` i `@sano/admin@0.1.0` postawione przez `pnpm release:tag`.
@@ -92,7 +143,7 @@ Decyzja użytkownika (2026-12-02): „w planie liczymy tylko 1 porcję, a zmiany
 
 - [x] 1. **Domena:** z `MealSlot` znika `servings`, z `DayPlan` metoda `changeServings`; `summarizeDay` liczy makro posiłku dla 1 porcji przepisu (`scaleRecipe(recipe, Servings.of(1))`). Zapisane dni z liczbą porcji większą niż 1 liczą się od teraz jako 1.
 - [x] 2. **Core:** usunięty use case `ChangeMealServings` (`day.changeServings`) i pole `MealDto.servings`; kolumna `MealSlot.servings` usunięta migracją `20261202120000_drop_meal_slot_servings` (decyzja użytkownika 2026-12-02).
-- [x] 3. **Web:** z karty posiłku znikają przyciski − N + (`meal-servings.tsx`, `changeServingsAction`, `maxServings`); makro z nagłówkiem „Na 1 porcję”; link do przepisu `/przepisy/<id>?porcje=1`, a tam liczba porcji zmienia się jak dziś (bez zapisu w planie).
+- [x] 3. **Web:** z karty posiłku znikają przyciski − N + (`meal-servings.tsx`, `changeServingsAction`, `maxServings`); makro 1 porcji jako `MacroFacts` bez nagłówka, kcal osobno (decyzja użytkownika, patrz „Przy okazji” niżej); link do przepisu `/przepisy/<id>?porcje=1`, a tam liczba porcji zmienia się jak dziś (bez zapisu w planie).
 - [x] 4. **Dokumentacja:** `CLAUDE.md` (opis aplikacji), `docs/architecture.md` (MealSlot, przeliczanie), `apps/web/CLAUDE.md`, ADR 005 (dopisek o decyzji), krok 3 i P5 planu B.
 - [x] 5. **Weryfikacja:** skrypt core (makro dnia = suma przepisów na 1 porcję, brak `changeServings` w fasadzie), poprawione skrypty regresji, które wołają `changeServings`, Playwright karty posiłku (bez porcji, link `?porcje=1`, zmiana porcji na ekranie przepisu nie rusza planu), lint, typecheck, format.
 
@@ -112,11 +163,11 @@ Stan: plan dnia B zakończony i zacommitowany (`073011e`, `024b5bf`, `4023103`),
 
 ## Do zrobienia (małe)
 
-- [ ] Rozbieżność z `/opisy`: krok 3 zadania „plan dnia bez porcji” zapowiada makro z nagłówkiem „Na 1 porcję”, a karta pokazuje `MacroFacts` bez nagłówka (decyzja użytkownika: mniejsze makro, kcal osobno) — poprawić opis w tym pliku.
-- [ ] Rozbieżność: `apps/web/CLAUDE.md` podaje „licznik porcji” jako przykład `"use client"`, a `servings-stepper.tsx` to linki z serwera — zmienić przykład.
-- [ ] Komentarz w `packages/core/src/application/meal-planning/day-plan.ts` (`loadRecipesFor`) o „przepisie usuniętym (szkic) po wyborze”: nieosiągalne bez ręcznej zmiany w bazie, poprawić.
-- [ ] Do decyzji: `ChangeMealState` rzuca `ConflictError` (nieaktualna karta) w środku `changeDay`, który raz ponawia przy `ConflictError` → jedno zbędne ponowienie. Propozycja: zostawić albo osobny typ błędu.
-- [ ] Do decyzji (review S13): w przyszłym dniu główna liczba podsumowania = zaplanowane kcal zamiast „0 kcal spożyte”? Dziś zostaje P7.
+- [x] (2026-12-03, poprawione) Rozbieżność z `/opisy`: krok 3 zadania „plan dnia bez porcji” zapowiada makro z nagłówkiem „Na 1 porcję”, a karta pokazuje `MacroFacts` bez nagłówka (decyzja użytkownika: mniejsze makro, kcal osobno) — poprawić opis w tym pliku.
+- [x] (2026-12-03, przykład zmieniony na Zjedzony / Pomiń, datę, profil) Rozbieżność: `apps/web/CLAUDE.md` podaje „licznik porcji” jako przykład `"use client"`, a `servings-stepper.tsx` to linki z serwera — zmienić przykład.
+- [x] (2026-12-03, komentarz opisuje archiwalne i ręczne usunięcie) Komentarz w `packages/core/src/application/meal-planning/day-plan.ts` (`loadRecipesFor`) o „przepisie usuniętym (szkic) po wyborze”: nieosiągalne bez ręcznej zmiany w bazie, poprawić.
+- [x] Decyzja 2026-12-03: `ChangeMealState` zostaje z `ConflictError` (jedno zbędne ponowienie w `changeDay` jest akceptowalne).
+- [x] Decyzja 2026-12-03 (review S13): w przyszłym dniu główna liczba podsumowania zostaje „spożyte” (P7), bez zamiany na zaplanowane kcal.
 
 ## Weryfikacja: gdzie są skrypty
 
@@ -125,7 +176,7 @@ Skrypty są w scratchpadzie sesji (`/tmp/claude-1000/-home-muraii-Private-sano/3
 ## Następne zadania (kolejka, wybór użytkownika)
 
 1. ~~Wersjonowanie web i admin z changelogiem~~ (zakończone 2026-12-03).
-2. Admin: ostrzeżenie kcal produktu na żywo w formularzu.
+2. ~~Admin: ostrzeżenie kcal produktu na żywo w formularzu~~ (zakończone 2026-12-03).
 3. Zdjęcie potrawy (upload w adminie, wyświetlanie w web).
 4. PWA + offline.
 
@@ -687,7 +738,7 @@ Weryfikacja: lint i typecheck czyste, `next build` bez dostępu do bazy, `docker
 - [ ] Po MVP: unikalność nazwy profilu bez rozróżniania wielkości liter w bazie (indeks na `lower(name)`, zmiana schematu do akceptacji; dziś pilnuje tylko use case, review A, D3, 2026-12-02)
 - [ ] Po MVP: lint dla `packages/core` i `packages/domain` z regułami kierunku zależności (`application/**` nie importuje `infrastructure/`, `composition/`, `@sano/db`; domena nie importuje core ani db), zgodnie z zasadą „krytyczne reguły → lint” (review refaktoru core, D6, 2026-12-01)
 - [ ] Po MVP: lista zakupów z planu (suma składników z wybranych dni, przeliczona na porcje)
-- [ ] Admin: ostrzeżenie kcal produktu na żywo w formularzu (przez `@sano/core/preview`, jak makro i zamienniki w przepisie), zamiast dopiero po zapisie na stronie produktu. Zgodnie z lekcją UI „wartości liczone z pól pokazuj na żywo” (ustalone 2026-12-02).
+- [x] (2026-12-03) Admin: ostrzeżenie kcal produktu na żywo w formularzu (przez `@sano/core/preview`, jak makro i zamienniki w przepisie), zamiast dopiero po zapisie na stronie produktu. Zgodnie z lekcją UI „wartości liczone z pól pokazuj na żywo” (ustalone 2026-12-02).
 - [ ] Po MVP: admin, lista przepisów oznacza przepisy z zamiennikiem, którego kcal odbiega od składnika ponad próg (jak „Ma archiwalny produkt”). Wymaga liczenia ostrzeżenia na serwerze, dziś liczy je tylko podgląd w przeglądarce (ustalone 2026-12-02).
 - [ ] Po MVP: web, usuwanie profilu razem z jego planami dni (kaskada w schemacie już jest), z potwierdzeniem skutków (ustalone 2026-12-02).
 - [x] Admin: CRUD produktów (makro na 100 g, miary domowe ze słownika, cykl życia, ustawienia) — 2026-11-30
@@ -711,6 +762,8 @@ Weryfikacja: lint i typecheck czyste, `next build` bez dostępu do bazy, `docker
 
 ## Dług techniczny
 
+- [ ] Admin: linki wyprowadzające z formularzy gubią niezapisane pola: `/miary` w `product-form.tsx`, `/grupy` w `recipe-form.tsx`, `/produkty` w `ingredients-editor.tsx`. Do wyboru: nowa karta (`target="_blank" rel="noopener"`) albo sam tekst (review ostrzeżenia kcal, R1, 2026-12-03).
+- [ ] Po MVP: tekst „4 kcal/g białka i węglowodanów, 9 kcal/g tłuszczu” w `kcal-warning.tsx` powtarza `KCAL_PER_GRAM` z domeny; wyeksportować stałą i składać tekst z niej (review S4, 2026-12-03).
 - [ ] Obraz `migrate` ~2 GB: odchudzić (np. `pnpm deploy` tylko `@sano/db`)
 - [x] Sprawdzić migracje na pustej bazie: `prisma migrate reset` 2026-11-30, wszystkie 4 migracje i seed przechodzą
 - [ ] `next.config.ts` zduplikowany w web i admin: wydzielić przy trzeciej kopii (`globals.css` już wspólny przez `@sano/ui`)

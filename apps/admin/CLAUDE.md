@@ -10,6 +10,7 @@ Zasady ogólne: ../../CLAUDE.md. Tu tylko to, co dotyczy panelu admina.
 - Zapis przez Server Actions, które wołają use case'y z `@sano/core`. Walidacja wejścia (zod) siedzi w use case'ach.
 - Desktop-first: to narzędzie do wprowadzania danych, wygoda formularzy jest ważniejsza niż wygląd.
 - Podgląd makro przepisu liczony przez `packages/domain`.
+- Wartości liczone z pól formularza (makro na porcję, kcal zamiennika, kcal produktu vs makro) pokazuj na żywo przez `@sano/core/preview`, nie po zapisie. Nie dodawaj w formularzach nowych linków wyprowadzających ze strony, bo gubią niezapisane pola (istniejące do `/miary`, `/grupy`, `/produkty` są w `tasks/todo.md` do poprawy).
 - Zamiennik: ostrzeżenie (nie blokada), gdy jego kcal odbiega od oryginału o więcej niż próg tolerancji. Reguła porównania jest w `packages/domain` i przyjmuje próg jako parametr. Nie zaszywaj wartości w kodzie.
 - Ustawienia aplikacji (np. próg tolerancji kcal, domyślnie 10%) admin zmienia w panelu. Zapisujemy je w bazie, nie w zmiennych środowiskowych.
 - Komendy (z roota): `pnpm --filter @sano/admin dev|build|lint|typecheck`. Port 7411.

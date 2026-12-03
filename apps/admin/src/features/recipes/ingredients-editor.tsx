@@ -397,21 +397,35 @@ function AmountFields({
   );
 }
 
+const SUBSTITUTE_KCAL_TITLE = "Inna kaloryczność niż składnik";
+
 /** Ostrzeżenie, nie blokada: zamiennik nie wpływa na makro, ale admin powinien to zauważyć. */
 function SubstituteKcalWarning({ check }: { check: SubstituteKcalDto | null }) {
   // Niepełny wiersz (brak produktu albo gramów) albo podobne kcal: nic do pokazania.
-  if (!check || check.similar) return null;
-  const difference =
-    check.deviation === null ? "składnik ma 0 kcal" : `różnica ${formatPercent(check.deviation)}`;
+  const show = check !== null && !check.similar;
   return (
-    <p role="status" className="text-margin flex items-start gap-1 text-sm">
-      <WarningIcon className="mt-0.5 shrink-0" />
-      <span>
-        <strong>Inna kaloryczność niż składnik:</strong> zamiennik{" "}
-        {formatKcal(check.substituteKcal)}, składnik {formatKcal(check.ingredientKcal)} (
-        {difference}, próg {formatPercent(check.tolerancePercent / 100)}).
-      </span>
-    </p>
+    <>
+      {/*
+        Region ogłaszany stale w DOM i tylko z tytułem (jak `KcalWarning` produktu): czytniki pomijają
+        region, który pojawia się od razu z treścią, a liczby zmieniają się z każdym klawiszem.
+      */}
+      <p role="status" className="sr-only">
+        {show ? SUBSTITUTE_KCAL_TITLE : ""}
+      </p>
+      {show ? (
+        <p className="text-margin flex items-start gap-1 text-sm">
+          <WarningIcon className="mt-0.5 shrink-0" />
+          <span>
+            <strong aria-hidden="true">{SUBSTITUTE_KCAL_TITLE}:</strong> zamiennik{" "}
+            {formatKcal(check.substituteKcal)}, składnik {formatKcal(check.ingredientKcal)} (
+            {check.deviation === null
+              ? "składnik ma 0 kcal"
+              : `różnica ${formatPercent(check.deviation)}`}
+            , próg {formatPercent(check.tolerancePercent / 100)}).
+          </span>
+        </p>
+      ) : null}
+    </>
   );
 }
 

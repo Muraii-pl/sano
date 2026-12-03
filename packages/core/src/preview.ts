@@ -1,14 +1,18 @@
-// Osobny punkt wejścia bez "server-only": podgląd makro i kcal zamienników w formularzu admina
-// (komponenty klienckie). Same reguły domeny, tutaj tylko tekst z pól → liczby.
+// Osobny punkt wejścia bez "server-only": podgląd makro, kcal zamienników i kcal produktu
+// w formularzach admina (komponenty klienckie). Same reguły domeny, tutaj tylko tekst z pól → liczby.
 import {
   Grams,
   MAX_SERVINGS,
   Nutrition,
+  checkKcalConsistency,
   checkSubstituteKcal,
+  isPlausiblePer100g,
   nutritionPerServing,
   type NutritionValues,
 } from "@sano/domain";
 import { parseDecimal } from "./application/form-input";
+import { finiteOrNull, toKcalCheckDto } from "./application/catalog/kcal-check-dto";
+import type { KcalCheckDto } from "./application/catalog/dto";
 import type { SubstituteKcalDto } from "./application/recipes/dto";
 
 /** Wiersz formularza: wartości wybranego produktu na 100 g (brak = produkt niewybrany) i gramy z pola. */
@@ -23,15 +27,24 @@ export interface NutritionPreview {
   skipped: number;
 }
 
-/** Dodatnia liczba z pola tekstowego (z przecinkiem) albo `undefined`. */
-function positiveNumber(text: string): number | undefined {
+/**
+ * Liczba z pola tekstowego (z przecinkiem) albo `undefined`. Zawsze nieujemna: minus odrzuca już
+ * `parseDecimal` (tylko cyfry). `isFinite` łapie bardzo długi ciąg cyfr (`Infinity`).
+ */
+function fieldNumber(text: string): number | undefined {
   const value = parseDecimal(text);
-  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+/** Próg z ustawień w procentach. Niepoprawny (tylko ręczny wpis w bazie) wyłącza podgląd, zamiast
+ * rzucać z domeny w trakcie renderu i wywracać cały formularz. */
+function validTolerance(percent: number): boolean {
+  return Number.isFinite(percent) && percent >= 0;
 }
 
 function complete(row: PreviewAmount): { nutritionPer100g: NutritionValues; grams: number } | null {
-  const grams = positiveNumber(row.grams);
-  return row.nutritionPer100g && grams !== undefined
+  const grams = fieldNumber(row.grams);
+  return row.nutritionPer100g && grams !== undefined && grams > 0
     ? { nutritionPer100g: row.nutritionPer100g, grams }
     : null;
 }
@@ -63,7 +76,7 @@ export function previewSubstituteKcal(
 ): SubstituteKcalDto | null {
   const a = complete(ingredient);
   const b = complete(substitute);
-  if (!a || !b) return null;
+  if (!a || !b || !validTolerance(tolerancePercent)) return null;
   const check = checkSubstituteKcal(
     { nutritionPer100g: Nutrition.of(a.nutritionPer100g), grams: Grams.of(a.grams) },
     { nutritionPer100g: Nutrition.of(b.nutritionPer100g), grams: Grams.of(b.grams) },
@@ -72,8 +85,38 @@ export function previewSubstituteKcal(
   return {
     ingredientKcal: check.ingredientKcal,
     substituteKcal: check.substituteKcal,
-    deviation: Number.isFinite(check.deviation) ? check.deviation : null,
+    deviation: finiteOrNull(check.deviation),
     similar: check.similar,
     tolerancePercent,
   };
+}
+
+/** Pola wartości odżywczych formularza produktu (tekst, jak wpisał admin). */
+export interface ProductNutritionFields {
+  kcal: string;
+  protein: string;
+  fat: string;
+  carbs: string;
+}
+
+/**
+ * Wpisane kcal vs wyliczone z makro (domena: `checkKcalConsistency`). `null`, gdy któreś pole jest
+ * puste albo niepoprawne, albo wartości przekraczają limity produktu (`isPlausiblePer100g`):
+ * wtedy błąd pokaże walidacja przy zapisie, a ostrzeżenie by mu przeczyło.
+ */
+export function previewProductKcal(
+  fields: ProductNutritionFields,
+  tolerancePercent: number,
+): KcalCheckDto | null {
+  const kcal = fieldNumber(fields.kcal);
+  const protein = fieldNumber(fields.protein);
+  const fat = fieldNumber(fields.fat);
+  const carbs = fieldNumber(fields.carbs);
+  if (kcal === undefined || protein === undefined || fat === undefined || carbs === undefined) {
+    return null;
+  }
+  const values = { kcal, protein, fat, carbs };
+  if (!isPlausiblePer100g(values) || !validTolerance(tolerancePercent)) return null;
+  const check = checkKcalConsistency(values, tolerancePercent / 100);
+  return toKcalCheckDto(check, kcal, tolerancePercent);
 }
