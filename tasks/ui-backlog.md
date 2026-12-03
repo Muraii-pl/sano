@@ -37,14 +37,14 @@ Kolejność od najprostszych. Po każdej: lint, typecheck, sprawdzenie formularz
 ## Decyzje użytkownika (2026-12-03)
 
 1. **Przycinanie listy przez kontener z `overflow` rozwiązujemy przed podmianą w formularzach**: lista poza przepływem dokumentu (Popover API `popover="manual"` w top layer + pozycja liczona z pola, albo portal z `position: fixed`). Dziś lista jest `absolute` w polu.
-2. **`required`: komunikat dla użytkownika.** Walidacja zostaje w Server Actions, ale pole z `required` pokazuje komunikat przy próbie wysyłki bez wyboru (np. „Wybierz co najmniej jedną grupę.”), zamiast samego `aria-required`.
+2. **`required`: komunikat dla użytkownika.** Walidacja zostaje w Server Actions, ale pole z `required` pokazuje komunikat przy próbie wysyłki bez wyboru (np. „Wybierz co najmniej jedną grupę”), zamiast samego `aria-required`.
 3. **Strona `/komponenty` w przyszłości przechodzi do Storybooka** obok admina i web (osobna aplikacja w monorepo). Do tego czasu zostaje jako strona robocza.
 4. **Filtry (`recipe-filters`, `product-filters`) wysyłają się dopiero po akceptacji** (przycisk), nie od razu po zmianie wartości.
 5. Changeset przy tej zmianie pusty; prawdziwy wpis przychodzi z podmianą w formularzach.
 
 ## Ograniczenia obecnej wersji
 
-- ~~Lista `absolute` przycinana przez `overflow`~~: zrobione 2026-12-03 (Popover API, top layer). Otwarta lista nie zamyka się, gdy pole zniknie z widoku przewijanego kontenera (Chrome zamyka wtedy natywny `<select>`): do decyzji.
+- ~~Lista `absolute` przycinana przez `overflow`~~: zrobione 2026-12-03 (Popover API, top layer). Otwarta lista zamyka się, gdy pole zniknie z okna albo z widoku przewijanego kontenera, jak natywny `<select>` w Chrome (poprawka po review, commit 87a4abc).
 - ~~`required` to tylko `aria-required`~~: zrobione 2026-12-03 (`use-required.ts`, komunikat `requiredMessage`).
 - Brak wirtualizacji: przy ponad ~50 pozycjach lepszy `Combobox` z wyszukiwaniem.
 - Ogłaszanie przez czytnik (R2, R3 z review) sprawdzone tylko w drzewie dostępności Playwright, nie w NVDA ani VoiceOver: sprawdzić przy pierwszej podmianie.

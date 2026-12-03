@@ -139,7 +139,7 @@ function RecipeFields({
             value={groupIds}
             onValueChange={setGroupIds}
             required
-            requiredMessage="Wybierz co najmniej jedną grupę."
+            requiredMessage="Wybierz co najmniej jedną grupę"
             error={groupsError}
             className="max-w-xl"
           />

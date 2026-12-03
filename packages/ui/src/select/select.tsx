@@ -80,7 +80,7 @@ export function Select({
   hideLabel,
   disabled,
   required,
-  requiredMessage = "Wybierz pozycję.",
+  requiredMessage = "Wybierz pozycję",
   autoFocus,
   size = "md",
   className,

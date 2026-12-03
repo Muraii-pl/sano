@@ -48,7 +48,7 @@ export interface MultiSelectProps {
    * polu fokus. Walidację (np. „co najmniej jedna grupa”) i tak powtarza Server Action.
    */
   required?: boolean;
-  /** Komunikat pustego pola wymaganego, np. „Wybierz co najmniej jedną grupę.” */
+  /** Komunikat pustego pola wymaganego, np. „Wybierz co najmniej jedną grupę” */
   requiredMessage?: string;
   autoFocus?: boolean;
   /** `lg` (44 px) w aplikacji na telefon (`apps/web`); domyślnie `md`. */
@@ -77,7 +77,7 @@ export function MultiSelect({
   hideLabel,
   disabled,
   required,
-  requiredMessage = "Wybierz co najmniej jedną pozycję.",
+  requiredMessage = "Wybierz co najmniej jedną pozycję",
   autoFocus,
   size = "md",
   className,

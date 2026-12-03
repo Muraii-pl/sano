@@ -160,13 +160,13 @@ export function SelectShowcase() {
               { value: "AT", label: "O godzinie" },
               { value: "AFTER", label: "Po poprzednim posiłku" },
             ]}
-            error="Wybierz porę posiłku."
+            error="Wybierz porę posiłku"
           />
           <MultiSelect
             id="demo-error-groups"
             label="Grupy"
             options={GROUPS}
-            error="Przepis musi mieć co najmniej jedną grupę."
+            error="Przepis musi mieć co najmniej jedną grupę"
           />
           <Select
             id="demo-disabled"
@@ -261,7 +261,7 @@ export function SelectShowcase() {
               label="Grupy"
               options={GROUPS}
               required
-              requiredMessage="Wybierz co najmniej jedną grupę."
+              requiredMessage="Wybierz co najmniej jedną grupę"
             />
           </div>
           <div className="flex gap-2">
