@@ -25,6 +25,9 @@ export interface SelectProps {
   /**
    * Nazwa pola w FormData (ukryty `<input>`). Bez niej pole nie trafia do formularza. Trafia
    * tylko wartość widoczna w polu: wartość spoza opcji nie jest wysyłana, jak w natywnym `<select>`.
+   * Dlatego pól powtarzanych w wierszach (ta sama nazwa) nie paruj po indeksie przez `name`:
+   * wiersz z wartością spoza opcji nic nie wyśle i przesunie kolejne. Wtedy własny
+   * `<input type="hidden">` w każdym wierszu (np. `product-form.tsx`) albo JSON całej listy.
    */
   name?: string;
   /** Wartość kontrolowana. Razem z `onValueChange`. */
@@ -38,7 +41,7 @@ export interface SelectProps {
    */
   onValueChange?: (value: string) => void;
   /**
-   * Pierwsza pozycja o pustej wartości (np. „Wybierz…”, „Wszystkie”), wybieralna jak w `SelectField`.
+   * Pierwsza pozycja o pustej wartości (np. „Wybierz…”, „Wszystkie”), wybieralna jak pusta `<option>` w natywnym `<select>`.
    * Bez niej pole niekontrolowane startuje od pierwszej opcji, jak natywny `<select>`.
    * Nie łącz z opcją o pustej wartości.
    */
@@ -64,7 +67,7 @@ export interface SelectProps {
  * Lista jednokrotnego wyboru bez natywnego `<select>`: własny wygląd listy, ten sam w każdej
  * przeglądarce. Klawiatura jak w natywnej liście (strzałki, Home/End, PageUp/PageDown,
  * Enter/Spacja, Escape, Tab, wpisywanie pierwszych liter). Wartość trafia do formularza przez
- * ukryty `<input name>`, więc działa z Server Actions tak samo jak `SelectField`.
+ * ukryty `<input name>`, więc działa z Server Actions tak samo jak natywny `<select name>`.
  */
 export function Select({
   id,

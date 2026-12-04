@@ -22,6 +22,12 @@ export const STATUS_OPTIONS = (Object.keys(STATUS_PARAMS) as LifecycleStatus[]).
   label: STATUS_LABELS[status],
 }));
 
+/** Opcje listy wyboru statusu w filtrach (`Select`): wartość z adresu, nazwa po polsku. */
+export const STATUS_SELECT_OPTIONS = STATUS_OPTIONS.map((option) => ({
+  value: option.param,
+  label: option.label,
+}));
+
 /** `?status=` → status domeny. Nieznana wartość = brak filtra (jak zły `?porcje=` w web). */
 export function parseStatusParam(
   param: string | string[] | undefined,

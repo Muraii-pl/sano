@@ -13,9 +13,10 @@ import {
   type NutritionPreview,
   type PreviewAmount,
 } from "@sano/core/preview";
-import { Button, WarningIcon, SelectField, TextField, fieldError, type FormState } from "@sano/ui";
+import { Button, WarningIcon, TextField, fieldError, type FormState } from "@sano/ui";
+import { Combobox, Select } from "@sano/ui/select";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 interface AmountRow {
   key: number;
@@ -201,6 +202,8 @@ export function IngredientsEditor({
                           products={products}
                           path={`${path}.substitutes.${subIndex}`}
                           rowError={rowError}
+                          // Jak przy składniku: nowy zamiennik od razu z fokusem w polu produktu.
+                          autoFocus={substitute.key === focusKey}
                           onChange={(change) => changeSubstitute(row.key, substitute.key, change)}
                         />
                         <SubstituteKcalWarning
@@ -223,15 +226,17 @@ export function IngredientsEditor({
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() =>
+                        onClick={() => {
+                          const key = newKey();
+                          setFocusKey(key);
                           updateRow(row.key, (r) => ({
                             ...r,
                             substitutes: [
                               ...r.substitutes,
-                              { key: newKey(), productId: "", grams: "", measureId: "" },
+                              { key, productId: "", grams: "", measureId: "" },
                             ],
-                          }))
-                        }
+                          }));
+                        }}
                         aria-label={`${label}: dodaj zamiennik`}
                       >
                         Dodaj zamiennik
@@ -338,31 +343,38 @@ function AmountFields({
   const product = products.find((p) => p.id === row.productId);
   // Do wyboru tylko opublikowane; archiwalny (albo szkic), który wiersz już ma, zostaje
   // w tym wierszu, żeby edycja nie wymuszała wymiany (serwer pilnuje, by nie trafił gdzie indziej).
-  const productOptions = products
-    .filter((p) => p.selectable || p.id === row.productId)
-    .map((p) => ({
-      value: p.id,
-      label: `${p.name} (${formatKcal(p.nutritionPer100g.kcal)}/100 g)${p.selectable ? "" : `, ${p.status === "ARCHIVED" ? "archiwalny" : "szkic"}`}`,
-    }));
+  const productOptions = useMemo(
+    () =>
+      products
+        .filter((p) => p.selectable || p.id === row.productId)
+        .map((p) => ({
+          value: p.id,
+          label: `${p.name} (${formatKcal(p.nutritionPer100g.kcal)}/100 g)${p.selectable ? "" : `, ${p.status === "ARCHIVED" ? "archiwalny" : "szkic"}`}`,
+          // Szukamy po samej nazwie: dopiski („kcal/100 g”, „szkic”) pasowałyby do wszystkiego.
+          searchText: p.name,
+        })),
+    [products, row.productId],
+  );
   const measureOptions = (product?.measures ?? []).map((m) => ({
     value: m.id,
     label: `${m.name} (${formatGrams(m.grams)})`,
   }));
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_9rem_14rem] items-start gap-3">
-      <SelectField
+      {/* Lista z wyszukiwaniem: produktów jest dużo, wpisany fragment nazwy zawęża listę. */}
+      <Combobox
         id={`${idPrefix}-product`}
         label={
           <span>
             Produkt<span className="sr-only"> ({labelPrefix})</span>
           </span>
         }
-        placeholder="Wybierz produkt…"
+        placeholder="Wpisz nazwę produktu…"
         options={productOptions}
         value={row.productId}
         autoFocus={autoFocus}
-        // Miara należy do produktu: po zmianie produktu stara nie ma sensu.
-        onChange={(e) => onChange({ productId: e.target.value, measureId: "" })}
+        // Miara należy do produktu: po zmianie produktu (także wyczyszczeniu) stara nie ma sensu.
+        onValueChange={(productId) => onChange({ productId, measureId: "" })}
         error={rowError(`${path}.productId`)}
       />
       <TextField
@@ -379,7 +391,7 @@ function AmountFields({
         onChange={(e) => onChange({ grams: e.target.value })}
         error={rowError(`${path}.grams`)}
       />
-      <SelectField
+      <Select
         id={`${idPrefix}-measure`}
         label={
           <span>
@@ -390,7 +402,7 @@ function AmountFields({
         options={measureOptions}
         value={row.measureId}
         disabled={!product || measureOptions.length === 0}
-        onChange={(e) => onChange({ measureId: e.target.value })}
+        onValueChange={(measureId) => onChange({ measureId })}
         error={rowError(`${path}.measureId`)}
       />
     </div>

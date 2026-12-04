@@ -3,7 +3,8 @@
 import { submitWithoutReset } from "@sano/ui/form-hooks";
 import type { MeasureUnitDto, ProductDetailsDto } from "@sano/core";
 import { previewProductKcal } from "@sano/core/preview";
-import { Button, IDLE, SelectField, TextField, fieldError, type FormState } from "@sano/ui";
+import { Button, IDLE, TextField, fieldError, type FormState } from "@sano/ui";
+import { Select } from "@sano/ui/select";
 import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 import { createProductAction, updateProductAction } from "./actions";
@@ -197,15 +198,23 @@ function ProductFields({
             {measures.map((row, index) => (
               <li key={row.key} className="grid grid-cols-[1fr_8rem_auto] items-start gap-3">
                 <input type="hidden" name="measureId" value={row.id ?? ""} />
-                <SelectField
-                  id={`measure-${row.key}-unit`}
+                {/* Własne pole zamiast `name` na `Select`: akcja paruje `measureUnitId`, `measureId`
+                    i `measureGrams` po indeksie, więc każdy wiersz musi wysłać wartość, także pustą.
+                    `Select` nie wysyła nic dla wartości spoza listy (np. miara usunięta ze słownika),
+                    co przesunęłoby kolejne wiersze; tu taki wiersz wysyła `""` → „Wybierz miarę”. */}
+                <input
+                  type="hidden"
                   name="measureUnitId"
+                  value={unitOptions.some((o) => o.value === row.unitId) ? row.unitId : ""}
+                />
+                <Select
+                  id={`measure-${row.key}-unit`}
                   label={`Miara ${index + 1}`}
                   hideLabel={index > 0}
                   placeholder="Wybierz miarę…"
                   options={unitOptions}
                   value={row.unitId}
-                  onChange={(e) => updateMeasure(row.key, { unitId: e.target.value })}
+                  onValueChange={(value) => updateMeasure(row.key, { unitId: value })}
                   error={fieldError(state, `measures.${index}.unitId`)}
                 />
                 <TextField

@@ -9,7 +9,7 @@ import type { Listbox } from "./use-listbox";
  */
 export type SelectSize = "md" | "lg";
 
-/** Wygląd pola jak `TextField` / `SelectField`, żeby formularze miały jedną linię wizualną. */
+/** Wygląd pola jak `TextField`, żeby formularze miały jedną linię wizualną. */
 export function triggerClass(size: SelectSize) {
   return (
     "group border-line bg-sheet rounded-control flex w-full min-w-0 cursor-pointer " +
@@ -103,8 +103,9 @@ interface ListboxPopupProps {
 /**
  * Rozwinięta lista w top layer (`popover="manual"`, `use-listbox`): kontener z `overflow` jej nie
  * przytnie. Otwiera się w górę, gdy pod polem brakuje miejsca. W DOM zostaje potomkiem pola, więc
- * klik w listę nie jest „kliknięciem obok”. Dzieci to wyłącznie `ListboxOption` w kolejności
- * indeksów (`use-listbox` szuka pozycji po indeksie dziecka).
+ * klik w listę nie jest „kliknięciem obok”. Dzieci to `ListboxOption` w kolejności indeksów
+ * (`use-listbox` szuka pozycji po indeksie dziecka); wyjątek: jeden `<li role="presentation">`
+ * z informacją o braku wyników, gdy pozycji nie ma (`Combobox`).
  */
 export function ListboxPopup({ listbox, listRef, multiple, children }: ListboxPopupProps) {
   if (!listbox.open) return null;

@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@sano/ui";
-import { MultiSelect, Select, type SelectOption } from "@sano/ui/select";
+import { Combobox, MultiSelect, Select, type SelectOption } from "@sano/ui/select";
 import { submitWithoutReset } from "@sano/ui/form-hooks";
 import { useActionState, useState, type FormEvent } from "react";
 
@@ -55,6 +55,11 @@ const GROUPS: SelectOption[] = [
   { value: "g6", label: "Wegetariańskie" },
 ];
 
+/** Akcja formularza z listą z wyszukiwaniem: zwraca wysłany produkt. */
+function comboboxDemoAction(_previous: string, data: FormData): string {
+  return JSON.stringify({ product: data.getAll("product") });
+}
+
 /** Akcja jak w formularzach z Server Actions: dostaje FormData po walidacji pól wymaganych. */
 function requiredDemoAction(_previous: string, data: FormData): string {
   return JSON.stringify({ meal: data.get("meal"), groupId: data.getAll("groupId") });
@@ -68,6 +73,8 @@ export function SelectShowcase() {
   const [edgeSubmitted, setEdgeSubmitted] = useState<string>("");
   const [blocked, setBlocked] = useState(false);
   const [requiredSent, requiredAction] = useActionState(requiredDemoAction, "");
+  const [comboSent, comboAction] = useActionState(comboboxDemoAction, "");
+  const [comboProduct, setComboProduct] = useState("p16");
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -225,6 +232,63 @@ export function SelectShowcase() {
           </div>
           <p className="text-muted text-sm" aria-live="polite">
             FormData: <code>{edgeSubmitted || "(nie wysłano)"}</code>
+          </p>
+        </form>
+      </section>
+
+      <section className="grid gap-4">
+        <h2 className="text-xl font-bold">Lista z wyszukiwaniem (Combobox)</h2>
+        <p className="text-muted text-sm">
+          Wpisany tekst zawęża listę po fragmencie nazwy, bez polskich znaków i wielkości liter
+          („lo” znajdzie „Łosoś”, „nat” znajdzie „Jogurt naturalny”). Escape i wyjście z pola bez
+          wyboru przywracają nazwę wybranej pozycji; wyczyszczony tekst czyści wybór.
+        </p>
+        <form
+          action={comboAction}
+          onSubmit={submitWithoutReset(comboAction)}
+          noValidate
+          className="grid gap-4"
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Combobox
+              id="demo-combo"
+              name="product"
+              label="Produkt (w formularzu, wymagany)"
+              placeholder="Wpisz nazwę produktu…"
+              options={PRODUCTS}
+              required
+              requiredMessage="Wybierz produkt"
+            />
+            <Combobox
+              id="demo-combo-controlled"
+              label="Produkt (kontrolowany)"
+              options={PRODUCTS}
+              value={comboProduct}
+              onValueChange={setComboProduct}
+              hint={`Wartość: ${comboProduct || "(pusta)"}`}
+            />
+            <div className="flex items-end">
+              {/* Zmiana wartości z zewnątrz w trakcie pisania: pole wraca do nazwy nowej wartości. */}
+              <Button type="button" variant="secondary" onClick={() => setComboProduct("p1")}>
+                Ustaw z zewnątrz: Banan
+              </Button>
+            </div>
+            <Combobox
+              id="demo-combo-disabled"
+              label="Produkt (zablokowany)"
+              options={PRODUCTS}
+              defaultValue="p1"
+              disabled
+            />
+          </div>
+          <div className="flex gap-2">
+            <Button type="submit">Wyślij</Button>
+            <Button type="reset" variant="secondary">
+              Reset
+            </Button>
+          </div>
+          <p className="text-muted text-sm" aria-live="polite">
+            Wysłano: <code>{comboSent || "(nie wysłano)"}</code>
           </p>
         </form>
       </section>

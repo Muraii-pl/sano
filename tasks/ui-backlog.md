@@ -7,7 +7,7 @@ Na `master` od commitu 71eaffd (wcześniej gałąź `feat/ui-select`). Plik do k
 - [x] `Select` i `MultiSelect` w `@sano/ui/select` (`packages/ui/src/select/`), ikona `ChevronDownIcon`.
   - Wzorzec WAI-ARIA „select-only combobox”: fokus na polu, `aria-activedescendant`, klawiatura jak w natywnej liście (strzałki, Home/End, PageUp/PageDown, Enter/Spacja, Escape, Tab, wpisywanie pierwszych liter), pozycje `disabled` pomijane, lista otwiera się w górę przy braku miejsca, zamyka się po kliknięciu obok.
   - Formularze: ukryte `<input name>` (multi: jeden na wartość, jak grupa checkboxów → `formData.getAll`), tryb kontrolowany (`value` + `onValueChange`) i niekontrolowany (`defaultValue`), `form.reset()` przywraca wartość domyślną.
-  - `placeholder` w `Select` to wybieralna pusta pozycja, jak w `SelectField` (np. „Wszystkie”, „Bez miary”).
+  - `placeholder` w `Select` to wybieralna pusta pozycja, jak pusta `<option>` w natywnym `<select>` (np. „Wszystkie”, „Bez miary”).
   - Strona robocza `/komponenty` w adminie (`apps/admin/src/features/ui-showcase/`).
   - Sprawdzone przed review: typecheck, skrypt Playwright (26 kontroli: klawiatura, mysz, FormData, reset, błąd, blokada, otwieranie w górę, 390 px, brak błędów konsoli), zrzuty, przegląd `web-design-guidelines` (poprawione: hover, `overscroll-contain`, „wybrano N”).
   - Poza zakresem: przewijanie w poziomie na 390 px daje nawigacja admina (stan sprzed zmian, admin jest desktop-first).
@@ -25,12 +25,12 @@ Na `master` od commitu 71eaffd (wcześniej gałąź `feat/ui-select`). Plik do k
 
 Kolejność od najprostszych. Po każdej: lint, typecheck, sprawdzenie formularza w przeglądarce (także wartość po błędzie walidacji, tasks/lessons.md).
 
-- [ ] `apps/web/src/features/profile/profile-form.tsx`: `SelectField` pory i grupy → `Select` z `size="lg"` (`onValueChange` zamiast `onChange={(e) => …e.target.value}`). Changeset `@sano/web`.
-- [ ] `apps/admin/src/features/products/product-form.tsx`: miara (`name="measureUnitId"`, wiele wierszy o tej samej nazwie, kolejność wierszy = kolejność w FormData).
-- [ ] `apps/admin/src/features/recipes/ingredients-editor.tsx`: produkt i miara. Produktów będzie dużo: rozważ od razu `Combobox` z wyszukiwaniem (niżej).
-- [ ] `apps/admin/src/features/recipes/recipe-filters.tsx` i `products/product-filters.tsx`: natywne `<select name defaultValue key>` w formularzu GET → `Select` z `name` i `defaultValue` (`key` zostaje, żeby zresetować po zmianie adresu). Filtry wysyłają się dopiero przyciskiem (decyzja 4), więc problem braku zdarzenia `change` ich nie dotyczy.
+- [x] (2026-12-03) `apps/web/src/features/profile/profile-form.tsx`: `SelectField` pory i grupy → `Select` z `size="lg"` (`onValueChange` zamiast `onChange={(e) => …e.target.value}`). Changeset `@sano/web`.
+- [x] (2026-12-03) `apps/admin/src/features/products/product-form.tsx`: miara (`name="measureUnitId"`, wiele wierszy o tej samej nazwie, kolejność wierszy = kolejność w FormData).
+- [x] (2026-12-03) `apps/admin/src/features/recipes/ingredients-editor.tsx`: produkt i miara. Produktów będzie dużo: rozważ od razu `Combobox` z wyszukiwaniem (niżej).
+- [x] (2026-12-03) `apps/admin/src/features/recipes/recipe-filters.tsx` i `products/product-filters.tsx`: natywne `<select name defaultValue key>` w formularzu GET → `Select` z `name` i `defaultValue` (`key` zostaje, żeby zresetować po zmianie adresu). Filtry wysyłają się dopiero przyciskiem (decyzja 4), więc problem braku zdarzenia `change` ich nie dotyczy.
 - [x] (2026-12-03) `apps/admin/src/features/recipes/recipe-form.tsx`: checkboxy grup (`name="groupId"`) → `MultiSelect` z `name="groupId"`. Błąd „co najmniej jedna grupa” przez `error`.
-- [ ] Usunąć `SelectField` z `@sano/ui`, gdy nie ma już użyć, i zaktualizować `packages/ui/CLAUDE.md`.
+- [x] (2026-12-03) Usunąć `SelectField` z `@sano/ui`, gdy nie ma już użyć, i zaktualizować `packages/ui/CLAUDE.md`.
 - [ ] Strona `/komponenty` zostaje do czasu Storybooka (decyzja 3); osobne zadanie: Storybook jako aplikacja obok admina i web.
 - [ ] `/review` podmiany, potem `/opisy`.
 
@@ -53,13 +53,13 @@ Kolejność od najprostszych. Po każdej: lint, typecheck, sprawdzenie formularz
 
 Priorytet: **P1** = przyda się przy najbliższej podmianie, **P2** = poprawi spójność, **P3** = później.
 
-1. **P1 `Combobox` (lista z wyszukiwaniem)**: pole tekstowe filtruje pozycje (bez polskich znaków: „lo” znajdzie „Łosoś”), dla produktów w składnikach i zamiennikach. Opcjonalnie wirtualizacja długiej listy.
+1. ~~**P1 `Combobox` (lista z wyszukiwaniem)**~~ zrobione 2026-12-03 (`select/combobox.tsx`, bez wirtualizacji): pole tekstowe filtruje pozycje (bez polskich znaków: „lo” znajdzie „Łosoś”), dla produktów w składnikach i zamiennikach. Opcjonalnie wirtualizacja długiej listy.
 2. **P1 `Checkbox` / `CheckboxGroup` i `Radio` / `RadioGroup`**: dziś natywne `accent-ink`. Ten sam kwadracik co w `MultiSelect`, wspólny obszar kliknięcia z etykietą.
 3. **P1 `ConfirmDialog` / `Dialog`**: potwierdzanie usunięć (przepis, produkt, grupa, miara) zamiast natychmiastowego usunięcia. Natywny `<dialog>` + `showModal()`, fokus w środku, Escape, `overscroll-contain`.
 4. **P2 `SegmentedControl`**: 2–4 wzajemnie wykluczające się opcje widoczne naraz (pora: „O godzinie” / „Po poprzednim”, filtr statusu). Wygodniejsze na telefonie niż lista.
 5. **P2 `NumberField` ze stepperem −/+**: gramy, porcje, kcal; `inputMode="decimal"`, przecinek jako separator, przyciski `size: "icon"`.
 6. **P2 `Toast` / `StatusMessage`**: jeden komunikat „Zapisano” / błąd z `aria-live="polite"` dla `FormState` zamiast osobnych `<p>` w każdym formularzu.
-7. **P2 `FieldFrame` dla wszystkich pól**: etykieta + podpowiedź + błąd w jednym miejscu (dziś osobno w `TextField`, `SelectField` i `select/parts.tsx`).
+7. **P2 `FieldFrame` dla wszystkich pól**: etykieta + podpowiedź + błąd w jednym miejscu (dziś osobno w `TextField` i `select/parts.tsx`).
 8. **P2 `Chip` / `Tag`**: grupy przepisu na listach i jako opcja `MultiSelect` (wybrane pozycje jako chipy z „×” pod polem).
 9. **P2 `MultiSelect`: „Zaznacz wszystkie” / „Wyczyść”, grupowanie opcji (`optgroup`)** i krótki opis pozycji (np. kcal przy produkcie).
 10. **P3 `DatePicker` / kalendarz**: wybór dowolnej daty planu (pasek tygodnia + kalendarz z tasks/lessons.md), zamiast `<input type="date">`.

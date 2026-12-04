@@ -2,7 +2,8 @@
 
 import type { MealTimeValues, ProfileDto } from "@sano/core";
 import { formatClockInput } from "@sano/core/format";
-import { Button, IDLE, SelectField, TextField, fieldError, type FormState } from "@sano/ui";
+import { Button, IDLE, TextField, fieldError, type FormState } from "@sano/ui";
+import { Select } from "@sano/ui/select";
 import { submitWithoutReset, useRowErrors } from "@sano/ui/form-hooks";
 import { useActionState, useRef, useState } from "react";
 import { createProfileAction, updateProfileAction } from "./actions";
@@ -236,8 +237,9 @@ function ProfileFields({
                   autoComplete="off"
                   error={rowError(`${path}.name`)}
                 />
-                <SelectField
+                <Select
                   id={id("kind")}
+                  size="lg"
                   label={
                     <>
                       Pora<span className="sr-only"> ({label})</span>
@@ -245,7 +247,7 @@ function ProfileFields({
                   }
                   options={TIME_KIND_OPTIONS}
                   value={meal.timeKind}
-                  onChange={(e) => update(meal.key, { timeKind: e.target.value as TimeKind })}
+                  onValueChange={(value) => update(meal.key, { timeKind: value as TimeKind })}
                   error={rowError(`${path}.timeKind`)}
                 />
                 {meal.timeKind === "AT" ? (
@@ -291,8 +293,9 @@ function ProfileFields({
                     />
                   </div>
                 ) : null}
-                <SelectField
+                <Select
                   id={id("group")}
+                  size="lg"
                   label={
                     <>
                       Grupa przepisów<span className="sr-only"> ({label})</span>
@@ -301,7 +304,7 @@ function ProfileFields({
                   placeholder="Wybierz grupę…"
                   options={groupOptions}
                   value={meal.groupId}
-                  onChange={(e) => update(meal.key, { groupId: e.target.value })}
+                  onValueChange={(value) => update(meal.key, { groupId: value })}
                   error={rowError(`${path}.groupId`)}
                 />
               </li>

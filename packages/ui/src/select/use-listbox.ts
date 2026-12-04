@@ -108,6 +108,17 @@ interface UseListboxArgs {
   rootRef: RefObject<HTMLDivElement | null>;
   /** Rozwinięta lista (`<ul>`): przewijamy ją do aktywnej pozycji przy nawigacji klawiaturą. */
   listRef: RefObject<HTMLUListElement | null>;
+  /**
+   * Pole tekstowe (`Combobox`): znaki, Spacja i Home/End należą do pola, bez wyszukiwania po
+   * pierwszych literach; zamknięta lista nie przechwytuje Enter (wysyła formularz), Tab niczego
+   * nie wybiera, a lista otwiera się też bez pozycji (komunikat o braku wyników).
+   */
+  editable?: boolean;
+  /**
+   * Stały klucz pozycji do jej id (np. wartość). Domyślnie indeks: w liście, która się zawęża
+   * (`Combobox`), ten sam id wskazywałby wtedy inną pozycję i czytnik nie ogłosiłby zmiany.
+   */
+  optionKey?: (index: number) => string | undefined;
 }
 
 /**
@@ -129,13 +140,20 @@ export interface Listbox {
   pick: (index: number) => void;
   close: () => void;
   toggle: () => void;
-  onTriggerKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
-  onRootBlur: (event: FocusEvent<HTMLDivElement>) => void;
+  /** Otwiera listę na wybranej pozycji (albo pierwszej wybieralnej), jak klawiatura. */
+  openAtSelected: () => void;
+  /** Otwiera listę na danej pozycji (np. po wpisaniu tekstu w `Combobox`). */
+  openAt: (index: number) => void;
+  /** Aktywna pozycja ustawiona z kodu (jak z klawiatury: lista przewija się do niej). */
+  highlight: (index: number) => void;
+  onTriggerKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+  onRootBlur: (event: FocusEvent<HTMLElement>) => void;
 }
 
 /**
- * Logika listy wyboru wg wzorca WAI-ARIA „select-only combobox”: fokus zostaje na polu
- * (`role="combobox"`), a aktywną pozycję listy wskazuje `aria-activedescendant`.
+ * Logika listy wyboru wg wzorców WAI-ARIA „select-only combobox” (`Select`, `MultiSelect`:
+ * fokus na polu `role="combobox"`) i „combobox with list autocomplete” (`Combobox`, tryb
+ * `editable`: fokus w polu tekstowym). Aktywną pozycję listy wskazuje `aria-activedescendant`.
  */
 export function useListbox({
   id,
@@ -146,6 +164,8 @@ export function useListbox({
   multiple = false,
   rootRef,
   listRef,
+  editable = false,
+  optionKey,
 }: UseListboxArgs): Listbox {
   const [expanded, setExpanded] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -161,7 +181,16 @@ export function useListbox({
 
   const listId = `${id}-listbox`;
   const labelId = `${id}-label`;
-  const optionId = useCallback((index: number) => `${id}-option-${index}`, [id]);
+  const optionId = useCallback(
+    (index: number) => {
+      const key = optionKey?.(index);
+      // Id z klucza tylko z bezpiecznych znaków (wartość może być dowolnym tekstem).
+      return key === undefined
+        ? `${id}-option-${index}`
+        : `${id}-option-${key.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+    },
+    [id, optionKey],
+  );
 
   const enabled = useCallback((index: number) => !items[index]?.disabled, [items]);
 
@@ -197,13 +226,14 @@ export function useListbox({
 
   const openAt = useCallback(
     (index: number) => {
-      // Pusta lista: nie ma czego rozwijać (pole pokazuje komunikat o braku pozycji).
-      if (disabled || items.length === 0) return;
+      // Pusta lista: nie ma czego rozwijać (pole pokazuje komunikat o braku pozycji). W polu
+      // tekstowym rozwijamy też pustą: lista pokazuje wtedy „brak wyników”.
+      if (disabled || (items.length === 0 && !editable)) return;
       updatePlacement();
       navigate(index);
       setExpanded(true);
     },
-    [disabled, items.length, updatePlacement, navigate],
+    [disabled, items.length, editable, updatePlacement, navigate],
   );
 
   const openAtSelected = useCallback(() => {
@@ -335,10 +365,26 @@ export function useListbox({
   }, [open, activeIndex, listRef]);
 
   const onTriggerKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLDivElement>) => {
+    (event: KeyboardEvent<HTMLElement>) => {
       if (disabled) return;
       const { key, altKey, ctrlKey, metaKey } = event;
       const printable = key.length === 1 && !ctrlKey && !metaKey && !altKey;
+
+      if (editable) {
+        // Pole tekstowe: lista obsługuje tylko nawigację i wybór, resztę pole.
+        if (!open) {
+          if (key === "ArrowDown" || key === "ArrowUp") {
+            event.preventDefault();
+            openAtSelected();
+          }
+          return;
+        }
+        if (key === "Home" || key === "End" || key === " " || printable) return;
+        if (key === "Tab") {
+          close();
+          return;
+        }
+      }
 
       if (!open) {
         if (["ArrowDown", "ArrowUp", "Enter", " "].includes(key)) {
@@ -429,11 +475,12 @@ export function useListbox({
       close,
       navigate,
       items.length,
+      editable,
     ],
   );
 
   const onRootBlur = useCallback(
-    (event: FocusEvent<HTMLDivElement>) => {
+    (event: FocusEvent<HTMLElement>) => {
       if (!rootRef.current?.contains(event.relatedTarget as Node | null)) close();
     },
     [rootRef, close],
@@ -450,6 +497,9 @@ export function useListbox({
     pick,
     close,
     toggle,
+    openAtSelected,
+    openAt,
+    highlight: navigate,
     onTriggerKeyDown,
     onRootBlur,
   };
