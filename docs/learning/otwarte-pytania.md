@@ -34,5 +34,4 @@ Z `tasks/todo.md`, `tasks/ui-backlog.md` i dokumentów. Ocena wartości to propo
 | Oznaczenie na liście przepisów z zamiennikiem odbiegającym kalorycznie | Planowane, po MVP                                                        | Dla admina średnia: łatwiej znaleźć przepisy do poprawy   |
 | Unikalność nazwy profilu bez względu na wielkość liter w bazie         | Dług po review                                                           | Niska                                                     |
 | Strona `/komponenty` jako osobna aplikacja Storybook                   | Planowane (`tasks/ui-backlog.md`)                                        | Brak dla użytkownika, wygoda pracy nad UI                 |
-| Lint kierunku zależności wewnątrz `packages/core` i `packages/domain`  | Planowane                                                                | Pośrednia: pilnowanie architektury                        |
 | Własny generator changelogu bez skrótu commita i z polskimi nagłówkami | Odroczone, tylko jeśli zacznie przeszkadzać (ADR 006)                    | Niska: kosmetyka wpisów                                   |

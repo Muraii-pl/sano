@@ -92,6 +92,9 @@ Materiał do powtórki: wypowiedź na 2 minuty, historie w formacie STAR, pytani
 16. **Skąd wiadomo, jaka wersja aplikacji działa na serwerze i co się zmieniło?**
     Każda aplikacja ma własny numer SemVer, widoczny w jej interfejsie i w etykiecie obrazu Dockera. Zmiany opisuję ręcznie po polsku w `CHANGELOG.md`, przez Changesets ([wydania](przekrojowe/wydania.md)).
 
+17. **Skąd pewność, że architektura nie rozjedzie się z czasem?**
+    Granice są w lincie, nie w dokumentacji. Kolejność zależności kontekstów (współdzielone, katalog, przepisy, planowanie; ustawienia osobno) i warstw backendu pilnuje Sheriff z jednego pliku konfiguracji, a między pakietami zwykłe reguły importów. Naruszenie to błąd lintu, a krok bez czystego lintu nie jest skończony (ADR 007, [decyzja 12](decyzje.md#główne-decyzje)). Koszt: narzędzie w wersji 0.x i jeden plik konfiguracji do utrzymania.
+
 ### Pytania, na które repo nie odpowiada
 
 Propozycje odpowiedzi zaakceptował właściciel produktu (2026-12-02), więc można ich używać na rozmowie.
@@ -122,13 +125,19 @@ Metryki sukcesu: zob. pytanie 6.
 3. **Po co dwie fasady (`getWebCore`, `getAdminCore`)?**
    Żeby granica między aplikacjami była w typach, a nie w dyscyplinie. `WebCore` nie ma `deleteProduct` ani `publishRecipe`, nie ładuje ich kodu, a próbę importu fasady admina zatrzymuje ESLint (ADR 004). Fasada web ma zapis tylko w planowaniu i profilach (ADR 005, [przegląd](przeglad.md#mapa-systemu)).
 
-4. **Po co `restore` obok `create`?**
+4. **Dlaczego config Sheriffa jest w korzeniu repo, a nie w pakiecie?**
+   Sheriff szuka `sheriff.config.ts` w katalogu ostatniego `tsconfig` w łańcuchu `extends`. `packages/core` i `packages/domain` dziedziczą po `tsconfig.base.json`, więc config w pakiecie jest po cichu ignorowany (domyślne ustawienia, zero reguł). Stąd jeden `sheriff.config.ts` w korzeniu z tagami `domain:*`, `core-app:*`, `core:*` (ADR 007).
+
+5. **Dlaczego Sheriff nie zastąpił `no-restricted-imports`?**
+   Nie rozwiązuje importów pakietów workspace: `@sano/domain` czy `@sano/db` trafiają do `unresolvedImports`. Granice kontekstów i warstw wewnątrz pakietu (ścieżki względne) pilnuje Sheriff, a granice między pakietami (domena bez Prisma i Next, `@sano/db` tylko w `infrastructure` i `composition`, zakaz `import()`) zostają przy `packages/*/eslint.config.mjs`.
+
+6. **Po co `restore` obok `create`?**
    `create` sprawdza pełne reguły zapisu. `restore` (odczyt z bazy) sprawdza tylko to, bez czego obiekt nie ma sensu. Zaostrzenie reguły albo ręczny wpis w bazie nie może więc wyłączyć listy w web, a pełne reguły zadziałają przy następnej edycji (`Product.restore`, `Recipe.restore`, `DayPlan.restore`).
 
-5. **Jakie błędy rozróżniasz i jak trafiają do UI?**
+7. **Jakie błędy rozróżniasz i jak trafiają do UI?**
    `ZodError` (pole), `ValidationError` (reguła domeny z polem), `ConflictError` (konflikt, opcjonalnie z polem), `DomainError` (komunikat ogólny), `NotFoundError` (not-found). Mapuje je `toFormError`. Każdy inny błąd jest awarią i trafia do error boundary ([przegląd](przeglad.md#błędy-i-walidacja)).
 
-6. **Co byś zmienił przy skalowaniu?**
+8. **Co byś zmienił przy skalowaniu?**
    - Logowanie i konta (profil może stać się kontem, ADR 005), bo dziś bezpieczeństwo to tylko VPN.
    - Testy domeny i use case'ów z repozytoriami w pamięci (moduły biorą `Pick<Repositories>`).
    - Unikalność nazw bez wielkości liter w bazie (indeks na `lower(name)`), a nie tylko w use case'ie.
@@ -140,83 +149,83 @@ Metryki sukcesu: zob. pytanie 6.
 
 ### Reguły i przeliczenia
 
-7. **Jak działa przeliczanie porcji?**
+9. **Jak działa przeliczanie porcji?**
    `scaleRecipe` w `packages/domain/src/recipes/portion-calculator.ts`: mnożnik `porcje / porcje_bazowe`, gramy każdego składnika i zamiennika razy mnożnik, makro z wartości na 100 g, suma tylko ze składników i podział przez porcje. Gramy są źródłem prawdy, miara domowa to prezentacja. Przykład liczbowy w [przepisach](konteksty/przepisy.md#przeliczanie-porcji-i-makro).
 
-8. **Gdzie i dlaczego zaokrąglasz?**
-   Tylko w `@sano/core/format`, przy wyświetlaniu. Obliczenia idą na surowych liczbach, żeby suma się nie rozjeżdżała, a web i admin pokazywały to samo ([przepisy](konteksty/przepisy.md#gdzie-są-zaokrąglenia-i-dlaczego-tylko-w-sanocoreformat)).
+10. **Gdzie i dlaczego zaokrąglasz?**
+    Tylko w `@sano/core/format`, przy wyświetlaniu. Obliczenia idą na surowych liczbach, żeby suma się nie rozjeżdżała, a web i admin pokazywały to samo ([przepisy](konteksty/przepisy.md#gdzie-są-zaokrąglenia-i-dlaczego-tylko-w-sanocoreformat)).
 
-9. **Gdzie jest walidacja i dlaczego w domenie, a nie w formularzu?**
-   Na trzech poziomach: zod w use case'ie (kształt i zakres, błąd przy polu), domena przez `invariant` (niezmienniki), reguły zależne od bazy w use case'ie. Server Action to publiczny `POST`, więc walidacja w UI niczego nie gwarantuje. Przykład: reguła grupy posiłku jest w `DayPlan.chooseRecipe`, bo spreparowane żądanie ominęłoby listę na ekranie (`tasks/lessons.md`, sekcja UI).
+11. **Gdzie jest walidacja i dlaczego w domenie, a nie w formularzu?**
+    Na trzech poziomach: zod w use case'ie (kształt i zakres, błąd przy polu), domena przez `invariant` (niezmienniki), reguły zależne od bazy w use case'ie. Server Action to publiczny `POST`, więc walidacja w UI niczego nie gwarantuje. Przykład: reguła grupy posiłku jest w `DayPlan.chooseRecipe`, bo spreparowane żądanie ominęłoby listę na ekranie (`tasks/lessons.md`, sekcja UI).
 
-10. **Dlaczego opublikowanego produktu nie da się edytować, a przepis tak?**
+12. **Dlaczego opublikowanego produktu nie da się edytować, a przepis tak?**
     Produkt jest współdzielony przez wiele przepisów i planów. Cicha zmiana makro zmieniłaby wszystko wstecz, więc poprawka to nowy produkt i archiwizacja starego. Przepis to treść, którą często się poprawia. Musi tylko pozostać pełny (`Recipe.create` → `assertPublishable`). Kompromis: edycja opublikowanego przepisu zmienia kcal zapisanych dni ([decyzje 6 i 7](decyzje.md)).
 
-11. **Jak działa podgląd makro na żywo w adminie, skoro domena ma być na serwerze?**
+13. **Jak działa podgląd makro na żywo w adminie, skoro domena ma być na serwerze?**
     Domena jest czysta, więc może działać w przeglądarce. `@sano/core/preview` nie ma `server-only`, zamienia tekst z pól na liczby (`parseDecimal`) i woła `nutritionPerServing`, `checkSubstituteKcal` oraz `checkKcalConsistency` (`previewProductKcal`; limity zapisu sprawdza wspólne `isPlausiblePer100g`). Reguła jest jedna, bez kopii w aplikacji. Dane produktów dostarcza serwer w `RecipeFormDto`, próg ostrzeżenia produktu serwer przekazuje do formularza jako prop. Wynik mapuje na DTO to samo `toKcalCheckDto` co strona serwerowa.
 
-12. **Dlaczego składniki przepisu zapisujesz metodą „usuń i wstaw”?**
+14. **Dlaczego składniki przepisu zapisujesz metodą „usuń i wstaw”?**
     Nic poza przepisem nie wskazuje na id składników, a aktualizacja wiersz po wierszu złamałaby `@@unique([recipeId, productId])` przy zamianie produktów między wierszami. Miary produktu zapisuję odwrotnie, po id (`upsert`), bo wskazują na nie przepisy ([przepisy](konteksty/przepisy.md#zapis-przepisu-w-bazie)).
 
 ### Planowanie
 
-13. **Dlaczego dzień planu nie jest w adresie?**
+15. **Dlaczego dzień planu nie jest w adresie?**
     To decyzja użytkownika (ADR 005 pkt 4). Wybrany dzień jest w ciasteczku sesyjnym `data@dzieńWyboru`. `ResolveDay` uznaje go tylko w dniu wyboru, bo na telefonie ciasteczko sesyjne żyje tygodniami i aplikacja otwierałaby się na „wczoraj”. Żeby zmiana nie trafiła w inny dzień niż widoczny, formularze odsyłają `PlanContext`.
 
-14. **Kiedy powstaje plan dnia w bazie?**
+16. **Kiedy powstaje plan dnia w bazie?**
     Przy pierwszej zmianie, a nie przy odczycie. `GetDayPlan` zwraca podgląd z szablonu (`DayPlan.fromTemplate`, `saved: false`). Pierwszy `chooseRecipe` albo `changeState` (np. „Pomiń” w pustym dniu) zapisuje dzień z posiłkami. Jeśli szablon zmienił się od wyświetlenia, zmiana jest odrzucana, bo „posiłek 2” mógłby być już czymś innym.
 
-15. **Co się dzieje z zapisanymi dniami po zmianie szablonu albo usunięciu grupy?**
+17. **Co się dzieje z zapisanymi dniami po zmianie szablonu albo usunięciu grupy?**
     Nic się nie przepisuje. `MealSlot` ma kopię nazwy, pory i grupy. Usunięcie grupy zostawia w dniu `groupId = null` (`SetNull`), a taki posiłek nie przyjmie nowego przepisu. Usunięcia grupy używanej w szablonie blokuje `deleteIfUnused`.
 
-16. **Jak liczysz „dziś”?**
+18. **Jak liczysz „dziś”?**
     Port `Clock` z implementacją `zonedClock(APP_TIME_ZONE)` przez `Intl.DateTimeFormat.formatToParts`. Serwer w Dockerze ma UTC, a po północy czasu polskiego „dziś” z zegara serwera byłoby jeszcze wczoraj. Daty są tekstem RRRR-MM-DD, a arytmetyka idzie na północy UTC (`calendar.ts`), więc zmiana czasu nie przesuwa dni.
 
-17. **Dlaczego przyciski stanu wysyłają stan docelowy, a nie „przełącz”?**
+19. **Dlaczego przyciski stanu wysyłają stan docelowy, a nie „przełącz”?**
     Idempotencja. Dwuklik albo ponowienie po konflikcie daje ten sam wynik: przycisk „Zjedzony” wysyła `EATEN`, a gdy jest wciśnięty, `PLANNED` (`meal-state-buttons.tsx`). Do tego `from` (stan z ekranu) pozwala odróżnić ponowienie (stan w bazie = docelowy, przechodzi) od zmiany z nieaktualnej karty (stan w bazie inny, `ConflictError`). Reguły „zjedzony tylko z przepisem, dziś i wstecz” są w `DayPlan.changeMealState`, a UI tylko je odzwierciedla przez `canMarkEaten` z DTO, bez liczenia dat w kliencie.
 
-18. **Dlaczego w planie dnia nie ma już liczby porcji?**
+20. **Dlaczego w planie dnia nie ma już liczby porcji?**
     Decyzja użytkownika z 2026-12-02: plan opisuje, co ja zjem, a gotowanie na kilka osób to osobna sprawa. Posiłek = 1 porcja (`MEAL_SERVINGS` w `summarizeDay`), a porcje zostały tylko na ekranie przepisu jako kalkulator „ile przygotować”. Zmiana szła przez wszystkie warstwy: domena, core (use case, DTO), migracja usuwająca kolumnę i UI. Koszt: zapisane dni z porcjami > 1 przeliczyły się na 1 porcję ([decyzja 9](decyzje.md)).
 
 ### Współbieżność
 
-19. **Jak radzisz sobie z równoległą edycją?**
+21. **Jak radzisz sobie z równoległą edycją?**
     Optymistycznie. Agregat ma `version` (z `updatedAt`), a repozytorium robi `updateMany where { id, updatedAt: version }` i przy `count === 0` rzuca `ConflictError` z prośbą o odświeżenie. Produkt i zmiany statusu sprawdzają status, żeby równoległy zapis nie cofnął publikacji. Plan dnia ponawia konflikt raz (`changeDay`), bo jego zmiany są bezwzględne, a nie przyrostowe. Zmiana stanu posiłku dodatkowo odsyła stan z ekranu (`from`), żeby przełącznik z nieaktualnej karty nie cofnął cudzej zmiany ([przegląd](przeglad.md#współbieżność)).
 
-20. **Jak zapewniasz, że usunięcie grupy nie zostawi przepisu bez grupy przy dwóch równoległych usunięciach?**
+22. **Jak zapewniasz, że usunięcie grupy nie zostawi przepisu bez grupy przy dwóch równoległych usunięciach?**
     `deleteIfUnused` blokuje wiersze przepisów tej grupy (`SELECT … FOR UPDATE`, w stałej kolejności, bez zakleszczeń), sprawdza sieroty i szablony, a potem usuwa. Wszystko w jednej transakcji (`prisma-recipe-group-repository.ts`).
 
 ### Testy
 
-21. **Dlaczego bez testów?**
+23. **Dlaczego bez testów?**
     To świadoma decyzja MVP (ADR 001): priorytetem było szybkie sprawdzenie przepływu z użytkownikiem. Zamiast testów każdy krok przechodził weryfikację skryptami w scratchpadzie (np. skrypt domeny stanów posiłku: 33/33 przypadków, wynik zapisany w `tasks/todo.md`) i przez Playwright na 390 px. Domena jest czysta, więc pierwsze testy w Vitest (przykłady liczbowe przeliczeń) dojdą bez przebudowy. `docs/architecture.md` („Miejsca wrażliwe”) mówi wprost, że zmiany przeliczeń wymagają testów.
 
 ### Wydania
 
-22. **Jak wersjonujesz aplikacje w monorepo i dlaczego nie jedną wspólną wersją?**
+24. **Jak wersjonujesz aplikacje w monorepo i dlaczego nie jedną wspólną wersją?**
     Każda aplikacja ma własny SemVer i `CHANGELOG.md`, bo są wdrażane jako osobne obrazy i zmieniają się niezależnie. Changesets: zmiana dostaje plik `.changeset/*.md` (aplikacja, poziom, zdanie po polsku), a `pnpm release:version` podbija wersje i dopisuje changelog. Pakiety `packages/*` są w `ignore`, bo nic nie idzie do npm. Odrzucone: git-cliff (wpisy techniczne, po angielsku) i release-please (wymaga GitHuba) ([wydania](przekrojowe/wydania.md)).
 
-23. **Skąd aplikacja zna swoją wersję w runtime i dlaczego nie czyta `package.json` przy każdym żądaniu?**
+25. **Skąd aplikacja zna swoją wersję w runtime i dlaczego nie czyta `package.json` przy każdym żądaniu?**
     `next.config.ts` czyta `version` z własnego `package.json` i ustawia `env: { APP_VERSION }`. Next podstawia tę wartość w kodzie przy `next build`, więc w runtime nie ma odczytu pliku, a w obrazie standalone nie trzeba go kopiować. Skutek: wersja jest „zamrożona” w buildzie, a w `pnpm dev` po `release:version` trzeba zrestartować serwer.
 
-24. **Po co sprawdzanie `APP_VERSION` w Dockerfile, skoro aplikacja i tak zna wersję?**
+26. **Po co sprawdzanie `APP_VERSION` w Dockerfile, skoro aplikacja i tak zna wersję?**
     Aplikacja bierze wersję z `package.json`, a etykieta obrazu z argumentu builda, czyli dwa niezależne źródła. Sprawdzenie (`RUN test …` po `next build`) gwarantuje, że etykieta nie kłamie. `unknown` (zwykły `docker compose build`) przechodzi, więc nie wymuszam skryptu. Sprawdzenie jest po `next build`, żeby zmiana argumentu nie unieważniała cache najdroższego kroku.
 
-25. **Jakie są słabości tego procesu wydań?**
+27. **Jakie są słabości tego procesu wydań?**
     Wymaga dyscypliny: o changesecie łatwo zapomnieć. `release:status` to przypomnienie: nie widzi nowych plików przed `git add`, zmian tylko w `packages/*` ani zmian już zacommitowanych. Changeset tylko z pakietem po cichu niczego nie wydaje, a aplikacja z pakietem w jednym pliku daje błąd. Wersję `unknown` w etykiecie daje obejście skryptu. Changelog ma angielskie nagłówki i skrót commita. Złagodzenie: `changeset add --minor @sano/web -m …` odrzuca nazwy pakietów.
 
 ### Interfejs
 
-26. **Dlaczego własny `Select`, skoro jest natywny `<select>`?**
+28. **Dlaczego własny `Select`, skoro jest natywny `<select>`?**
     Natywna lista wygląda inaczej w każdej przeglądarce i nie da się jej ostylować pod motyw. Własna lista trzyma wzorzec WAI-ARIA select-only combobox (`use-listbox.ts`), klawiaturę jak w natywnej i ukryty `<input name>`, więc współpracuje z Server Actions przez `FormData`. Koszt: ok. 1700 linii w `packages/ui/src/select/`, własna obsługa IME, `aria-live` i fokusu zamiast darmowych zachowań przeglądarki, bez testów automatycznych ([interfejs](przekrojowe/interfejs.md)).
 
-27. **Jak własna lista trafia do `FormData` i co z wartościami spoza opcji?**
+29. **Jak własna lista trafia do `FormData` i co z wartościami spoza opcji?**
     Przez ukryty `<input name>`. `Select` nie wysyła wartości spoza `options`, `MultiSelect` wysyła tylko wartości z `options`, w ich kolejności. Wymagane pole waliduje się przy wysyłce przed Reactem (`use-required.ts`), a wynik i tak sprawdza Server Action. Ukryty input nie emituje `change`, więc filtry w adminie wysyłają się dopiero przyciskiem. Pułapka przy polach powtarzanych w wierszach: wartość spoza opcji nie jest wysyłana, więc parowanie `getAll` po indeksie się rozjeżdża. Rozwiązanie w `product-form.tsx`: własny ukryty `<input name="measureUnitId">` w każdym wierszu, z `""` dla wartości spoza listy.
 
-28. **Czym `Combobox` różni się od `Select` i jak szuka?**
+30. **Czym `Combobox` różni się od `Select` i jak szuka?**
     `Select` to „select-only combobox” (fokus na `<div role="combobox">`, nic się nie wpisuje), `Combobox` to pole tekstowe z `aria-autocomplete="list"`. Wpisany tekst zawęża listę po fragmencie `searchText ?? label`, znormalizowanym bez wielkości liter i polskich znaków (`normalize.ts`; `ł` osobno, bo NFD go nie rozkłada). Używamy go do wyboru produktu w składniku, gdzie pozycji jest dużo. Wspólna logika listy jest w `useListbox` w trybie `editable`.
 
-29. **Jak `Combobox` radzi sobie z czytnikiem ekranu, IME i wyjściem z pola?**
+31. **Jak `Combobox` radzi sobie z czytnikiem ekranu, IME i wyjściem z pola?**
     Id pozycji wynika z wartości (`optionKey`), nie z indeksu, więc po zawężeniu listy `aria-activedescendant` wskazuje właściwą pozycję. Liczbę wyników ogłasza `aria-live` („3 wyniki”, polska odmiana w `resultsLabel`), brak wyników to `role="presentation"`. Podczas kompozycji IME klawisze są ignorowane. Tab zatwierdza podświetlenie, Escape i wyjście bez podświetlenia wracają do nazwy wybranej pozycji, a pusty tekst (Enter albo wyjście) czyści wybór. Czytników (NVDA, VoiceOver) nie sprawdzano, tylko drzewo dostępności Playwright.
 
 ## Ćwiczenia do nauki
@@ -247,3 +256,7 @@ Metryki sukcesu: zob. pytanie 6.
 13. Otwórz `packages/ui/src/select/multi-select.tsx` i `apps/admin/src/features/ui-showcase/select-showcase.tsx`. Przewidź, co trafi do `FormData` (`getAll`), gdy `defaultValue` zawiera wartość nieobecną w `options`, a potem sprawdź na `/komponenty` w sekcji „Przypadki brzegowe”. Dlaczego ukryty input nie wystarcza do auto-wysyłki filtra?
 14. Otwórz `packages/ui/src/select/use-required.ts` i sekcję „Pole wymagane” na `/komponenty`. Wyjaśnij, dlaczego nasłuch walidujący jest w fazie capture, a `stopPropagation` w zwykłym nasłuchu (i czemu nie w capture), jak to zatrzymuje `submitWithoutReset` i `<form action>` oraz co się stanie przy wysyłce przed hydratacją. Potem w `apps/admin/src/features/recipes/recipe-form.tsx` i `recipe-input.ts` ustal, skąd pochodzi komunikat „Wybierz co najmniej jedną grupę”, który admin widzi z JS i bez JS.
 15. Otwórz `packages/ui/src/select/combobox.tsx` i `normalize.ts`. Przewidź, co zobaczy użytkownik, który w polu produktu z wybranym „Jogurtem naturalnym” zaznaczy tekst, skasuje go i kliknie poza pole; co, gdy wpisze „xyz” i naciśnie Enter; co, gdy wpisze „nat” i naciśnie Tab. Potem sprawdź na `/komponenty`, w sekcji „Lista z wyszukiwaniem (Combobox)”, i wyjaśnij rolę `searchText` w `ingredients-editor.tsx`.
+
+### Granice modułów
+
+16. Dodaj w `packages/domain/src/settings/` import z `../catalog/` (np. typu produktu) i uruchom `pnpm --filter @sano/domain lint`. Odczytaj błąd Sheriffa i wskaż w `sheriff.config.ts#contextRules`, dlaczego `settings` widzi tylko `shared`. Gdzie byś dopisał dozwoloną zależność i dlaczego nie wyłączasz reguły komentarzem w kodzie (ADR 007 pkt 4)? Potem dodaj w `packages/core/src/application/catalog/` import z `../../infrastructure/` i ustal, która reguła (Sheriff czy `no-restricted-imports`) go zatrzyma. Na koniec w `packages/domain/src/` dodaj `import { prisma } from "@sano/db"` i wyjaśnij, czemu zatrzymuje to `packages/domain/eslint.config.mjs`, a nie Sheriff.
