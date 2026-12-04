@@ -1,6 +1,6 @@
 # Sano: opis biznesowy
 
-Stan na: 2026-12-03 (commit 87a4abc)
+Stan na: 2026-12-04 (commit 8c30b83)
 
 Dokument do nauki i do rozmowy rekrutacyjnej. Opisuje produkt, nie implementację. Kontekst techniczny w jednym zdaniu: dwie aplikacje webowe (aplikacja użytkownika na telefon i panel admina) na wspólnej bazie i wspólnej logice reguł, uruchamiane na domowym serwerze.
 
@@ -122,8 +122,8 @@ Dla admina: makro i ostrzeżenia na żywo w formularzach przepisu i produktu (li
 
 **Panel admina** (ekrany: Przepisy, Grupy, Produkty, Miary, Ustawienia):
 
-- produkty z makro na 100 g, miarami domowymi i cyklem życia;
-- przepisy ze składnikami, zamiennikami, krokami, wskazówkami, wieloma grupami i cyklem życia;
+- produkty z makro na 100 g, miarami domowymi i cyklem życia; filtry list przepisów i produktów wysyłają się przyciskiem „Filtruj”;
+- przepisy ze składnikami i zamiennikami (produkt wyszukuje się po fragmencie nazwy, bez polskich znaków; nowy zamiennik od razu ustawia kursor w polu produktu), krokami, wskazówkami, wieloma grupami i cyklem życia;
 - słowniki grup i miar;
 - progi ostrzeżeń kcal (produkt, zamiennik), z ostrzeżeniem na żywo: o kcal zamiennika w formularzu przepisu (2026-11-30) i o kcal produktu w formularzu produktu, nowym i szkicu (commit 15bbfe8). Opublikowany lub archiwalny produkt pokazuje ostrzeżenie z zapisanych wartości, z linkiem do Ustawień;
 - numer wersji aplikacji w górnym pasku (ADR 006);
@@ -437,8 +437,8 @@ Podstawa: commit 4023103 do 15bbfe8 (commity 39bd164 i pozostałe to poprawki do
 
 Podstawa: commity 15bbfe8 do 71eaffd (4cdb5a6 to tylko opisy).
 
-- **Wpływ na produkt w tym commicie: żaden dla użytkownika (od 87a4abc to już nieaktualne, zob. następna aktualizacja).** Doszły dwa komponenty list wyboru (jedna pozycja i wiele pozycji) we wspólnej bibliotece wyglądu oraz robocza strona `/komponenty` w adminie, niepodlinkowana w nawigacji, do oglądania i sprawdzania ich (apps/admin, `tasks/ui-backlog.md`). W tym commicie formularze web i admina nadal używały natywnych list i checkboxów; od 87a4abc formularz przepisu w adminie używa MultiSelect, a natywne zostają lista pory i grupy w profilu (web), miara w produkcie i filtry.
-- **Po co (cel zapisany w `tasks/ui-backlog.md`)**: jednolity wygląd list w stylu „Zeszytu w kratkę”, wygodniejszy wybór na dotyku i dostępność z klawiatury i czytnika ekranu. Planowana podmiana: lista pory i grupy w profilu (web), filtry przepisów i produktów oraz wybór grup przepisu w formularzu przepisu (admin, checkboxy grup zastąpi lista wielokrotnego wyboru). Wszystko to (planowane), bez zmiany reguł biznesowych.
+- **Wpływ na produkt w tym commicie: żaden dla użytkownika (od 87a4abc to już nieaktualne, zob. następna aktualizacja).** Doszły dwa komponenty list wyboru (jedna pozycja i wiele pozycji) we wspólnej bibliotece wyglądu oraz robocza strona `/komponenty` w adminie, niepodlinkowana w nawigacji, do oglądania i sprawdzania ich (apps/admin, `tasks/ui-backlog.md`). W tym commicie formularze web i admina nadal używały natywnych list i checkboxów; od 87a4abc formularz przepisu w adminie używa MultiSelect, a od 8c30b83 pozostałe formularze (profil, miara w produkcie, filtry) też używają nowych list, więc natywnych już nie ma.
+- **Po co (cel zapisany w `tasks/ui-backlog.md`)**: jednolity wygląd list w stylu „Zeszytu w kratkę”, wygodniejszy wybór na dotyku i dostępność z klawiatury i czytnika ekranu. Planowana podmiana: lista pory i grupy w profilu (web), filtry przepisów i produktów oraz wybór grup przepisu w formularzu przepisu (admin, checkboxy grup zastąpi lista wielokrotnego wyboru). Wszystko to (planowane w tamtym dniu; wykonane do 8c30b83), bez zmiany reguł biznesowych.
 - **Do powiedzenia na rozmowie**: to inwestycja w spójność i dostępność interfejsu, a nie nowa funkcja. Zakres celowo wydzielony i sprawdzany osobno, zanim trafi do formularzy, żeby nie mieszać go ze zmianami funkcjonalnymi. Nie zmieniono sekcji 1-13.
 
 ## Aktualizacja 2026-12-03 (grupy przepisu jako lista wyboru, zalecana liczba porcji)
@@ -448,8 +448,20 @@ Podstawa: commit 87a4abc (71eaffd..HEAD). Zmiany widoczne dla użytkownika, dlat
 - **Admin: grupy przepisu wybiera się z listy wielokrotnego wyboru** zamiast checkboxów. Bez wybranej grupy formularz pokazuje „Wybierz co najmniej jedną grupę” jeszcze przed wysyłką; reguła „przepis ma co najmniej jedną grupę” nadal jest sprawdzana na serwerze (apps/admin `recipe-form.tsx`). Reguły biznesowe bez zmian.
 - **Web: ekran przepisu pokazuje „Zalecana liczba porcji: N”**, gdy bazowa liczba porcji przepisu jest większa niż 1 (decyzja użytkownika 2026-12-03). Zastępuje dawne „Przepis bazowo” i jest widoczna stale, także po zmianie licznika, żeby było wiadomo, do czego wrócić. Przy przepisie na 1 porcję linii nie ma. Posiłek w planie nadal liczy się jako 1 porcja.
 - **Poprawki list wyboru**: lista otwiera się nad stroną (nie jest przycinana przez przewijane kontenery) i dopasowuje wysokość do ekranu telefonu. Pole wymagane pokazuje komunikat przy próbie wysyłki.
-- **Poprawione nieaktualne miejsce**: zdanie z poprzedniej aktualizacji, że formularze „nadal używają natywnych list i checkboxów”, nie jest już prawdziwe dla formularza przepisu w adminie. Nadal natywne: lista pory i grupy w profilu (web), miara w formularzu produktu, filtry przepisów i produktów (planowane do podmiany, `tasks/ui-backlog.md`).
-- **Decyzje użytkownika z `tasks/ui-backlog.md` (2026-12-03)**: strona `/komponenty` w przyszłości przejdzie do Storybooka jako osobna aplikacja (planowane), a filtry po podmianie mają wysyłać się dopiero po akceptacji przyciskiem (planowane).
+- **Poprawione nieaktualne miejsce**: zdanie z poprzedniej aktualizacji, że formularze „nadal używają natywnych list i checkboxów”, nie jest już prawdziwe dla formularza przepisu w adminie. Wtedy natywne zostawały: lista pory i grupy w profilu (web), miara w formularzu produktu, filtry przepisów i produktów; od 8c30b83 to też podmienione i natywnych list nie ma.
+- **Decyzje użytkownika z `tasks/ui-backlog.md` (2026-12-03)**: strona `/komponenty` w przyszłości przejdzie do Storybooka jako osobna aplikacja (planowane), a filtry po podmianie mają wysyłać się dopiero po akceptacji przyciskiem (wdrożone w 8c30b83).
 - **Ryzyko techniczne bez wpływu na biznes**: admin dostał listę dozwolonych adresów developerskich, bo bez niej komponenty interaktywne nie działały przy otwarciu przez adres IP (dotyczy tylko pracy deweloperskiej).
 - **Do powiedzenia na rozmowie**: drobna zmiana treści („zalecana liczba porcji”) wynikała z obserwacji, że „Przepis bazowo” mówiło mało, a dla dania na kilka osób warto stale pokazywać, ile porcji autor przepisu miał na myśli.
 - Zmienione sekcje: sekcja 5 (zakres MVP, ekran przepisu), sekcja 6 (słownik: porcja), nagłówek „Stan na”.
+
+## Aktualizacja 2026-12-04 (wyszukiwanie produktu, listy wyboru w pozostałych formularzach)
+
+Podstawa: commity 6fe1a90 i 2eea9e9 (tylko opisy) oraz 8c30b83 (87a4abc..HEAD).
+
+- **Admin: produkt w składnikach i zamiennikach przepisu wybiera się przez wyszukiwanie po fragmencie nazwy**, bez wpisywania polskich znaków (np. „mak” znajdzie „Mąka”). Przy długim katalogu produktów jest to szybsze niż przewijanie listy. Miara składnika to lista wyboru. Nowy zamiennik od razu ustawia kursor w polu produktu (apps/admin `ingredients-editor.tsx`).
+- **Admin: miary w formularzu produktu i filtry przepisów oraz produktów używają nowych list wyboru.** Filtry wysyłają się dopiero przyciskiem „Filtruj” (decyzja z 2026-12-03, wcześniej oznaczona jako planowana, teraz wdrożona).
+- **Web: pora i grupa posiłku w profilu wybiera się z nowej listy**, wygodniejszej na telefonie.
+- **Natywnych list i checkboxów w formularzach już nie ma.** Zdania z poprzednich aktualizacji, że w profilu, miarach produktu i filtrach „zostają natywne” albo są „planowane do podmiany”, są nieaktualne. Reguły biznesowe bez zmian.
+- **Znany błąd, jeszcze nienaprawiony (do decyzji):** miary produktu wracają z bazy w dowolnej kolejności, więc po zapisie mogą się pojawić ułożone inaczej niż je wpisano. Nie wpływa na gramy ani makro, jest to kwestia wygody.
+- **Do powiedzenia na rozmowie**: po dodaniu list wyboru ujednoliciłem je we wszystkich formularzach; największy zysk dla administratora to wyszukiwanie produktu w przepisie, bo to najczęstsza czynność przy tworzeniu przepisów.
+- Zmienione sekcje: sekcja 3 (panel admina), nagłówek „Stan na”, ta aktualizacja.
