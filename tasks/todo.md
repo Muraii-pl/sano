@@ -1,4 +1,69 @@
-# W toku: przepisanie `docs/learning/` według kontekstów (plan 2026-12-04, zaakceptowany: rekomendacje we wszystkich pytaniach)
+# W toku: Sheriff pilnuje granic modułów (plan 2026-12-04, zaakceptowany: rekomendacje w obu pytaniach — bez `features/*` w aplikacjach, konteksty domeny tylko przez jawne pary)
+
+Zdjęcia potrawy są wstrzymane po kroku 2 (sekcja „W toku: zdjęcie potrawy” niżej). Wracamy do nich po tym zadaniu.
+
+## Cel
+
+Granice architektury mają być sprawdzane przez `pnpm lint`, nie tylko opisane w CLAUDE.md. Chodzi o kierunek zależności apps → core → domain, warstwy w `packages/core` (application nie importuje infrastructure ani composition, a presentation importuje tylko formatery do komunikatów), konteksty domeny i fasady aplikacji (ADR 004).
+
+## Stan dziś (sprawdzone 2026-12-04)
+
+- ESLint (flat config, ESLint 9) mają tylko `apps/web`, `apps/admin` i `packages/ui`. Granice aplikacji pilnuje ręczne `no-restricted-imports` + `no-restricted-syntax` (web nie importuje `@sano/core/admin` ani `@sano/db`; admin odwrotnie).
+- `packages/core` i `packages/domain` nie mają lintu. Warstwy core (`application`, `infrastructure`, `composition`, `presentation`) i konteksty domeny (`catalog`, `recipes`, `meal-planning`, `settings`, `shared`) to tylko konwencja.
+- Sheriff: projekt przeniesiony do `sheriff-arch`; pakiety `@sheriff-arch/sheriff-core` i `@sheriff-arch/eslint-plugin-sheriff` 0.21.1 (stare `@softarc/*` nieaktualne), ESLint 8–10, flat config przez `sheriff.configs.all`. Projekt wyznacza `entryFile` albo `entryPoints` w `sheriff.config.ts`; moduły przez tagi (`modules`, placeholdery `<context>`), reguły `depRules`, CLI `sheriff verify` / `list` / `export`. Dokumentacja **nie mówi**, jak traktuje importy pakietów workspace (`@sano/core/web` → symlink w `node_modules`): jako wewnętrzne czy zewnętrzne.
+
+## Propozycje
+
+- S1. **Sheriff wewnątrz pakietów, gdzie granice to katalogi:**
+  - `packages/core`: tagi `layer:application`, `layer:infrastructure`, `layer:composition`, `layer:presentation`, a w application `context:<kontekst>`. Reguły: application → domain i presentation (tylko komunikaty); infrastructure → application (porty) i presentation (nazwy plików zdjęć); composition → wszystko; presentation → nic z core. Konteksty application tylko do siebie i do wspólnych plików (`errors.ts`, `form-input.ts`, `repositories.ts`).
+  - `packages/domain`: tagi `context:<kontekst>`, `shared`; kontekst → `shared` i jawnie dozwolone konteksty. Dziś np. `meal-planning` czyta przepisy; dokładną mapę zrobię z `sheriff export` i pokażę przed włączeniem.
+  - `enableBarrelLess: true`, bo w pakietach nie ma `index.ts` w każdym katalogu i nie chcemy ich dopisywać tylko dla narzędzia.
+- S2. **Granice między pakietami (apps → fasada core, zakaz `@sano/db` w aplikacjach) zależą od próby w kroku 1.** Jeśli Sheriff widzi importy `@sano/*` jako wewnętrzne (np. przez `paths` w tsconfig), przenosimy tam reguły i usuwamy ręczne `no-restricted-imports`. Jeśli nie, zostaje obecne `no-restricted-imports` w aplikacjach i dodajemy podobną regułę w `packages/core` (zakaz `@sano/core/*` w samym core). Rekomendacja: nie dodawać `paths` tylko dla Sheriffa, bo zmieniają rozwiązywanie importów w Next i tsc.
+- S3. **Lint w `packages/core` i `packages/domain`:** nowe `eslint.config.mjs` (typescript-eslint + Sheriff), skrypt `lint`, więc `pnpm lint` z roota obejmuje oba pakiety. Wszystkie znalezione dziś naruszenia naprawiamy albo świadomie dopisujemy do reguł (bez wyłączeń w kodzie).
+
+## Plan
+
+- [x] 1. **Próba (bez zmian w repo, kopia w scratchpadzie):** Sheriff na `packages/core` z prostym podziałem na warstwy, `sheriff list` i `verify`; sprawdzić, jak widzi `@sano/domain` i `@sano/core/*`, i czy łapie celowe naruszenie (application → infrastructure). Wynik decyduje o S2. Weryfikacja: wyjście `list`/`verify` z naruszeniem i bez.
+      Zrobione (2026-12-04): kopia `packages/core` + `packages/domain` z symlinkami jak w pnpm w `/tmp/claude-1000/s/170976722103/scratchpad/sheriff-spike` (`@sheriff-arch/sheriff-core` 0.21.1, `npx sheriff list|verify|export <entry>`). Wyniki: - **Wewnątrz pakietu działa:** tagi przez `packages/core/src/<layer>` i `enableBarrelLess: true`; celowe application → infrastructure i presentation → application zgłoszone jako „Dependency Rule Violations”. - **Importów pakietów workspace nie rozwiązuje wcale:** `@sano/domain`, `@sano/core`, `@sano/core/web` trafiają do `unresolvedImports` (ani wewnętrzne, ani zewnętrzne), z core i z aplikacji, z configu w pakiecie i w korzeniu, przy `moduleResolution: bundler`. Moduły domeny w `sheriff list` były tylko dlatego, że pasowały do wzorca katalogów, a nie z importów. - Korzeń projektu = katalog z najbliższym `tsconfig.json` przy pliku wejściowym, więc config na pakiet.
+      **Decyzja S2:** Sheriff tylko wewnątrz pakietów (`packages/core` warstwy i konteksty, `packages/domain` konteksty). Granice między pakietami zostają przy `no-restricted-imports` (aplikacje bez zmian), a dodajemy je w core (zakaz `@sano/core*` w samym core) i w domain (zakaz `@sano/*`, `@prisma/*`, `next`, `react`). Kierunek apps → core → domain dodatkowo pilnuje pnpm: pakiet nie zaimportuje zależności, której nie ma w swoim `package.json`. Krok 4 (aplikacje) odpada poza sprawdzeniem, że obecne reguły działają.
+- [x] 2. **`packages/domain`:** zależności, `eslint.config.mjs`, `sheriff.config.ts`, skrypt `lint`; mapa zależności kontekstów z `sheriff export`, reguły pokazane do akceptacji. Weryfikacja: `pnpm --filter @sano/domain lint` czysty, celowe naruszenie (np. `shared` → `recipes`) zgłoszone.
+      Zrobione (2026-12-04): **`sheriff.config.ts` w korzeniu repo**, nie w pakiecie: Sheriff szuka configu w katalogu ostatniego tsconfig w łańcuchu `extends` (`tsconfig.base.json`), sprawdzone w źródle `get-ts-config-context.js` (config w pakiecie dawał „Default settings applied” i brak reguł). Jeden config na wszystkie pakiety: `entryPoints` (na razie `domain`), `enableBarrelLess: true`, tagi `packages/domain/src/<context>` → `domain:<context>`, reguły zgodne z mapą zależności (sprawdzona grepem: catalog → shared; recipes → catalog, shared; meal-planning → recipes, catalog, shared; settings → shared; shared → nic), `root`/`noTag` (wejście `src/index.ts`) → wszystkie konteksty. `@sheriff-arch/sheriff-core` 0.21.1 w devDependencies roota (CLI: `pnpm exec sheriff verify domain`). `packages/domain`: `eslint.config.mjs` (typescript-eslint recommended + `sheriff.configs.all` + `no-restricted-imports` dla `@sano/*`, `@prisma/*`, `next`, `react`, `react-dom` + zakaz dynamicznego `import()`), skrypt `lint`, devDependencies `eslint` ^9, `typescript-eslint` ^8.74, `@sheriff-arch/eslint-plugin-sheriff` 0.21.1. Dotychczasowy kod domeny bez zgłoszeń. Sprawdzone celowymi naruszeniami (pliki tymczasowe, usunięte): shared → recipes, settings → catalog, catalog → meal-planning, dynamiczny `import()` shared → catalog (Sheriff `dependency-rule`), `@sano/core/web`, `@prisma/client`, `next/link` (`no-restricted-imports`) — 8/8 zgłoszonych w ESLint, 4 w `sheriff verify`. Po usunięciu: `pnpm lint` (domain w `pnpm -r lint`), `pnpm typecheck`, prettier, `sheriff verify domain` czyste.
+- [x] 3. **`packages/core`:** to samo dla warstw i kontekstów (S1), naprawa naruszeń. Weryfikacja: lint czysty, celowe naruszenia zgłoszone (application → infrastructure, application → presentation poza formaterami, presentation → application).
+      Zrobione (2026-12-04): mapa importów core (skrypt w Pythonie) zgodna z zasadami, bez naprawiania kodu. `sheriff.config.ts`: `entryPoints` dla `core-web`, `core-admin`, `core-format`, `core-preview`, `core-index`; tagi `core-app:shared` (pliki wprost w `application/`: `errors.ts`, `form-input.ts`, `repositories.ts`), `core-app:<context>`, `core:infrastructure`, `core:composition`, `core:presentation`; reguły kontekstów wspólne dla domeny i core (`contextRules(prefix)`): shared ← catalog ← recipes ← meal-planning, settings → shared; use case'y → `core:presentation`; infrastructure → tylko `core-app:shared`; composition → wszystko w core; presentation → nic; wejścia pakietu (`root`/`noTag`) → wszystko poza infrastructure. `packages/core/eslint.config.mjs`: typescript-eslint recommended + Sheriff + `no-restricted-imports`: `@sano/core*` w core, `next`/`react`, `@sano/db` poza infrastructure i composition, w application z presentation tylko `presentation/format`, w presentation, `format.ts` i `preview.ts` zakaz `server-only` i `node:*`; zakaz dynamicznego `import()`. Skrypt `lint`, devDependencies jak w domain. Sprawdzone 12 celowymi naruszeniami (12/12 zgłoszonych): application → infrastructure, catalog → recipes, application/shared → recipes, infrastructure → use case, presentation → application, wejście → infrastructure (Sheriff); application → `presentation/recipe-image`, `@sano/db`, `@sano/core/format`, composition → `next/link`, presentation → `node:fs`, dynamiczny `import()`. Po usunięciu: `pnpm lint` (domain, ui, core, admin, web), `pnpm typecheck`, prettier, `sheriff verify` dla 6 wejść — czyste.
+      **Na krok 4 zdjęć:** port `RecipeImageStorage` położyć w `application/` (tag `core-app:shared`, jak `repositories.ts`), żeby infrastructure mogło go implementować; implementacja nazw plików potrzebuje `core:infrastructure` → `core:presentation` w `sheriff.config.ts` (dopisać z komentarzem).
+- [x] 4. **Aplikacje (S2: zostaje `no-restricted-imports`, bez Sheriffa):** tylko sprawdzenie obecnych reguł. Weryfikacja: celowy import `@sano/core/admin` w web i `@sano/db` w admin zgłoszony.
+      Zrobione (2026-12-04): obecne reguły bez zmian. Celowe naruszenia w plikach tymczasowych (usunięte): web — `@sano/core/admin`, `@sano/db`, ścieżka `packages/core/src/web`, dynamiczny `import("@sano/core/admin")` (4/4); admin — `@sano/core/web`, `@sano/db`, dynamiczny `import("@sano/db")` (3/3).
+- [ ] 5. **Dokumentacja:** `packages/core/CLAUDE.md`, `packages/domain/CLAUDE.md` („granice pilnuje Sheriff, reguły w `sheriff.config.ts`”), `docs/conventions.md`, krótki ADR 007 (dlaczego Sheriff i co pilnuje), wpis w `tasks/lessons.md` przeniesiony do reguły narzędzia. Changeset: brak (zmiana niewidoczna dla użytkownika aplikacji). Potem `/review`, commit, `/opisy` (`przekrojowe/` o architekturze, jeśli tam jest).
+      Zrobione dokumentacja (2026-12-04): `docs/decisions/007-module-boundaries-sheriff.md` (decyzja, config w korzeniu i dlaczego, granice między pakietami przez `no-restricted-imports`, alternatywy), odsyłacz w ADR 004 pkt 6, `CLAUDE.md` (Zasady), `docs/conventions.md` (Styl kodu), `packages/core/CLAUDE.md`, `packages/domain/CLAUDE.md`. Bez changesetu (zmiana niewidoczna dla użytkownika aplikacji). Lint, `format:check` czyste. **Zostało:** `/review`, poprawki, commit (na prośbę), `/opisy`.
+
+Uwaga: numer ADR 007 był planowany dla zdjęć; zdjęcia dostaną 008.
+
+## Pliki
+
+- `packages/domain/{package.json,eslint.config.mjs,sheriff.config.ts}`, `packages/core/{package.json,eslint.config.mjs,sheriff.config.ts}`
+- ewentualnie `apps/*/eslint.config.mjs`, `apps/*/sheriff.config.ts` (S2)
+- kod core/domain, jeśli Sheriff znajdzie naruszenia
+- `pnpm-lock.yaml`, `packages/*/CLAUDE.md`, `docs/conventions.md`, `docs/decisions/007-module-boundaries.md`, `tasks/todo.md`
+
+## Ryzyka
+
+- **Workspace packages:** jeśli Sheriff ignoruje `@sano/*`, nie zastąpi reguł między pakietami (stąd próba w kroku 1 i S2).
+- **Młode narzędzie (0.x, zmiana nazwy pakietów w 0.21):** API konfiguracji może się zmienić; przypinamy wersję.
+- **Lint core/domain bez reguł Next:** potrzebny `typescript-eslint` jako nowa zależność dev; nowe reguły mogą zgłosić dotychczasowy kod (naprawiamy w tym zadaniu).
+- **Czas lintu:** Sheriff buduje graf importów od pliku wejściowego; przy tej wielkości repo pomijalne.
+
+## Weryfikacja
+
+`pnpm lint` z roota czysty; dla każdej reguły celowe naruszenie w pliku tymczasowym zgłoszone i usunięte; `pnpm typecheck`, `pnpm format:check`; `sheriff list` pokazuje oczekiwane tagi.
+
+## Pytania
+
+1. Zakres: warstwy core + konteksty domeny (S1), a granice aplikacji według wyniku próby (S2). Pasuje, czy chcesz też modułów wewnątrz aplikacji (`features/*` w web i admin)?
+2. Konteksty domeny: mają się importować tylko przez jawnie dozwolone pary (rekomendacja, mapa z kroku 2 do akceptacji) czy wystarczy „wszystko → `shared`”, bez ograniczeń między kontekstami?
+
+---
+
+# Zakończone: przepisanie `docs/learning/` według kontekstów (2026-12-04, commit 1569c77)
 
 ## Cel
 
@@ -281,70 +346,93 @@ Playwright 1280 px (admin, `/komponenty` i formularz przepisu) i 390 px (web), z
 
 ---
 
-# W toku: zdjęcie potrawy — upload w adminie, wyświetlanie w web (plan 2026-12-03, czeka na akceptację)
+# W toku: zdjęcie potrawy — upload w adminie (Garage, S3), wyświetlanie w web (plan 2026-12-03, przebudowany 2026-12-04, zaakceptowany; wstrzymany po kroku 2 na rzecz Sheriffa)
 
 ## Cel
 
-Admin dodaje, podmienia i usuwa zdjęcie przepisu. Web pokazuje je na ekranie przepisu (nad faktami) i jako miniaturę na liście wyboru przepisu; admin jako miniaturę w tabeli przepisów. Przepis bez zdjęcia (cały seed) wygląda poprawnie.
+Admin dodaje, podmienia i usuwa zdjęcie przepisu w osobnym formularzu. Web pokazuje zdjęcie na ekranie przepisu (nad faktami) i jako miniaturę na liście wyboru przepisu (`/posilek/[n]`) oraz na karcie posiłku w planie dnia. Admin pokazuje miniaturę w tabeli przepisów. Przepis bez zdjęcia ma własną grafikę zastępczą w stylu „Zeszyt w kratkę”. Pliki leżą w darmowym serwerze S3 (Garage), a przeglądarka dostaje rozmiar dopasowany do ekranu.
 
-## Stan dziś
+## Odpowiedzi z 2026-12-04
 
-- Schemat: `Recipe.imageUrl String?` (bez migracji w tym zadaniu, patrz P5). Domena (`Recipe.imageUrl`), mapper, repozytorium i DTO (`RecipeSummaryDto`, `RecipeDetailsDto`, przepis w planie dnia) już przenoszą pole, ale nic go nie ustawia ani nie wyświetla.
-- Docker: tylko wolumen `postgres-data`; aplikacje działają jako użytkownik `app` w `output: "standalone"`.
-- `sharp` jest dopuszczony do buildu w `pnpm-workspace.yaml` (Next używa go do optymalizacji obrazów).
-- Next 16: Server Action ma limit 1 MB (`serverActions.bodySizeLimit`); `next/image` z lokalnym adresem wymaga `images.localPatterns` (z `search: ""`, inaczej zapytania są dozwolone).
+1. Przechowywanie: **serwer S3** (pierwotnie MinIO, nie wolumen; serwer zmieniony w pkt 7).
+2. Miniatura **także na karcie posiłku** w planie dnia.
+3. Limity pasują (wejście do 10 MB, JPEG/PNG/WebP, WebP do 1600 px) **+ kilka rozdzielczości** (propozycja w P3).
+4. Zdjęcie jako **osobny formularz** na stronie edycji przepisu.
+5. `imageUrl` bez migracji: „chyba tak”, potwierdzone w pkt 9.
+6. Brak zdjęcia: **kwadrat z własną grafiką** (moja ilustracja SVG w `@sano/ui`).
+7. (N1) Serwer S3: **coś darmowego** zamiast MinIO. Wybór: Garage (P1).
+8. (N2) Warianty 192 / 480 / 960 / 1600: **OK**.
+9. (N3) **Bez migracji:** w bazie jeden adres zdjęcia, rozdzielczości dopisywane do nazwy pliku (P3).
+10. (N4) Ekran przepisu bez zdjęcia: **obrazek z informacją o braku zdjęcia** (P5).
 
-## Propozycje do akceptacji (szczegóły w „Pytania”)
+## Stan dziś (sprawdzone 2026-12-04)
 
-- P1. **Wolumen Dockera, nie MinIO.** Wolumen `recipe-images`: admin zapisuje (rw), web czyta (ro). W dev katalog `data/recipe-images/` w repo (w `.gitignore`). Ścieżka ze zmiennej `RECIPE_IMAGES_DIR` (`.env.example`). Dostęp przez port `RecipeImageStorage` w core, więc zamiana na MinIO później to nowa implementacja, bez zmian w use case'ach. Decyzja w nowym ADR 007.
-- P2. **Obróbka przy uploadzie (admin, `sharp`):** JPEG/PNG/WebP do 10 MB; obrót wg EXIF, usunięcie metadanych (GPS z telefonu), zmniejszenie do najwyżej 1600 px dłuższego boku, zapis jako WebP. Nazwa pliku `<id przepisu>-<skrót treści>.webp`, więc plik nigdy się nie zmienia (cache `immutable`), a podmiana to nowa nazwa.
-- P3. **Serwowanie:** Route Handler `GET /zdjecia/[plik]` w web i w adminie (czyta przez fasadę core, waliduje nazwę, `Cache-Control: public, max-age=31536000, immutable`, 404 dla braku). Wyświetlanie przez `next/image` z `sizes` pod telefon (ekran przepisu: pełna szerokość, proporcje 4:3; miniatury 64 px).
-- P4. **Upload osobną sekcją „Zdjęcie” na stronie edycji przepisu**, z własną akcją (Dodaj / Zmień / Usuń), nie jako pole głównego formularza. Główny formularz jest kontrolowany i po błędzie walidacji wysyłałby plik ponownie. Nowy przepis: najpierw zapis szkicu, potem zdjęcie (jak miary po utworzeniu produktu). Archiwalny przepis: zdjęcie tylko do odczytu (`isEditable`).
-- P5. **Kolumna `imageUrl` bez migracji:** trzyma ścieżkę `/zdjecia/<plik>.webp`. Zmiana nazwy na klucz pliku byłaby czystsza, ale wymaga migracji; propozycja: zostawić.
-- P6. **Brak zdjęcia:** ekran przepisu bez obrazka (bez pustego miejsca); miniatury na listach jako neutralny kwadrat z ikoną z `@sano/ui`, żeby wiersze były wyrównane.
+- Schemat: `Recipe.imageUrl String?`. Domena, mapper, repozytorium i DTO (`RecipeSummaryDto`, `RecipeDetailsDto`, przepis w planie dnia `meal-planning/dto.ts`) przenoszą pole, ale nic go nie ustawia ani nie wyświetla.
+- Docker Compose: `postgres`, `migrate`, `web`, `admin`; tylko wolumen `postgres-data`. `pnpm db:up` uruchamia sam `postgres`.
+- `sharp` dopuszczony do buildu w `pnpm-workspace.yaml`. Web nie ma osobnej listy przepisów: „lista” to wybór przepisu dla posiłku.
+- Next 16: Server Action ma limit 1 MB (`serverActions.bodySizeLimit`).
+
+## Propozycje
+
+- P1. **Garage w Compose, rozmowa przez API S3.** MinIO odpada: od października 2025 nie publikuje darmowych obrazów Dockera (tylko kod źródłowy), a repozytorium community jest zarchiwizowane i poprawki bezpieczeństwa trafiają tylko do płatnej wersji. Garage (AGPL, darmowy, jeden lekki proces, robiony pod małe instalacje self-hosted) ma klucze z uprawnieniami per bucket, czyli osobny klucz tylko do odczytu dla web. Alternatywa: RustFS (najbliższy zamiennik MinIO, ale stabilny dopiero od września 2026). Nowa usługa `garage` (obraz przypięty do wersji, wolumeny `garage-meta` i `garage-data`, `garage.toml` w repo, tylko w sieci Compose; w dev port S3 na 127.0.0.1 jak Postgres). Usługa jednorazowa `garage-init` (jak `migrate`, idempotentna): układ węzła, bucket `recipe-images`, klucz admina (odczyt i zapis) i klucz web (tylko odczyt). Core rozmawia przez `@aws-sdk/client-s3` za portem `RecipeImageStorage`, więc zmiana serwera S3 to tylko Compose. `pnpm db:up` uruchamia też Garage. ADR 008: dlaczego S3 i Garage, a nie wolumen ani MinIO; kopia zapasowa bucketu razem z bazą.
+- P2. **Przeglądarka nie łączy się z Garage.** Obie aplikacje serwują pliki przez Route Handler `GET /zdjecia/[plik]` czytający z S3 przez fasadę core. Odpowiedź ma `Cache-Control: public, max-age=31536000, immutable`, 404 dla braku i walidację nazwy. Garage zostaje wewnątrz sieci, bez CORS i bez podpisanych adresów.
+- P3. **Warianty tworzone przy uploadzie (admin, `sharp`):** obrót według EXIF, usunięcie metadanych (GPS), zapis WebP w rozmiarach:
+  - `thumb`: kwadrat 192 px (wycięcie `attention`), na miniatury 64 px na ekranach 3×,
+  - `480`, `960`, `1600`: dłuższy bok, proporcje oryginału.
+    **Nazwy plików (N3, bez migracji):** w bazie `imageUrl = /zdjecia/<id przepisu>-<skrót treści>.webp` (wariant 1600). Pozostałe warianty mają rozmiar dopisany do nazwy: `<baza>_192x192.webp` (kwadrat) oraz `<baza>_480w.webp` i `<baza>_960w.webp`. Wysokość zależy od proporcji zdjęcia, dlatego przy szerokości jest tylko `w`. Adres wariantu buduje jedna funkcja w `@sano/core/format` (`recipeImageVariantSrc(url, szerokość)`). Plik nigdy się nie zmienia, więc podmiana zdjęcia to nowa nazwa. Zapisujemy WebP, nie PNG: zdjęcie w WebP jest kilka razy mniejsze. Web wyświetla przez `next/image` z własnym `loader` (szerokość → najbliższy wariant ≥), więc nie używa optymalizatora Next ani `sharp` w kontenerze web. Na ekranie przepisu pole 4:3 z `object-cover`.
+- P4. **Osobny formularz „Zdjęcie”** na stronie edycji przepisu, z własną akcją (Dodaj / Zmień / Usuń z potwierdzeniem). Nowy przepis: najpierw zapis szkicu. Archiwalny: tylko podgląd (`isEditable`).
+- P5. **Grafika zastępcza:** własna ilustracja SVG (talerz z widelcem rysowany „długopisem” na kratce, kolory z tokenów theme) jako komponent `RecipeImagePlaceholder` w `@sano/ui`. Na ekranie przepisu pole 4:3 z ilustracją i napisem „Brak zdjęcia” (N4). Na listach i karcie posiłku kwadrat 64 px z samą ilustracją, bo napis byłby nieczytelny; dostępna nazwa „Brak zdjęcia” w `aria-label`.
 
 ## Plan
 
-- [ ] 1. **Domena:** `Recipe.changeImage(url | undefined)` (tylko gdy `isEditable()`, inaczej `DomainError`); `RECIPE_IMAGE_*` stałe (maks. rozmiar wejścia, maks. bok, dozwolone typy). Weryfikacja: skrypt (zmiana na szkicu i opublikowanym, odmowa na archiwalnym, usunięcie).
-- [ ] 2. **Core:** port `RecipeImageStorage` (`save(recipeId, bytes) → plik`, `read(plik)`, `remove(plik)`), implementacja `FileSystemRecipeImageStorage` (katalog z `RECIPE_IMAGES_DIR`, zapis atomowy: plik tymczasowy + `rename`, walidacja nazwy przeciw `../`), obróbka `sharp` w infrastrukturze. Use case'y admina: `SetRecipeImage` (walidacja typu i rozmiaru, obróbka, zapis pliku, zapis przepisu z kontrolą wersji, usunięcie starego pliku po udanym zapisie; przy błędzie zapisu przepisu usunięcie nowego pliku), `RemoveRecipeImage`; usunięcie szkicu przepisu usuwa też plik. Odczyt pliku w obu fasadach (`recipes.image.read`). Weryfikacja: skrypt na prawdziwym katalogu tymczasowym (JPEG z EXIF-obrotem i GPS → WebP bez metadanych, ≤ 1600 px; za duży i zły typ odrzucone; podmiana usuwa stary plik; `../etc/passwd` odrzucone).
-- [ ] 3. **Konfiguracja i Docker:** `RECIPE_IMAGES_DIR` w `.env.example` i compose; wolumen `recipe-images` (admin rw, web ro), katalog z właścicielem `app` w obrazie; `serverActions.bodySizeLimit: "11mb"` tylko w adminie; `images.localPatterns` `/zdjecia/**` z `search: ""` w obu `next.config.ts`; `data/` w `.gitignore` i `.dockerignore`. ADR 007 (wolumen vs MinIO, kopia zapasowa wolumenu razem z bazą), `docs/architecture.md#integracje-zewnętrzne`. Weryfikacja: `pnpm docker:up`, upload w kontenerze admina, odczyt w kontenerze web, restart bez utraty plików.
-- [ ] 4. **Route Handler `/zdjecia/[plik]`** w web i adminie. Weryfikacja: curl (200 z `image/webp` i nagłówkiem cache, 404 dla braku, 400/404 dla złej nazwy), `next/image` `/_next/image?url=/zdjecia/...&w=640` zwraca mniejszy plik.
-- [ ] 5. **Admin UI:** sekcja „Zdjęcie” na stronie edycji przepisu (podgląd, wybór pliku, Zapisz / Usuń z potwierdzeniem, błędy przy polu, stan wysyłania), miniatura w tabeli przepisów. Weryfikacja: Playwright 1280 px (upload, podmiana, usunięcie, za duży plik, zły typ, archiwalny bez sekcji edycji), zrzuty.
-- [ ] 6. **Web UI:** zdjęcie nad faktami na ekranie przepisu (`next/image`, `priority`, `sizes="(max-width: 640px) 100vw, 640px"`), miniatury na liście wyboru przepisu; przepis bez zdjęcia bez zmian w układzie. Weryfikacja: Playwright 390 px (z i bez zdjęcia, brak przesunięć układu, konsola czysta), zrzuty.
-- [ ] 7. **Changesety** (`--minor @sano/admin --minor @sano/web`), lint, typecheck, format, `next build` obu aplikacji, `/review`, poprawki, commit, `/opisy`.
+- [x] 1. **Domena:** `Recipe.changeImage(key | undefined)` (tylko gdy `isEditable()`, inaczej `DomainError`); stałe `RECIPE_IMAGE_*` (maks. rozmiar wejścia, dozwolone typy, lista wariantów i ich szerokości). Weryfikacja: skrypt (szkic, opublikowany, odmowa na archiwalnym, usunięcie).
+      Zrobione (2026-12-04): `packages/domain/src/recipes/recipe-image.ts` (stałe `RECIPE_IMAGE_MAX_BYTES` 10 MB, `RECIPE_IMAGE_INPUT_TYPES` JPEG/PNG/WebP, `RECIPE_IMAGE_THUMB_SIZE` 192, `RECIPE_IMAGE_WIDTHS` 480/960/1600, `RECIPE_IMAGE_FULL_WIDTH`, `isRecipeImageInputType`), eksport w `index.ts`. `recipe.ts`: `imageUrl` przeniesione z `RecipeDetails` (pola formularza) do `RecipeProps`, więc formularz nie może go ustawić; `update()` zachowuje zdjęcie; `changeImage(url | undefined)` (tylko `isEditable()`, bez pełnych reguł `create`, bo zdjęcie nie zmienia treści); walidacja adresu (niepusty, przycięty, ≤ 500 znaków) w `create` i `changeImage`, `restore` bez walidacji. `save-recipe.ts`: `recipe.update(toDetails(input))` bez ręcznego przenoszenia zdjęcia. Sprawdzone: lint, typecheck, prettier; skrypt `/tmp/claude-1000/s/170976722103/scratchpad/step1-domain.mts` (uruchom z `packages/core`: `../db/node_modules/.bin/tsx <plik>`) 12/12: zmiana na szkicu i opublikowanym, usunięcie, zachowanie przy `update`/`publish`/`archive`, odmowa na archiwalnym, pusty i za długi adres odrzucone, `restore` bez walidacji.
+- [x] 2. **Adresy wariantów (bez migracji):** `recipeImageVariantSrc(url, szerokość)` i lista szerokości w `@sano/core/format`, walidacja nazwy pliku (`<cuid>-<hex>(_192x192|_480w|_960w)?.webp`) w jednym miejscu. Weryfikacja: skrypt (adresy wszystkich wariantów, odrzucenie `../`, obcego rozszerzenia i nieznanego rozmiaru).
+      Zrobione (2026-12-04): `packages/core/src/presentation/recipe-image.ts`, eksport w `@sano/core/format` (bez `server-only`, więc działa też w loaderze `next/image`). Nazwa bazowa `<uuid przepisu>-<16 znaków hex>`; pliki `<base>_192x192.webp`, `<base>_480w.webp`, `<base>_960w.webp`, `<base>.webp` (pełna 1600, jej adres jest w `imageUrl`). Funkcje: `recipeImageBaseName`, `recipeImageFileName(s)`, `recipeImageUrl`, `parseRecipeImageFileName` (ścisły regex, jedyna walidacja nazwy), `recipeImageBaseNameFromUrl`, `recipeImageVariantSrc`, `recipeImageSrcForWidth` (najmniejsza wersja ≥ szerokości, ponad 1600 → pełna); obcy adres zwracany bez zmian. **Ustalenie na krok 4:** use case nie importuje tych nazw (application → presentation tylko dla komunikatów, `packages/core/CLAUDE.md`); nazwy tworzy implementacja magazynu w infrastructure, a port zwraca gotowy `imageUrl` i usuwa po `imageUrl`. Sprawdzone: lint, typecheck, prettier; skrypt `/tmp/claude-1000/s/170976722103/scratchpad/step2-format.mts` (z `packages/core`: `../db/node_modules/.bin/tsx <plik>`) 27/27: adresy wszystkich wersji, dobór wersji do szerokości 390/750/960/1200/3840, poprawne nazwy przyjęte, odrzucone `../`, `.png`, `_1600w`, `_100w`, podwójne rozszerzenie, wielkie litery, przedrostek, krótki skrót, pusty napis.
+- [ ] 3. **Garage w Compose i konfiguracja:** usługi `garage` i `garage-init`, wolumeny `garage-meta` i `garage-data`, `garage.toml`, zmienne `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`/`S3_SECRET_KEY` osobno dla web (odczyt) i admina (zapis) w `.env.example` i compose; `pnpm db:up` z Garage; `serverActions.bodySizeLimit: "11mb"` tylko w adminie. ADR 008, `docs/architecture.md#integracje-zewnętrzne`, `docs/decisions/002` (nowe usługi). Weryfikacja: `pnpm db:up` dwa razy (init idempotentny), bucket istnieje, klucz web czyta, ale nie może zapisać (`PutObject` → AccessDenied).
+- [ ] 4. **Core:** port `RecipeImageStorage` (`put`, `get`, `removeAll(klucz)`), implementacja `S3RecipeImageStorage`, obróbka `sharp` w osobnym module ładowanym tylko przez fasadę admina. Use case'y admina: `SetRecipeImage` (walidacja typu i rozmiaru, warianty, zapis do S3, zapis przepisu z kontrolą wersji, usunięcie starych wariantów po udanym zapisie; przy błędzie zapisu przepisu usunięcie nowych), `RemoveRecipeImage`; usunięcie szkicu usuwa też zdjęcie. Odczyt wariantu w obu fasadach. Weryfikacja: skrypt na dev Garage (JPEG z obrotem EXIF i GPS → 4 warianty WebP bez metadanych, wymiary zgodne; za duży i zły typ odrzucone; podmiana usuwa stare; zły klucz odrzucony).
+- [ ] 5. **Route Handler `/zdjecia/[plik]`** w web i adminie. Weryfikacja: curl (200 `image/webp` z nagłówkiem cache dla każdego wariantu, 404 dla braku, 404 dla złej nazwy i nieznanego rozmiaru).
+- [ ] 6. **`@sano/ui`:** `RecipeImagePlaceholder` (SVG, wersja z napisem „Brak zdjęcia” i bez) i `RecipeImage` (`next/image` z loaderem wariantów, miniatura lub 4:3, grafika zastępcza przy braku adresu). Weryfikacja: strona `/komponenty` w adminie, zrzut.
+- [ ] 7. **Admin UI:** formularz „Zdjęcie” na stronie edycji (podgląd, wybór pliku, Zapisz / Usuń z potwierdzeniem, błędy przy polu, stan wysyłania), miniatura w tabeli przepisów. Weryfikacja: Playwright 1280 px (upload, podmiana, usunięcie, za duży plik, zły typ, archiwalny bez edycji), zrzuty.
+- [ ] 8. **Web UI:** zdjęcie lub „Brak zdjęcia” na ekranie przepisu (`priority`, `sizes="(max-width: 640px) 100vw, 640px"`), miniatury na liście wyboru przepisu i na karcie posiłku. Weryfikacja: Playwright 390 px (z i bez zdjęcia, w Network właściwy wariant, bez przesunięć układu, czysta konsola), zrzuty.
+- [ ] 9. **Docker end-to-end:** `pnpm docker:up`, upload w adminie, odczyt w web, restart kontenerów bez utraty plików, `sharp` działa w obrazie standalone admina, a web go nie potrzebuje.
+- [ ] 10. **Changesety** (`--minor @sano/admin`, `--minor @sano/web`), lint, typecheck, format, `next build` obu aplikacji, `/review`, poprawki, commit, `/opisy` (`docs/learning/konteksty/przepisy.md`, `konteksty/planowanie.md`, `decyzje.md`, `przekrojowe/interfejs.md`, `przekrojowe/wydania.md`).
 
 ## Pliki
 
 - `packages/domain/src/recipes/recipe.ts` (+ stałe, eksport w `index.ts`)
-- `packages/core/src/application/recipes/` (port, use case'y, rejestracja w module i fasadach), `packages/core/src/infrastructure/files/` (system plików + `sharp`), `packages/core/package.json` (`sharp`)
+- `packages/core/src/application/recipes/` (port, use case'y, rejestracja w module i fasadach), `packages/core/src/infrastructure/storage/` (S3, `sharp`), `packages/core/src/format` (adresy wariantów, walidacja nazwy), `packages/core/package.json` (`@aws-sdk/client-s3`, `sharp`)
+- `packages/ui` (`RecipeImage`, `RecipeImagePlaceholder`, eksporty)
 - `apps/admin/src/app/zdjecia/[plik]/route.ts`, `apps/web/src/app/zdjecia/[plik]/route.ts`
-- `apps/admin/src/features/recipes/` (nowa sekcja zdjęcia, akcje, tabela), `apps/web/src/features/recipes/recipe-details.tsx`, `apps/web/src/features/recipe-choice/recipe-choice.tsx`
-- `apps/*/next.config.ts`, `docker-compose.yml`, `Dockerfile`, `.env.example`, `.gitignore`, `.dockerignore`
-- `docs/decisions/007-recipe-images.md`, `docs/architecture.md`, `apps/admin/CLAUDE.md`, `apps/web/CLAUDE.md`
+- `apps/admin/src/features/recipes/` (formularz zdjęcia, akcje, `recipe-page.tsx`, `recipe-table.tsx`), `apps/admin/src/app/komponenty`
+- `apps/web/src/features/recipes/recipe-details.tsx`, `apps/web/src/features/recipe-choice/recipe-choice.tsx`, `apps/web/src/features/day-plan/meal-card.tsx`
+- `apps/admin/next.config.ts`, `docker-compose.yml`, `docker/garage/garage.toml` + skrypt `garage-init`, `Dockerfile`, `package.json` (`db:up`), `.env.example`
+- `docs/decisions/008-recipe-images.md`, `docs/decisions/002-docker-deployment.md`, `docs/architecture.md`, `apps/admin/CLAUDE.md`, `apps/web/CLAUDE.md`, `packages/core/CLAUDE.md`
 - `.changeset/*.md`, `tasks/todo.md`
 
 ## Ryzyka
 
-- **Plik i baza nie są w jednej transakcji.** Kolejność: zapis nowego pliku → zapis przepisu → usunięcie starego pliku. Przy awarii zostaje najwyżej osierocony plik, nigdy przepis wskazujący na brak pliku. Osierocone pliki: sprzątanie później (dług techniczny).
-- **`sharp` w obrazie standalone:** natywna biblioteka musi trafić do `.next/standalone`; sprawdzić w kontenerze, nie tylko w dev.
-- **Uprawnienia wolumenu:** nowy wolumen należy do roota, a aplikacja działa jako `app`; katalog musi istnieć w obrazie z właścicielem `app` przed montażem.
-- **Limit 11 MB na Server Action** w adminie dotyczy wszystkich akcji admina (globalny); admin jest tylko w VPN, więc ryzyko DoS akceptowalne.
-- **Kopia zapasowa:** od teraz dane są w dwóch miejscach (baza + wolumen). ADR 007 musi to opisać.
-- **HEIC z iPhone'a:** prebuilt `sharp` nie dekoduje HEIC. Przeglądarka na iOS zwykle wysyła JPEG przy wyborze z galerii; jeśli nie, komunikat „nieobsługiwany format”.
-- **Cache Components:** Route Handler czyta plik przy żądaniu, bez cache Next; strony z `imageUrl` już są dynamiczne (odczyt bazy).
+- **Garage nie jest w pełni zgodny z S3** (brak m.in. Object Lock i części polityk bucketów). Używamy tylko `PutObject`, `GetObject` i `DeleteObject(s)`, które Garage obsługuje. SDK AWS wymaga `forcePathStyle: true` i regionu z `garage.toml`.
+- **Inicjalizacja Garage** wymaga kroków przez CLI (`layout assign/apply`, `bucket create`, `key create/import`, `bucket allow`). Skrypt init musi być idempotentny i importować klucze z `.env`, a nie generować je przy każdym starcie.
+- **Plik i baza nie są w jednej transakcji.** Kolejność: nowe warianty → zapis przepisu → usunięcie starych. Przy awarii zostają najwyżej osierocone pliki, nigdy przepis bez pliku. Sprzątanie sierot później (dług techniczny). `pnpm db:seed` czyści bazę, ale nie bucket.
+- **`sharp` w obrazie standalone admina:** natywna biblioteka musi trafić do `.next/standalone`. Web nie może jej ciągnąć przez wspólny core, dlatego obróbka jest w module ładowanym tylko przez fasadę admina. Sprawdzić w kontenerze.
+- **Limit 11 MB na Server Action** w adminie jest globalny; admin jest tylko w VPN.
+- **Kopia zapasowa:** dane w dwóch miejscach (baza + bucket). ADR 008 musi to opisać.
+- **HEIC z iPhone'a:** gotowy `sharp` nie dekoduje HEIC. iOS przy wyborze z galerii zwykle wysyła JPEG; jeśli nie, komunikat „nieobsługiwany format”.
+- **Proxy przez Next:** każdy obraz idzie przez Route Handler. Przy `immutable` przeglądarka pobiera wariant raz; przy jednym użytkowniku w VPN obciążenie pomijalne.
 
 ## Weryfikacja
 
-Skrypty domeny i core w scratchpadzie, curl na Route Handlerach, Playwright 1280 px (admin) i 390 px (web) z zrzutami, `pnpm docker:up` z uploadem i restartem kontenerów, lint, typecheck, format, `next build`.
+Skrypty domeny i core w scratchpadzie (na dev MinIO), curl na Route Handlerach, Playwright 1280 px (admin) i 390 px (web) ze zrzutami, `pnpm docker:up` z uploadem i restartem, lint, typecheck, format, `next build`.
 
-## Pytania
+## Pytania (nowe, 2026-12-04)
 
-1. Przechowywanie: wolumen Dockera (P1, rekomendacja) czy od razu MinIO?
-2. Miniatury: lista wyboru przepisu w web i tabela w adminie (rekomendacja). Czy także karta posiłku w planie dnia?
-3. Limity: wejście do 10 MB, JPEG/PNG/WebP, zapis WebP do 1600 px (P2). Pasuje?
-4. Upload osobną sekcją na stronie edycji, po zapisie szkicu (P4), czy pole w głównym formularzu?
-5. Kolumna `imageUrl` z adresem `/zdjecia/<plik>` bez migracji (P5)?
-6. Brak zdjęcia: na listach neutralny kwadrat z ikoną (P6) czy wiersz bez miniatury?
+## Pytania z 2026-12-04 (odpowiedzi w „Odpowiedzi” wyżej)
+
+- N1. **Obraz MinIO:** przed krokiem 3 sprawdzę, czy jest utrzymywany obraz. Jeśli nie ma, co wybierasz: ostatni opublikowany obraz MinIO przypięty do wersji (rekomendacja na MVP w VPN) czy inny serwer S3 (Garage)?
+- N2. **Warianty:** `thumb` 192 px (kwadrat), `480`, `960`, `1600`, wszystkie generowane przy uploadzie. Pasuje?
+- N3. **Kolumna:** przy wariantach `imageUrl` nie jest już adresem, tylko kluczem zdjęcia. Rekomendacja: migracja zmieniająca nazwę na `imageKey`, a adresy buduje core. Alternatywa: klucz w `imageUrl` bez migracji (myląca nazwa). Którą wybierasz? (zmiana schematu wymaga Twojej zgody)
+- N4. **Ekran przepisu bez zdjęcia:** bez grafiki (rekomendacja: fakty zostają na górze) czy grafika zastępcza 4:3 jak na listach?
 
 ---
 

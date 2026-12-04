@@ -26,7 +26,7 @@ Użytkownik ocenił go jako „zbyt ogólny, bez DDD i Clean Code”.
    - `@sano/core/admin` → `getAdminCore()`: `catalog.{products, measureUnits}`, `recipes`, `recipeGroups`, `settings`.
      Obie biorą wspólne, leniwe repozytoria (połączenie z bazą dopiero przy pierwszym użyciu, nie podczas `next build`).
 5. **`@sano/core`** zostaje dla tego, co wspólne: błędy, stałe z domeny, typy DTO. `@sano/core/format` i `@sano/core/preview` bez zmian (kod bezpieczny dla klienta).
-6. **Granicę pilnuje ESLint**: web nie importuje `@sano/core/admin`, admin nie importuje `@sano/core/web`, żadna aplikacja nie importuje `@sano/db`. Reguły obejmują importy statyczne i typów, reeksporty (`no-restricted-imports`), ścieżki do źródeł `packages/core|db/` (wzorzec) i dynamiczne `import()` (`no-restricted-syntax`). Podścieżki pakietu blokuje też `exports` w `package.json`.
+6. **Granicę pilnuje ESLint**: web nie importuje `@sano/core/admin`, admin nie importuje `@sano/core/web`, żadna aplikacja nie importuje `@sano/db`. Reguły obejmują importy statyczne i typów, reeksporty (`no-restricted-imports`), ścieżki do źródeł `packages/core|db/` (wzorzec) i dynamiczne `import()` (`no-restricted-syntax`). Podścieżki pakietu blokuje też `exports` w `package.json`. Granice warstw i kontekstów wewnątrz `packages/core` i `packages/domain` pilnuje Sheriff (ADR 007).
 
 Domena, use case'y (klasy z `execute`), baza i zachowanie aplikacji bez zmian.
 

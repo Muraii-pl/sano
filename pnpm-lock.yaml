@@ -188,6 +188,9 @@ importers:
       '@changesets/cli':
         specifier: 3.1.0
         version: 3.1.0
+      '@sheriff-arch/sheriff-core':
+        specifier: 0.21.1
+        version: 0.21.1(typescript@5.9.3)
       prettier:
         specifier: 3.10.1
         version: 3.10.1
@@ -302,12 +305,21 @@ importers:
         specifier: ^4
         version: 4.6.7
     devDependencies:
+      '@sheriff-arch/eslint-plugin-sheriff':
+        specifier: 0.21.1
+        version: 0.21.1(@sheriff-arch/sheriff-core@0.21.1(typescript@5.9.3))(@typescript-eslint/utils@8.74.0(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))
       '@types/node':
         specifier: ^24
         version: 24.19.3
+      eslint:
+        specifier: ^9.39.5
+        version: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
       typescript:
         specifier: ^5
         version: 5.9.3
+      typescript-eslint:
+        specifier: ^8.74.0
+        version: 8.74.0(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
 
   packages/db:
     dependencies:
@@ -336,9 +348,18 @@ importers:
 
   packages/domain:
     devDependencies:
+      '@sheriff-arch/eslint-plugin-sheriff':
+        specifier: 0.21.1
+        version: 0.21.1(@sheriff-arch/sheriff-core@0.21.1(typescript@5.9.3))(@typescript-eslint/utils@8.74.0(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))
+      eslint:
+        specifier: ^9.39.5
+        version: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
       typescript:
         specifier: ^5
         version: 5.9.3
+      typescript-eslint:
+        specifier: ^8.74.0
+        version: 8.74.0(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
 
   packages/ui:
     devDependencies:
@@ -1156,6 +1177,19 @@ packages:
 
   '@rtsao/scc@1.1.0':
     resolution: {integrity: sha512-zt6OdqaDoOnJ1ZYsCYGt9YmWzDXl4vQdKTyJev62gFhRGKdx7mcT54V9KIjg+d2wi9EXsPvAPKe7i7WjfVWB8g==}
+
+  '@sheriff-arch/eslint-plugin-sheriff@0.21.1':
+    resolution: {integrity: sha512-s5ToJ7bf5oJLy74ojtGS63jJMU9nWFiw7KCTAO1e5Afjj32ZX3p69INBs0VD9kOqcd014h5rzbfkp6WcuTfOaA==}
+    peerDependencies:
+      '@sheriff-arch/sheriff-core': 0.21.1
+      '@typescript-eslint/utils': ^5.48.2 || ^6.0.0 || ^7.0.0 || ^8.0.0-alpha.20
+      eslint: ^8.0.0 || ^9.0.0 || ^10.0.0
+
+  '@sheriff-arch/sheriff-core@0.21.1':
+    resolution: {integrity: sha512-Ok9FN1OomQouYnP0u+/XgbxBWktAmLkn7kGUVSahZnxQ1paiS3/F/yY48AMmURoNVoFt29sdlfW8ezpzoKOmtA==}
+    hasBin: true
+    peerDependencies:
+      typescript: '>=4.8 <7'
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
@@ -3995,6 +4029,16 @@ snapshots:
       '@types/react': 19.3.2
 
   '@rtsao/scc@1.1.0': {}
+
+  '@sheriff-arch/eslint-plugin-sheriff@0.21.1(@sheriff-arch/sheriff-core@0.21.1(typescript@5.9.3))(@typescript-eslint/utils@8.74.0(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))':
+    dependencies:
+      '@sheriff-arch/sheriff-core': 0.21.1(typescript@5.9.3)
+      '@typescript-eslint/utils': 8.74.0(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
+      eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
+
+  '@sheriff-arch/sheriff-core@0.21.1(typescript@5.9.3)':
+    dependencies:
+      typescript: 5.9.3
 
   '@standard-schema/spec@1.1.0': {}
 

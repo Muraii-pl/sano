@@ -5,7 +5,7 @@ Wpisuj tylko to, co faktycznie obowiązuje.
 ## Styl kodu
 
 - TypeScript w trybie `strict` we wszystkich pakietach (wspólny `tsconfig.base.json`, w tym `noUncheckedIndexedAccess`).
-- Formatowanie: prettier (`.prettierrc.json` w roocie, z pluginem sortującym klasy Tailwinda), uruchamiany automatycznie przez hook Claude Code po każdej edycji. Lint: `eslint-config-next` w aplikacjach.
+- Formatowanie: prettier (`.prettierrc.json` w roocie, z pluginem sortującym klasy Tailwinda), uruchamiany automatycznie przez hook Claude Code po każdej edycji. Lint: `eslint-config-next` w aplikacjach i `packages/ui`, typescript-eslint w `packages/core` i `packages/domain`. Granice modułów: Sheriff (`sheriff.config.ts` w korzeniu) wewnątrz pakietów i `no-restricted-imports` między pakietami (ADR 007). Nowa zależność między modułami to wpis w `sheriff.config.ts` z komentarzem, nie wyłączenie reguły w kodzie.
 - DDD i Clean Code: zależności apps → core → domain (core → db). Reguły biznesowe tylko w `packages/domain`.
 
 ## Nazewnictwo

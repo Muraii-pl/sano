@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "3.1.0",
+    "@sheriff-arch/sheriff-core": "0.21.1",
     "prettier": "3.10.1",
     "prettier-plugin-tailwindcss": "0.8.1"
   }

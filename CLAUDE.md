@@ -50,7 +50,7 @@ Wszystkie z roota repo. Wymagają `.env`, którego wzór jest w `.env.example`.
 ## Zasady
 
 - MVP bez testów automatycznych. Weryfikuj ręcznie (skrypt w scratchpadzie, uruchomiona aplikacja). Testy dla `packages/domain` dojdą po MVP.
-- Architektura DDD i Clean Code: domena nie zależy od bazy ani frameworka, a aplikacje nie importują `@sano/db` bezpośrednio. Zależności idą w kierunku apps → core → domain (core → db). Aplikacja korzysta tylko ze swojej fasady (ESLint pilnuje granicy).
+- Architektura DDD i Clean Code: domena nie zależy od bazy ani frameworka, a aplikacje nie importują `@sano/db` bezpośrednio. Zależności idą w kierunku apps → core → domain (core → db). Aplikacja korzysta tylko ze swojej fasady. Granice pilnuje `pnpm lint`: między pakietami `no-restricted-imports`, a warstwy core i konteksty wewnątrz pakietów Sheriff (`sheriff.config.ts`, ADR 007).
 - Nie zmieniaj schematu bazy bez pytania. Każda zmiana schematu idzie przez nową migrację. Nie edytuj zastosowanych migracji.
 - Dostęp do bazy tylko po stronie serwera: Server Components, Server Actions i Route Handlers. Komponenty czytające bazę wołają `await connection()` i są w `<Suspense>`.
 - Gramatury trzymamy w gramach jako źródło prawdy. Miary domowe (sztuka, łyżeczka, szklanka) to tylko prezentacja, patrz docs/architecture.md#przeliczanie-porcji.
