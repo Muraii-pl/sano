@@ -1,0 +1,249 @@
+# Jak opowiedzieć o Sano na rozmowie
+
+Materiał do powtórki: wypowiedź na 2 minuty, historie w formacie STAR, pytania rekrutera z odpowiedziami i ćwiczenia z kodem. Odpowiedzi są krótkie, szczegóły są w plikach, do których odsyłają.
+
+## Wersja 2-minutowa
+
+> Sano to aplikacja do planowania posiłków, którą zbudowałem dla domu. Problem był prosty: kiedy pilnujesz kalorii, każdy przepis trzeba przeliczać na liczbę porcji, zamieniać łyżki na gramy i sumować dzień. Robiłem to w głowie albo w arkuszu.
+>
+> W Sano każdy domownik ma profil z celem kalorii i szablonem dnia, np. śniadanie 7–9 z grupy „Śniadania”, obiad 13–15, przekąska, kolacja. Na ekranie głównym widzi tydzień, wybiera dzień i do każdego posiłku wybiera przepis z grupy tego posiłku. Każdy posiłek w planie to jedna porcja, więc aplikacja od razu liczy makro dnia. W ciągu dnia oznaczam posiłki jako zjedzone albo pominięte, a podsumowanie pokazuje spożyte kalorie na tle celu i to, ile jeszcze zaplanowano. Kiedy gotuję dla kilku osób, na ekranie przepisu ustawiam liczbę porcji i dostaję gramy oraz miary domowe do odważenia.
+>
+> Druga część to panel do wprowadzania treści: produkty z makro na 100 g, przepisy ze składnikami i zamiennikami. Zadbałem o jakość danych. Gramy są jedynym źródłem prawdy, opublikowanego produktu nie da się edytować, a jeśli kalorie nie zgadzają się z makro, admin dostaje ostrzeżenie. Zamienniki są tylko podpowiedzią, więc plan zawsze ma jedną wartość kalorii.
+>
+> Świadomie odciąłem rzeczy, które nie dawały wartości dla domowników: logowanie (dostęp jest przez VPN), ogólną listę przepisów, losowanie posiłków. Inspirowałem się przepływem z aplikacji Respo, ale bez kopiowania wyglądu i treści. Każda aplikacja ma własną wersję i changelog po polsku, więc wiadomo, co działa na serwerze. Decyzje zapisuję w ADR-ach, a korekty po rozmowach z „właścicielem produktu” w pliku lekcji. Dalej są instalacja na telefonie z trybem offline i lista zakupów z planu.
+
+## Historie (STAR)
+
+### Historia 1: zmiana modelu grup przepisów
+
+- **Sytuacja:** przepisy miały trafiać do grup, z których użytkownik wybiera posiłek. Model grup był niejasny.
+- **Zadanie:** zaprojektować grupy w bazie i w panelu admina.
+- **Działanie:** założyłem grupy jak kategorie w menu: jedna na przepis, z ręczną kolejnością. Po zobaczeniu ekranu właściciel produktu wskazał, że grupa to też np. „Do 450 kcal”, więc przepis pasuje do kilku, a kolejność nie ma znaczenia. Przebudowałem model na etykiety (wiele na przepis, sortowanie po nazwie) i zapisałem regułę: przy niejasnym modelu najpierw poproś o przykład.
+- **Rezultat:** grupy działają jako etykiety, a później stały się podstawą szablonu posiłków. Koszt: cofnięta wersja i dodatkowa migracja. (lessons 2026-11-30, [decyzja 3](decyzje.md), [przepisy](konteksty/przepisy.md))
+
+### Historia 2: planowanie tygodnia zamiast dnia
+
+- **Sytuacja:** pierwsza część planu posiłków zakładała, że użytkownik widzi zawsze tylko dziś, a wybór dnia przyjdzie później.
+- **Zadanie:** dostarczyć plan dnia z profilem, szablonem i wyborem przepisu.
+- **Działanie:** w trakcie domykania użytkownik zwrócił uwagę, że referencja ma pasek tygodnia i że ludzie planują z wyprzedzeniem. Zmieniłem zakres przed zamknięciem zadania: tydzień pon–nd z kcal pod dniami, kalendarz z dowolną datą, edytowalne przeszłe dni. Przy okazji wyszły nowe przypadki: telefon trzyma sesję tygodniami, więc wybrany dzień wygasa następnego dnia, a „dziś” liczę w polskiej strefie czasu.
+- **Rezultat:** planowanie tygodnia jest ekranem głównym. Lekcja: nie upraszczać zakresu wbrew temu, co pokazuje referencja. (lessons 2026-12-02, ADR 005 pkt 4, [decyzja 2](decyzje.md), [planowanie](konteksty/planowanie.md))
+
+### Historia 3: makro i ostrzeżenia kcal na żywo
+
+- **Sytuacja:** w formularzu przepisu admin dodaje składniki i zamienniki. Zaproponowałem liczenie makro i ostrzeżeń po zapisie, bo było prostsze, i dostałem zgodę.
+- **Zadanie:** dać adminowi informację zwrotną o kaloriach przepisu i zamienników.
+- **Działanie:** przy testach okazało się, że po dodaniu składnika kalorie stoją w miejscu i to wygląda na błąd. Przeszedłem na liczenie na żywo, z tych samych reguł co reszta systemu, bez kopiowania logiki do formularza.
+- **Rezultat:** admin widzi makro na porcję i ostrzeżenia od razu. Lekcja: zgoda na skrót, którego użytkownik nie przetestował, nie jest prawdziwą decyzją. Przy wyborze „po zapisie” albo „na żywo” domyślnie „na żywo”. Tę samą zasadę zastosowałem później do ostrzeżenia kcal w formularzu produktu. (lessons 2026-11-30, [decyzja 8](decyzje.md), [katalog, UC-A3](konteksty/katalog.md#uc-a3-edycja-szkicu-produktu-i-kontrola-kcal))
+
+### Historia 4: osobne wersje web i admina
+
+- **Sytuacja:** dwie aplikacje wdrażane jako osobne obrazy, ale nie było wiadomo, która wersja działa na serwerze ani co się w niej zmieniło. Numer w `package.json` stał na `0.1.0` i nic go nie używało.
+- **Zadanie:** dać każdej aplikacji własną wersję i changelog zrozumiały dla użytkownika, widoczne w aplikacji i na serwerze.
+- **Działanie:** porównałem trzy podejścia: changelog z commitów, release-please, jedna wspólna wersja. Wybrałem Changesets: ręczny wpis po polsku przy zmianie widocznej dla użytkownika, wersje tylko dla aplikacji. Dodałem numer wersji w interfejsie i etykietę obrazu Dockera oraz zasady w konwencjach (ADR 006).
+- **Rezultat:** każda aplikacja startuje od `0.1.0` z wpisem „stan wyjściowy MVP”. Koszt: trzeba pamiętać o wpisie, a `release:status` tylko przypomina i ma znane luki. ([decyzja 11](decyzje.md), [wydania](przekrojowe/wydania.md))
+
+## Pytania produktowe
+
+1. **Kto jest użytkownikiem?**
+   Domownicy, którzy planują posiłki pod cel kalorii, każdy z własnym profilem. Druga rola to administrator treści, który wprowadza produkty i przepisy w panelu ([przegląd](przeglad.md#użytkownicy-i-role)).
+
+2. **Jaki problem rozwiązujesz?**
+   Ręczne przeliczanie przepisów na porcje, zamianę miar domowych na gramy i sumowanie kalorii dnia względem celu.
+
+3. **Czym to się różni od Respo albo innych aplikacji?**
+   Przepływ jest podobny, ale to prywatna aplikacja na własnej bazie przepisów. Inaczej rozwiązane: grupy jako etykiety, wybór tylko z grupy posiłku, zamienniki bez wyboru, kontrola jakości danych w katalogu. Nie kopiuję wyglądu ani treści.
+
+4. **Jak priorytetyzowałeś zakres MVP?**
+   Najpierw to, bez czego nie ma wartości: katalog z poprawnymi danymi, przepisy, przeliczanie porcji, plan dnia. Wycinałem to, co dla domowników w VPN nie daje wartości: logowanie, publiczny dostęp, losowanie, ogólną listę przepisów ([czego świadomie nie ma](decyzje.md#czego-świadomie-nie-ma)). Plan dnia podzieliłem na część A (plan i wybór) i B (zjedzony / pominięty, podsumowanie), obie działają.
+
+5. **Dlaczego bez logowania?**
+   Dostęp jest tylko przez VPN dla zaufanych osób. Koszt znam: każdy może wejść w cudzy profil. Logowanie jest warunkiem wyjścia poza dom ([decyzja 1](decyzje.md)).
+
+6. **Jak mierzyłbyś sukces?** (w repo nie ma metryk ani analityki; odpowiedź zaakceptowana 2026-12-02)
+   Odsetek dni tygodnia z zaplanowanymi wszystkimi posiłkami, odsetek posiłków oznaczonych jako zjedzone lub pominięte, liczba dni, w których spożyte kcal mieszczą się w np. ±10% celu, oraz liczba opublikowanych przepisów na grupę.
+
+7. **Jak dbasz o jakość danych?**
+   Gramy jako źródło prawdy, limity fizyczne na 100 g, ostrzeżenie o niespójnych kaloriach, zamrożenie opublikowanych produktów, słowniki zamiast wolnego tekstu, publikacja przepisu tylko gdy jest kompletny ([katalog](konteksty/katalog.md)).
+
+8. **Dlaczego zamienników nie da się wybrać?**
+   Plan ma mieć jedną wartość kalorii, a zamiennik ma dobraną gramaturę do podobnych kcal. Koszt: plan nie wie, że użyto zamiennika ([decyzja 5](decyzje.md)).
+
+9. **Co byś zrobił inaczej?**
+   Wcześniej pytałbym o przykłady przy niejasnym modelu (grupy) i nie upraszczałbym zakresu wbrew referencji (tydzień). Wcześniej zapytałbym też, do czego służą porcje: najpierw licznik porcji był przy każdym posiłku w planie i liczył makro dnia na N porcji, a użytkownik planuje tylko to, co sam zje. Skończyło się usunięciem porcji z planu i migracją, która przeliczyła zapisane dni ([decyzja 9](decyzje.md)). Pierwsze testy domeny dodałbym wcześniej, bo przeliczenia to najwrażliwsze miejsce.
+
+10. **Jak zbierałeś wymagania?**
+    Z referencji ekranów i przez pytania do właściciela produktu przed każdym zadaniem: propozycje z domyślną odpowiedzią, akceptacja, a korekty zapisuję jako reguły w pliku lekcji.
+
+11. **Jak dokumentujesz decyzje?**
+    ADR-y dla decyzji architektonicznych i produktowych, plik lekcji dla korekt użytkownika, opis modelu domeny w architekturze. Stała kolejność po każdej funkcji: zmiany (z changesetem, gdy zmiana jest widoczna dla użytkownika) → przegląd kodu → aktualizacja opisów w `docs/learning/` (`CLAUDE.md` Workflow pkt 7–9). Opisów nie aktualizuję przed przeglądem, bo poprawki z przeglądu zmieniają kod. Opisy porównuję z kodem i to, czego jeszcze nie ma, oznaczam jako planowane.
+
+12. **Co się dzieje, gdy admin zmieni przepis, który ktoś ma w planie?**
+    Plan wskazuje przepis, więc kcal w zapisanych dniach się zmienią, także „spożyte” w przeszłych dniach. Archiwalny przepis zostaje w planie, ale nie da się go wybrać na nowo. To świadomy kompromis na MVP ([decyzja 7](decyzje.md)).
+
+13. **Jakie widzisz ryzyka?**
+    Bezpieczeństwo zależy tylko od VPN, backup bazy ustalony, ale jeszcze niewdrożony, zmiany modelu mogą przeliczać historię, brak testów automatycznych, brak HTTPS blokuje instalację na telefonie ([przegląd, wdrożenie](przeglad.md#wdrożenie)).
+
+14. **Co dalej?**
+    PWA i tryb offline dla tygodnia, lista zakupów z planu, zdjęcia potraw. Dla admina masowa podmiana archiwalnych produktów ([kierunki rozwoju](otwarte-pytania.md#kierunki-rozwoju)).
+
+15. **Jak to by się skalowało na więcej użytkowników?**
+    Model profilu da się zamienić na konto. Przed wyjściem poza dom potrzebne są logowanie, HTTPS, backup i rozdzielenie ról. Panel admina jest osobną aplikacją, więc można go zabezpieczyć niezależnie.
+
+16. **Skąd wiadomo, jaka wersja aplikacji działa na serwerze i co się zmieniło?**
+    Każda aplikacja ma własny numer SemVer, widoczny w jej interfejsie i w etykiecie obrazu Dockera. Zmiany opisuję ręcznie po polsku w `CHANGELOG.md`, przez Changesets ([wydania](przekrojowe/wydania.md)).
+
+### Pytania, na które repo nie odpowiada
+
+Propozycje odpowiedzi zaakceptował właściciel produktu (2026-12-02), więc można ich używać na rozmowie.
+
+| Pytanie                                                       | Odpowiedź                                                                                                                                                                     |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Jaki jest model biznesowy?                                    | Brak, to projekt prywatny dla domu. Gdyby wyjść na rynek: subskrypcja dla osób na diecie albo narzędzie dla dietetyków, którzy przygotowują bazę przepisów dla podopiecznych. |
+| Kim jest „właściciel produktu” i kim administrator?           | W praktyce autor i domownicy. Repo mówi tylko o „użytkowniku” i „właścicielu produktu” w lekcjach.                                                                            |
+| Ile osób faktycznie używa aplikacji i ile jest przepisów?     | Kilka profili domowych. Seed ma jeden profil „Domowy” (cel 2000 kcal, 4 posiłki). Liczb z produkcji repo nie zna.                                                             |
+| Skąd pochodzą wartości odżywcze produktów?                    | Wpisywane ręcznie z etykiet albo tabel wartości odżywczych. Integracji zewnętrznych brak.                                                                                     |
+| Kto odpowiada za backup i jak często?                         | Codzienny zrzut bazy na osobny dysk. Zapisane w ADR 002 jako ustalone, jeszcze niewdrożone.                                                                                   |
+| Czy aplikacja ma wspierać diety specjalne (np. bezglutenowa)? | Dziś tylko przez zamienniki i grupy. Brak oznaczeń alergenów w modelu.                                                                                                        |
+| Co z prywatnością danych (plany jedzenia)?                    | Dane zostają na domowym serwerze, bez zewnętrznych usług. Przy kontach potrzebne będą zasady RODO.                                                                            |
+| Dlaczego Next.js i jeden stack?                               | ADR 001: jeden język i wspólne typy od bazy do UI, brak potrzeby osobnego API.                                                                                                |
+
+Metryki sukcesu: zob. pytanie 6.
+
+## Pytania techniczne
+
+### Architektura
+
+1. **Dlaczego DDD w tak małej aplikacji?**
+   Bo najważniejsza wartość aplikacji to reguły, a nie ekrany: przeliczanie porcji, cykle życia, „przepis tylko z grupy posiłku”, „zjedzony tylko dziś i wstecz”. Domena jest czystym TypeScriptem bez Next i Prisma (`packages/domain`), więc reguły są w jednym miejscu, działają w obu aplikacjach i w przeglądarce (`@sano/core/preview`), a testy po MVP nie będą potrzebowały bazy. Koszt (porty, mappery, fasady) jest umiarkowany, bo użyłem jawnych fabryk zamiast kontenera DI (ADR 004, „Rozważane alternatywy”).
+
+2. **Dlaczego Server Actions, a nie REST API?**
+   Jeden stack i jeden proces na aplikację, wspólne typy od bazy do UI, brak drugiej warstwy autoryzacji (ADR 001, ADR 004). Kosztem jest brak publicznego API dla przyszłej aplikacji natywnej. Wtedy Route Handlers wołałyby te same fasady.
+
+3. **Po co dwie fasady (`getWebCore`, `getAdminCore`)?**
+   Żeby granica między aplikacjami była w typach, a nie w dyscyplinie. `WebCore` nie ma `deleteProduct` ani `publishRecipe`, nie ładuje ich kodu, a próbę importu fasady admina zatrzymuje ESLint (ADR 004). Fasada web ma zapis tylko w planowaniu i profilach (ADR 005, [przegląd](przeglad.md#mapa-systemu)).
+
+4. **Po co `restore` obok `create`?**
+   `create` sprawdza pełne reguły zapisu. `restore` (odczyt z bazy) sprawdza tylko to, bez czego obiekt nie ma sensu. Zaostrzenie reguły albo ręczny wpis w bazie nie może więc wyłączyć listy w web, a pełne reguły zadziałają przy następnej edycji (`Product.restore`, `Recipe.restore`, `DayPlan.restore`).
+
+5. **Jakie błędy rozróżniasz i jak trafiają do UI?**
+   `ZodError` (pole), `ValidationError` (reguła domeny z polem), `ConflictError` (konflikt, opcjonalnie z polem), `DomainError` (komunikat ogólny), `NotFoundError` (not-found). Mapuje je `toFormError`. Każdy inny błąd jest awarią i trafia do error boundary ([przegląd](przeglad.md#błędy-i-walidacja)).
+
+6. **Co byś zmienił przy skalowaniu?**
+   - Logowanie i konta (profil może stać się kontem, ADR 005), bo dziś bezpieczeństwo to tylko VPN.
+   - Testy domeny i use case'ów z repozytoriami w pamięci (moduły biorą `Pick<Repositories>`).
+   - Unikalność nazw bez wielkości liter w bazie (indeks na `lower(name)`), a nie tylko w use case'ie.
+   - Snapshot makro w planie dnia, jeśli historia ma być niezmienna.
+   - Zapytania zbiorcze zamiast pętli `update` w transakcjach.
+   - Cache odczytu katalogu.
+   - Przy aplikacji natywnej: Route Handlers albo API nad tymi samymi fasadami.
+   - Kolejka zmian offline (planowane).
+
+### Reguły i przeliczenia
+
+7. **Jak działa przeliczanie porcji?**
+   `scaleRecipe` w `packages/domain/src/recipes/portion-calculator.ts`: mnożnik `porcje / porcje_bazowe`, gramy każdego składnika i zamiennika razy mnożnik, makro z wartości na 100 g, suma tylko ze składników i podział przez porcje. Gramy są źródłem prawdy, miara domowa to prezentacja. Przykład liczbowy w [przepisach](konteksty/przepisy.md#przeliczanie-porcji-i-makro).
+
+8. **Gdzie i dlaczego zaokrąglasz?**
+   Tylko w `@sano/core/format`, przy wyświetlaniu. Obliczenia idą na surowych liczbach, żeby suma się nie rozjeżdżała, a web i admin pokazywały to samo ([przepisy](konteksty/przepisy.md#gdzie-są-zaokrąglenia-i-dlaczego-tylko-w-sanocoreformat)).
+
+9. **Gdzie jest walidacja i dlaczego w domenie, a nie w formularzu?**
+   Na trzech poziomach: zod w use case'ie (kształt i zakres, błąd przy polu), domena przez `invariant` (niezmienniki), reguły zależne od bazy w use case'ie. Server Action to publiczny `POST`, więc walidacja w UI niczego nie gwarantuje. Przykład: reguła grupy posiłku jest w `DayPlan.chooseRecipe`, bo spreparowane żądanie ominęłoby listę na ekranie (`tasks/lessons.md`, sekcja UI).
+
+10. **Dlaczego opublikowanego produktu nie da się edytować, a przepis tak?**
+    Produkt jest współdzielony przez wiele przepisów i planów. Cicha zmiana makro zmieniłaby wszystko wstecz, więc poprawka to nowy produkt i archiwizacja starego. Przepis to treść, którą często się poprawia. Musi tylko pozostać pełny (`Recipe.create` → `assertPublishable`). Kompromis: edycja opublikowanego przepisu zmienia kcal zapisanych dni ([decyzje 6 i 7](decyzje.md)).
+
+11. **Jak działa podgląd makro na żywo w adminie, skoro domena ma być na serwerze?**
+    Domena jest czysta, więc może działać w przeglądarce. `@sano/core/preview` nie ma `server-only`, zamienia tekst z pól na liczby (`parseDecimal`) i woła `nutritionPerServing`, `checkSubstituteKcal` oraz `checkKcalConsistency` (`previewProductKcal`; limity zapisu sprawdza wspólne `isPlausiblePer100g`). Reguła jest jedna, bez kopii w aplikacji. Dane produktów dostarcza serwer w `RecipeFormDto`, próg ostrzeżenia produktu serwer przekazuje do formularza jako prop. Wynik mapuje na DTO to samo `toKcalCheckDto` co strona serwerowa.
+
+12. **Dlaczego składniki przepisu zapisujesz metodą „usuń i wstaw”?**
+    Nic poza przepisem nie wskazuje na id składników, a aktualizacja wiersz po wierszu złamałaby `@@unique([recipeId, productId])` przy zamianie produktów między wierszami. Miary produktu zapisuję odwrotnie, po id (`upsert`), bo wskazują na nie przepisy ([przepisy](konteksty/przepisy.md#zapis-przepisu-w-bazie)).
+
+### Planowanie
+
+13. **Dlaczego dzień planu nie jest w adresie?**
+    To decyzja użytkownika (ADR 005 pkt 4). Wybrany dzień jest w ciasteczku sesyjnym `data@dzieńWyboru`. `ResolveDay` uznaje go tylko w dniu wyboru, bo na telefonie ciasteczko sesyjne żyje tygodniami i aplikacja otwierałaby się na „wczoraj”. Żeby zmiana nie trafiła w inny dzień niż widoczny, formularze odsyłają `PlanContext`.
+
+14. **Kiedy powstaje plan dnia w bazie?**
+    Przy pierwszej zmianie, a nie przy odczycie. `GetDayPlan` zwraca podgląd z szablonu (`DayPlan.fromTemplate`, `saved: false`). Pierwszy `chooseRecipe` albo `changeState` (np. „Pomiń” w pustym dniu) zapisuje dzień z posiłkami. Jeśli szablon zmienił się od wyświetlenia, zmiana jest odrzucana, bo „posiłek 2” mógłby być już czymś innym.
+
+15. **Co się dzieje z zapisanymi dniami po zmianie szablonu albo usunięciu grupy?**
+    Nic się nie przepisuje. `MealSlot` ma kopię nazwy, pory i grupy. Usunięcie grupy zostawia w dniu `groupId = null` (`SetNull`), a taki posiłek nie przyjmie nowego przepisu. Usunięcia grupy używanej w szablonie blokuje `deleteIfUnused`.
+
+16. **Jak liczysz „dziś”?**
+    Port `Clock` z implementacją `zonedClock(APP_TIME_ZONE)` przez `Intl.DateTimeFormat.formatToParts`. Serwer w Dockerze ma UTC, a po północy czasu polskiego „dziś” z zegara serwera byłoby jeszcze wczoraj. Daty są tekstem RRRR-MM-DD, a arytmetyka idzie na północy UTC (`calendar.ts`), więc zmiana czasu nie przesuwa dni.
+
+17. **Dlaczego przyciski stanu wysyłają stan docelowy, a nie „przełącz”?**
+    Idempotencja. Dwuklik albo ponowienie po konflikcie daje ten sam wynik: przycisk „Zjedzony” wysyła `EATEN`, a gdy jest wciśnięty, `PLANNED` (`meal-state-buttons.tsx`). Do tego `from` (stan z ekranu) pozwala odróżnić ponowienie (stan w bazie = docelowy, przechodzi) od zmiany z nieaktualnej karty (stan w bazie inny, `ConflictError`). Reguły „zjedzony tylko z przepisem, dziś i wstecz” są w `DayPlan.changeMealState`, a UI tylko je odzwierciedla przez `canMarkEaten` z DTO, bez liczenia dat w kliencie.
+
+18. **Dlaczego w planie dnia nie ma już liczby porcji?**
+    Decyzja użytkownika z 2026-12-02: plan opisuje, co ja zjem, a gotowanie na kilka osób to osobna sprawa. Posiłek = 1 porcja (`MEAL_SERVINGS` w `summarizeDay`), a porcje zostały tylko na ekranie przepisu jako kalkulator „ile przygotować”. Zmiana szła przez wszystkie warstwy: domena, core (use case, DTO), migracja usuwająca kolumnę i UI. Koszt: zapisane dni z porcjami > 1 przeliczyły się na 1 porcję ([decyzja 9](decyzje.md)).
+
+### Współbieżność
+
+19. **Jak radzisz sobie z równoległą edycją?**
+    Optymistycznie. Agregat ma `version` (z `updatedAt`), a repozytorium robi `updateMany where { id, updatedAt: version }` i przy `count === 0` rzuca `ConflictError` z prośbą o odświeżenie. Produkt i zmiany statusu sprawdzają status, żeby równoległy zapis nie cofnął publikacji. Plan dnia ponawia konflikt raz (`changeDay`), bo jego zmiany są bezwzględne, a nie przyrostowe. Zmiana stanu posiłku dodatkowo odsyła stan z ekranu (`from`), żeby przełącznik z nieaktualnej karty nie cofnął cudzej zmiany ([przegląd](przeglad.md#współbieżność)).
+
+20. **Jak zapewniasz, że usunięcie grupy nie zostawi przepisu bez grupy przy dwóch równoległych usunięciach?**
+    `deleteIfUnused` blokuje wiersze przepisów tej grupy (`SELECT … FOR UPDATE`, w stałej kolejności, bez zakleszczeń), sprawdza sieroty i szablony, a potem usuwa. Wszystko w jednej transakcji (`prisma-recipe-group-repository.ts`).
+
+### Testy
+
+21. **Dlaczego bez testów?**
+    To świadoma decyzja MVP (ADR 001): priorytetem było szybkie sprawdzenie przepływu z użytkownikiem. Zamiast testów każdy krok przechodził weryfikację skryptami w scratchpadzie (np. skrypt domeny stanów posiłku: 33/33 przypadków, wynik zapisany w `tasks/todo.md`) i przez Playwright na 390 px. Domena jest czysta, więc pierwsze testy w Vitest (przykłady liczbowe przeliczeń) dojdą bez przebudowy. `docs/architecture.md` („Miejsca wrażliwe”) mówi wprost, że zmiany przeliczeń wymagają testów.
+
+### Wydania
+
+22. **Jak wersjonujesz aplikacje w monorepo i dlaczego nie jedną wspólną wersją?**
+    Każda aplikacja ma własny SemVer i `CHANGELOG.md`, bo są wdrażane jako osobne obrazy i zmieniają się niezależnie. Changesets: zmiana dostaje plik `.changeset/*.md` (aplikacja, poziom, zdanie po polsku), a `pnpm release:version` podbija wersje i dopisuje changelog. Pakiety `packages/*` są w `ignore`, bo nic nie idzie do npm. Odrzucone: git-cliff (wpisy techniczne, po angielsku) i release-please (wymaga GitHuba) ([wydania](przekrojowe/wydania.md)).
+
+23. **Skąd aplikacja zna swoją wersję w runtime i dlaczego nie czyta `package.json` przy każdym żądaniu?**
+    `next.config.ts` czyta `version` z własnego `package.json` i ustawia `env: { APP_VERSION }`. Next podstawia tę wartość w kodzie przy `next build`, więc w runtime nie ma odczytu pliku, a w obrazie standalone nie trzeba go kopiować. Skutek: wersja jest „zamrożona” w buildzie, a w `pnpm dev` po `release:version` trzeba zrestartować serwer.
+
+24. **Po co sprawdzanie `APP_VERSION` w Dockerfile, skoro aplikacja i tak zna wersję?**
+    Aplikacja bierze wersję z `package.json`, a etykieta obrazu z argumentu builda, czyli dwa niezależne źródła. Sprawdzenie (`RUN test …` po `next build`) gwarantuje, że etykieta nie kłamie. `unknown` (zwykły `docker compose build`) przechodzi, więc nie wymuszam skryptu. Sprawdzenie jest po `next build`, żeby zmiana argumentu nie unieważniała cache najdroższego kroku.
+
+25. **Jakie są słabości tego procesu wydań?**
+    Wymaga dyscypliny: o changesecie łatwo zapomnieć. `release:status` to przypomnienie: nie widzi nowych plików przed `git add`, zmian tylko w `packages/*` ani zmian już zacommitowanych. Changeset tylko z pakietem po cichu niczego nie wydaje, a aplikacja z pakietem w jednym pliku daje błąd. Wersję `unknown` w etykiecie daje obejście skryptu. Changelog ma angielskie nagłówki i skrót commita. Złagodzenie: `changeset add --minor @sano/web -m …` odrzuca nazwy pakietów.
+
+### Interfejs
+
+26. **Dlaczego własny `Select`, skoro jest natywny `<select>`?**
+    Natywna lista wygląda inaczej w każdej przeglądarce i nie da się jej ostylować pod motyw. Własna lista trzyma wzorzec WAI-ARIA select-only combobox (`use-listbox.ts`), klawiaturę jak w natywnej i ukryty `<input name>`, więc współpracuje z Server Actions przez `FormData`. Koszt: ok. 1700 linii w `packages/ui/src/select/`, własna obsługa IME, `aria-live` i fokusu zamiast darmowych zachowań przeglądarki, bez testów automatycznych ([interfejs](przekrojowe/interfejs.md)).
+
+27. **Jak własna lista trafia do `FormData` i co z wartościami spoza opcji?**
+    Przez ukryty `<input name>`. `Select` nie wysyła wartości spoza `options`, `MultiSelect` wysyła tylko wartości z `options`, w ich kolejności. Wymagane pole waliduje się przy wysyłce przed Reactem (`use-required.ts`), a wynik i tak sprawdza Server Action. Ukryty input nie emituje `change`, więc filtry w adminie wysyłają się dopiero przyciskiem. Pułapka przy polach powtarzanych w wierszach: wartość spoza opcji nie jest wysyłana, więc parowanie `getAll` po indeksie się rozjeżdża. Rozwiązanie w `product-form.tsx`: własny ukryty `<input name="measureUnitId">` w każdym wierszu, z `""` dla wartości spoza listy.
+
+28. **Czym `Combobox` różni się od `Select` i jak szuka?**
+    `Select` to „select-only combobox” (fokus na `<div role="combobox">`, nic się nie wpisuje), `Combobox` to pole tekstowe z `aria-autocomplete="list"`. Wpisany tekst zawęża listę po fragmencie `searchText ?? label`, znormalizowanym bez wielkości liter i polskich znaków (`normalize.ts`; `ł` osobno, bo NFD go nie rozkłada). Używamy go do wyboru produktu w składniku, gdzie pozycji jest dużo. Wspólna logika listy jest w `useListbox` w trybie `editable`.
+
+29. **Jak `Combobox` radzi sobie z czytnikiem ekranu, IME i wyjściem z pola?**
+    Id pozycji wynika z wartości (`optionKey`), nie z indeksu, więc po zawężeniu listy `aria-activedescendant` wskazuje właściwą pozycję. Liczbę wyników ogłasza `aria-live` („3 wyniki”, polska odmiana w `resultsLabel`), brak wyników to `role="presentation"`. Podczas kompozycji IME klawisze są ignorowane. Tab zatwierdza podświetlenie, Escape i wyjście bez podświetlenia wracają do nazwy wybranej pozycji, a pusty tekst (Enter albo wyjście) czyści wybór. Czytników (NVDA, VoiceOver) nie sprawdzano, tylko drzewo dostępności Playwright.
+
+## Ćwiczenia do nauki
+
+### Przepisy i katalog
+
+1. Otwórz `packages/domain/src/recipes/portion-calculator.ts` i policz ręcznie „Owsiankę bananową” z seeda dla 2 porcji. Podaj gramy, ilość miar i kcal na porcję. Potem sprawdź na `/przepisy/<id>?porcje=2`, czy liczby się zgadzają po zaokrągleniu.
+2. Otwórz `packages/domain/src/recipes/recipe-products.ts#checkRecipeProducts` i wyjaśnij, dlaczego zarchiwizowany produkt może zostać jako składnik przy edycji, ale nie może trafić jako zamiennik pod inny składnik. Podaj komunikat dla tego drugiego przypadku.
+3. Prześledź usunięcie grupy „Do 450 kcal” po seedzie. Które przepisy i który profil zablokują usunięcie i jaki dokładnie komunikat zobaczy admin? (`DeleteRecipeGroup`, `deleteIfUnused`.)
+4. Zamień w ustawieniach próg zamienników na 9% i otwórz „Jajecznicę ze szpinakiem i pomidorem” w adminie. Przewidź treść ostrzeżenia przy chlebie bezglutenowym, zanim je zobaczysz ([przepisy](konteksty/przepisy.md#ostrzeżenie-kcal-zamiennika-nie-blokuje-zapisu)).
+5. Otwórz `apps/web/src/features/recipes/servings-stepper.tsx`. Kiedy widać „Zalecana liczba porcji: N”, czy znika po kliknięciu „−” i dlaczego zastąpiła „Przepis bazowo”? Sprawdź na przepisie z `baseServings` > 1.
+6. Otwórz `apps/admin/src/features/products/product-form.tsx` (wiersz miary) i `apps/admin/src/features/products/actions.ts` (`formData.getAll("measureUnitId")`). Przewidź, co się stanie z parowaniem miar, gdyby ukryty input zastąpić atrybutem `name` na `Select`, a miara w drugim wierszu została usunięta ze słownika. Sprawdź, jaką wartość wyśle wiersz teraz i jaki komunikat zobaczy admin.
+
+### Planowanie
+
+7. Prześledź, co się stanie, gdy w dwóch kartach naraz klikniesz „Pomiń” przy różnych posiłkach w tym samym niezapisanym dniu. Wskaż w `packages/core/src/application/meal-planning/day-plan.ts#changeDay` i `prisma-day-plan-repository.ts#save`, który zapis wygra, dlaczego użytkownik nie zobaczy błędu i czy oba posiłki będą pominięte. Potem ten sam scenariusz, ale karta A kliknie „Zjedzony”, a karta B (nieodświeżona) „Pomiń” przy **tym samym** posiłku: jaki komunikat zobaczy B i ile razy `changeDay` wywoła funkcję zmiany?
+8. Wyjaśnij na podstawie `ResolveDay` i `selectDayAction`, co zobaczy użytkownik, który wieczorem wybrał piątek, a otworzył aplikację rano następnego dnia. Dlaczego „dziś” usuwa ciasteczko zamiast je zapisać?
+9. W `packages/domain/src/meal-planning/kcal-goal.ts` wyjaśnij, dlaczego dla 1999,5 kcal przy celu 2000 status to `MET`, a dla 2000,5 to `OVER`. Jak wiąże się to z `formatKcal`?
+10. Otwórz `DayPlan.restore` i `DayPlan.create` w `packages/domain/src/meal-planning/day-plan.ts`. Odpowiedz: co zobaczy użytkownik i co trafi do bazy, gdy w zapisanym dniu jakiś posiłek ma w bazie `state = EATEN` i `recipeId = null`, a użytkownik kliknie „Pomiń” przy innym posiłku? Czy w obecnym kodzie da się dojść do takiego stanu bez ręcznego wpisu w bazie? (Wskazówka: kto może usunąć przepis i jakiego statusu, `onDelete: SetNull` na `MealSlot.recipeId`.)
+11. Otwórz `apps/web/src/features/day-plan/meal-state-buttons.tsx`. Wyjaśnij, dlaczego zablokowany „Zjedzony” ma `aria-disabled` i `onClick` z `preventDefault`, a nie `disabled`, i co się stanie, gdy ktoś wyśle ten formularz z wyłączonym JS w przyszłym dniu (który komunikat, z której warstwy).
+
+### Wydania
+
+12. Otwórz `.changeset/config.json` i `Dockerfile` (etap `build`). Wyjaśnij: (a) co się stanie, gdy dodasz `.changeset/<nazwa>.md` z `"@sano/core": minor` i `"@sano/web": patch` naraz, (b) dlaczego `RUN test "${APP_VERSION}" = …` stoi po `pnpm --filter … build`, a nie przed, (c) jaką wersję pokaże `/profil` i jaką etykietę będzie miał obraz po zwykłym `docker compose up --build`.
+
+### Interfejs
+
+13. Otwórz `packages/ui/src/select/multi-select.tsx` i `apps/admin/src/features/ui-showcase/select-showcase.tsx`. Przewidź, co trafi do `FormData` (`getAll`), gdy `defaultValue` zawiera wartość nieobecną w `options`, a potem sprawdź na `/komponenty` w sekcji „Przypadki brzegowe”. Dlaczego ukryty input nie wystarcza do auto-wysyłki filtra?
+14. Otwórz `packages/ui/src/select/use-required.ts` i sekcję „Pole wymagane” na `/komponenty`. Wyjaśnij, dlaczego nasłuch walidujący jest w fazie capture, a `stopPropagation` w zwykłym nasłuchu (i czemu nie w capture), jak to zatrzymuje `submitWithoutReset` i `<form action>` oraz co się stanie przy wysyłce przed hydratacją. Potem w `apps/admin/src/features/recipes/recipe-form.tsx` i `recipe-input.ts` ustal, skąd pochodzi komunikat „Wybierz co najmniej jedną grupę”, który admin widzi z JS i bez JS.
+15. Otwórz `packages/ui/src/select/combobox.tsx` i `normalize.ts`. Przewidź, co zobaczy użytkownik, który w polu produktu z wybranym „Jogurtem naturalnym” zaznaczy tekst, skasuje go i kliknie poza pole; co, gdy wpisze „xyz” i naciśnie Enter; co, gdy wpisze „nat” i naciśnie Tab. Potem sprawdź na `/komponenty`, w sekcji „Lista z wyszukiwaniem (Combobox)”, i wyjaśnij rolę `searchText` w `ingredients-editor.tsx`.

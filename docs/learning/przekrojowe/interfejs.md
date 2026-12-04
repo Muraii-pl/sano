@@ -1,0 +1,123 @@
+# Interfejs: wygląd, listy wyboru i dostępność
+
+Wspólny pakiet `packages/ui` (`@sano/ui`), używany przez web i admina. Nie ma w nim logiki biznesowej ani dostępu do danych.
+
+## Po co
+
+Web (telefon, kuchnia) i admin (biurko) mają jeden wygląd, zdefiniowany w jednym miejscu. Własny motyw, bo nie kopiujemy wyglądu Respo i chcieliśmy uniknąć typowego wyglądu „generowanego UI”. Własne listy wyboru, bo natywny `<select>` wygląda inaczej w każdej przeglądarce i nie da się go ostylować pod motyw.
+
+## Motyw „Zeszyt w kratkę” (ADR 003)
+
+- Kierunek: kuchenny zeszyt z przepisami. Tylko jasny motyw (`color-scheme: light`).
+- Kolory: tylko tokeny z `packages/ui/src/theme.css` (`paper`, `sheet`, `graphite`, `muted`, `ink`, `ink-strong`, `ink-soft`, `margin`, `grid`, `line`). Domyślna paleta Tailwinda jest wyłączona, więc kolor spoza palety po cichu nie zadziała. Kontrast tekstu na papierze policzony skryptem (WCAG AA, ≥ 4,5:1); czerwień marginesu zmieniona z `#D64545` na `#C23A3A`, bo miała 4,26:1.
+- Fonty: Bricolage Grotesque (nagłówki) i Atkinson Hyperlegible Next (treść i liczby, projektowany pod czytelność), z `latin-ext`, hostowane lokalnie przez `next/font`.
+- Jeden mocny element: czerwona linia marginesu (`MarginList`), tylko tam, gdzie kolejność jest treścią, czyli w krokach przepisu. W planie dnia jej nie ma, bo posiłek rozpoznaje się po nazwie i porze (lessons 2026-12-02). Kratka (`notebook-grid`) tylko w nagłówkach. Bez cieni i gradientów, wiersze oddzielone liniami zamiast kart.
+- Admin: ten sam motyw, gęstszy (szersza strona, mniejsze odstępy, tabele).
+- `globals.css` w aplikacjach ma 3 linie (Tailwind, theme, `@source` na `packages/ui/src`).
+
+## Mobile-first i komponenty
+
+- Web: kolumna `max-w-md`, dolny pasek zakładek z marginesem `safe-area-inset-bottom` (`apps/web/src/app/layout.tsx`), cele dotyku ≥ 44 px (`Button` `md` / `icon` / `fill`; `fill` dzieli wiersz po równo, żeby „Zmień / Pomiń / Zjedzony” z ikonami zmieściły się w 390 px), pasek tygodnia z komórkami ≥ 44 px przy 360 px.
+- Wejścia pakietu: `@sano/ui/theme.css`, `@sano/ui/fonts`, `@sano/ui` (komponenty bez stanu, działają w Server Components: `NotebookHeader`, `MarginList`, `Button`, `SkipLink`, `TextField`, ikony), `@sano/ui/form-hooks` i `@sano/ui/select` (oba `"use client"`, bo mają stan).
+- `normalize.ts` (`@sano/ui/select`) to zwykły moduł bez `"use client"`, więc da się go wołać z serwera; główne `@sano/ui` zostaje bez stanu.
+- `pnpm lint` obejmuje `packages/ui` (`packages/ui/eslint.config.mjs`). Refy tworzy komponent i podaje do `useListbox`, który ich nie zwraca (reguła `react-hooks/refs`).
+- Formularze z `useActionState` wysyłają się przez `onSubmit={submitWithoutReset(formAction)}`, bo React 19 resetuje formularz po akcji z `<form action>`, a kontrolowana lista wracałaby wizualnie do wartości z pierwszego renderu (lessons 2026-11-30).
+
+## Listy wyboru: `Select`, `MultiSelect`, `Combobox`
+
+Własne listy z `packages/ui/src/select/` (ok. 1700 linii). Natywnego `<select>` ani checkboxów w formularzach już nie ma.
+
+| Komponent     | Do czego                                       | Gdzie używany                                                                                                              |
+| ------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `Select`      | Jedna pozycja z krótkiej listy                 | Web: pora i grupa posiłku w profilu (`size="lg"`). Admin: miara w produkcie i składniku, filtry list przepisów i produktów |
+| `MultiSelect` | Wiele pozycji                                  | Admin: grupy przepisu                                                                                                      |
+| `Combobox`    | Jedna pozycja z długiej listy, z wyszukiwaniem | Admin: produkt w składniku i zamienniku przepisu                                                                           |
+
+### UC-A12. Podgląd list wyboru (strona robocza `/komponenty`)
+
+- Aktor: deweloper lub admin. Cel: obejrzeć i sprawdzić ręcznie komponenty list w różnych przypadkach, bez danych z bazy.
+- Warunek wstępny: znajomość adresu `/komponenty`. Link w `admin-nav.tsx` nie istnieje. Strona zostaje w adminie do czasu przejścia na Storybook jako osobną aplikację (planowane).
+- Scenariusz:
+  1. Wejście na `/komponenty` (Server Component, bez bazy i bez `connection()`).
+  2. Strona renderuje `SelectShowcase` (`"use client"`) z sekcjami „Kontrolowane”, „W formularzu (FormData)”, „Błąd i blokada”, „Przypadki brzegowe”, „Pole wymagane”, „W kontenerze z overflow”, „Na dole strony”, „Lista z wyszukiwaniem (Combobox)”.
+  3. Użytkownik otwiera listę myszą lub klawiaturą i wybiera pozycję.
+  4. W sekcji „W formularzu (FormData)” wysyła formularz i widzi, jakie pary nazwa–wartość trafiły do `FormData`. W sekcji „Lista z wyszukiwaniem (Combobox)” wpisuje fragment nazwy produktu, wysyła formularz (akcja pokazuje `getAll("product")`) i przyciskiem „Ustaw z zewnątrz: Banan” zmienia wartość pola kontrolowanego z kodu.
+- Wynik: brak zmiany stanu, brak zapisu do bazy.
+- Gdzie: `apps/admin/src/app/komponenty/page.tsx` → `apps/admin/src/features/ui-showcase/select-showcase.tsx` → `packages/ui/src/select.ts` (wejście `@sano/ui/select`) → `select/select.tsx`, `select/multi-select.tsx`, `select/combobox.tsx`, `select/normalize.ts`, `select/parts.tsx`, `select/use-listbox.ts`, `select/use-required.ts`. Domena i core nie biorą udziału.
+
+### Zachowanie `Select` i `MultiSelect`
+
+- Wzorzec WAI-ARIA „select-only combobox”: fokus zostaje na polu (`role="combobox"`), aktywną pozycję wskazuje `aria-activedescendant` (`use-listbox.ts#useListbox`).
+- Klawiatura: strzałki, Home/End, PageUp/PageDown, Enter/Spacja, Escape, Tab, wpisywanie pierwszych liter. Pozycje `disabled` są pomijane. Lista otwiera się w górę, gdy brakuje miejsca poniżej.
+- Lista w top layer: `<ul popover="manual">` pokazywany przez `showPopover()` w `useLayoutEffect`, `position: fixed` liczone z prostokąta pola (`popupStyle`), więc kontener z `overflow` ani `z-index` jej nie przycina. `maxHeight` to najwyżej 288 px, ale nie więcej niż wolne miejsce po wybranej stronie (nie mniej niż 120 px); wysokość okna to `document.documentElement.clientHeight`, a nie `innerHeight` (przybliżenie i klawiatura ekranowa zmieniają tylko visual viewport).
+- Lista podąża za polem przy przewijaniu strony i kontenerów, `resize` i zdarzeniach `visualViewport` (najwyżej raz na klatkę) i zamyka się, gdy pole znika z widoku (`isHidden`: poza oknem albo poza przewijanym przodkiem), jak natywny `<select>` w Chrome. Sprzątanie efektu robi `hidePopover()` i zamyka listę także wtedy, gdy Next ukrywa stronę przez `<Activity>` (nawigacja wstecz). Bez Popover API zostaje `fixed` z `z-index`.
+- Formularze: wartość idzie przez ukryty `<input name>`. W `Select` trafia tylko wartość obecna w `options` (wartość spoza opcji nie jest wysyłana, jak w natywnym `<select>`). `MultiSelect` wysyła jeden input na wartość (odczyt przez `formData.getAll`), tylko z opcji, w kolejności `options`, bez powtórzeń. Pułapka przy polach powtarzanych w wierszach: parowanie `getAll` po indeksie się rozjeżdża, gdy któryś wiersz nic nie wyśle. Rozwiązanie w formularzu produktu: własny ukryty input w każdym wierszu ([katalog, UC-A2](../konteksty/katalog.md#uc-a2-utworzenie-produktu)).
+- Tryb kontrolowany (`value` + `onValueChange`) albo niekontrolowany (`defaultValue`), wybierany przy pierwszym renderze (`use-controllable.ts#useControllable`). `form.reset()` przywraca wartość domyślną (`useFormReset`). Ukryty input nie emituje `change`, więc kod reagujący na zmianę ma brać wartość z `onValueChange`, a nie z `form.requestSubmit()`.
+- `MultiSelect` ogłasza przełączenia czytnikowi ekranu przez region `aria-live="polite"`. Pusta lista pokazuje „Brak pozycji”.
+- `size="lg"` (44 px) używa profil w `apps/web`.
+
+### Pole wymagane (`required`)
+
+Formularze mają `noValidate`, a ukryty `<input>` nie podlega walidacji przeglądarki, więc pole samo pilnuje wysyłki (`use-required.ts#useRequired`):
+
+- Nasłuch `submit` w fazie capture na formularzu: puste pole robi `preventDefault` i renderuje komunikat przez `flushSync` (pole dostaje `aria-invalid`, `aria-describedby` i `data-required-missing`).
+- Zwykły nasłuch robi `stopPropagation` (zatrzymuje `onSubmit` i `<form action>` Reacta, które działają na korzeniu) i daje fokus pierwszemu polu z `data-required-missing`, czyli pierwszemu pustemu w kolejności dokumentu. Kolejność ustalają fazy zdarzenia, nie timer (lessons, sekcja UI).
+- Komunikat ma `role="alert"`. Działa jak CSS `:user-invalid`: po pierwszej próbie wraca od razu, gdy pole znów opróżnić; znika po wyborze i `form.reset()`. Zablokowane pole nie jest sprawdzane.
+- Wysyłka przed hydratacją idzie bez tej kontroli, a walidacja w Server Action zostaje źródłem prawdy.
+
+| Obiekt / pole                                               | Reguła                        | Komunikat (przykład)                                                                                          | Typ                                                                | Miejsce w kodzie                         |
+| ----------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------- |
+| Pole listy `required` (`Select`, `MultiSelect`, `Combobox`) | wartość wybrana przed wysyłką | domyślnie „Wybierz pozycję” (bez kropki); własne: „Wybierz co najmniej jedną grupę”, „Wybierz produkt” (demo) | blokada w przeglądarce (z JS po hydratacji); serwer i tak waliduje | `packages/ui/src/select/use-required.ts` |
+
+### Zachowanie `Combobox`
+
+`Combobox` (`select/combobox.tsx`, WAI-ARIA „combobox with list autocomplete”): fokus jest w polu tekstowym (`<input role="combobox" aria-autocomplete="list">`), `useListbox` pracuje w trybie `editable`.
+
+- **Filtrowanie:** wpisany tekst zawęża listę po fragmencie `searchText ?? label`, bez wielkości liter i polskich znaków (`normalize.ts#normalizeForSearch`: „lo” znajdzie „Łosoś”; `ł` osobno, bo NFD go nie rozkłada). Znormalizowane teksty opcji liczą się raz na listę opcji (`useMemo`). `searchText` (`types.ts`) pozwala szukać po samej nazwie, gdy etykieta ma dopiski.
+- **Brak wyników:** lista pokazuje `<li role="presentation">` z tekstem „Brak pasujących pozycji” (`noResultsText`), a nie pozycję do wyboru. Region `aria-live="polite"` ogłasza „1 wynik”, „3 wyniki”, „5 wyników” (`normalize.ts#resultsLabel`, polska odmiana) albo brak wyników, tylko gdy lista jest otwarta i użytkownik pisał.
+- **Id pozycji:** z wartości, a nie z indeksu (`optionKey`, znaki spoza `A-Za-z0-9_-` zamieniane na `_`), żeby po zawężeniu listy ten sam id nie wskazywał innej pozycji i czytnik ogłosił zmianę `aria-activedescendant`.
+- **Klawiatura:** strzałki wybierają pozycję (przy zamkniętej liście otwierają ją), Enter zatwierdza podświetloną pozycję. Znaki, Spacja, Home i End należą do pola. Tab zatwierdza podświetloną pozycję i przechodzi dalej (jak w `Select`). Escape zamyka listę i przywraca nazwę wybranej pozycji (`stopPropagation`, żeby nie zamknął okna dialogowego wokół pola). Podczas kompozycji IME (`isComposing`) klawisze są ignorowane, bo Enter zatwierdza wtedy tekst, a nie wybór.
+- **Pusty tekst:** nic nie jest podświetlone. Enter przy otwartej liście bez podświetlenia nie wysyła formularza, tylko kończy edycję (`commitQuery`). Jeśli tekst jest pusty, a wybór niepusty, wybór jest czyszczony (`onValueChange("")`), także przy wyjściu z pola; każdy inny wpisany tekst bez wyboru wraca do nazwy wybranej pozycji.
+- **Mysz:** klik w pole zaznacza tekst (wpisywanie zastępuje nazwę, nie dopisuje do niej) i otwiera listę na wybranej pozycji (`openAtSelected`). Szewron (tylko dla myszy, `aria-hidden`) przełącza listę bez zabierania fokusu.
+- **Zmiana `value` z zewnątrz w trakcie pisania** (np. reset wiersza): pole porzuca wpisany tekst i pokazuje nazwę nowej wartości (`shownValue` porównywane z `current` w trakcie renderu).
+- **Formularz:** `required`/`requiredMessage` (domyślnie „Wybierz pozycję”) przez ten sam `useRequired` co `Select`; `name` wysyła ukryty input tylko dla wybranej pozycji z `options`. `form.reset()` czyści wpisany tekst i wraca do `defaultValue`.
+- **Znane ograniczenie** (JSDoc w `combobox.tsx`): przed użyciem w `apps/web` trzeba sprawdzić klawiaturę ekranową iOS (lista liczy miejsce z layout viewport), rozmiar tekstu pola (`text-base`, inaczej iOS przybliża stronę) i cel dotyku szewronu (< 44 px). Dlatego w web na razie tylko `Select`.
+- `use-listbox.ts` ma dla `Combobox` opcje `editable` i `optionKey` oraz metody `openAtSelected`, `openAt`, `highlight`.
+
+## Filtry list w adminie
+
+Dotyczy list przepisów (`/`, [przepisy, UC-A7](../konteksty/przepisy.md#uc-a7-przegląd-przepisów)) i produktów (`/produkty`, [katalog, UC-A1](../konteksty/katalog.md#uc-a1-przegląd-i-filtrowanie-produktów)).
+
+- Pole „Szukaj” i listy `Select` (`name="status"`, przy przepisach też `name="grupa"`, opcja pusta „Wszystkie”, `defaultValue` z adresu, opcje statusu `STATUS_SELECT_OPTIONS` z `features/status/status.ts`) to formularz GET (`next/form`).
+- Wysyłka tylko przyciskiem „Filtruj”, zmiana listy niczego nie wysyła (decyzja użytkownika 2026-12-03). Dzięki temu nie ma problemu z ukrytym inputem, który nie emituje `change`.
+- `key` z wartością (np. `key={"s-"+status}`) odtwarza pole po nawigacji (np. „Wyczyść”, wstecz), żeby pokazywało stan z adresu.
+- Id pól mają przedrostek strony (`recipe-filter-*`, `product-filter-*`), bo Next trzyma poprzednią stronę w DOM (`<Activity>`) i te same id na dwóch stronach wiązałyby etykietę z ukrytym polem.
+- Przed hydratacją lista się nie rozwija (to komponent kliencki), ale formularz wysyła wartości z adresu. Akceptowalne, bo admin to narzędzie desktopowe z JS ([drobne ustalenia](../decyzje.md#drobne-ustalenia)).
+
+## Dostępność i język
+
+UI po polsku. Elementy wspólne obu aplikacji:
+
+- `<main id={MAIN_CONTENT_ID}>` i `SkipLink` (przejście do treści), `aria-current` w nawigacji.
+- Przycisk z samą ikoną ma `aria-label` (nazwa dla czytnika) i `title` (podpowiedź dla myszy). Ikony SVG są `aria-hidden`.
+- Błąd pola tekstowego (`TextField`) jest powiązany z polem przez `aria-invalid` i `aria-describedby`; komunikat pustego pola wymaganego w listach i błędy akcji (np. pod przyciskami stanu posiłku) mają `role="alert"`; ostrzeżenia na żywo przez stale obecny region `role="status"` ([katalog, UC-A3](../konteksty/katalog.md#uc-a3-edycja-szkicu-produktu-i-kontrola-kcal)).
+
+W web dodatkowo: `<output>` dla liczby porcji na ekranie przepisu, nazwy przycisków z kontekstem („Śniadanie: zjedzony”, „Śniadanie: zmień przepis”), przełączniki stanu z `aria-pressed`, zablokowany „Zjedzony” z `aria-disabled` i jedną podpowiedzią na dzień (`aria-describedby`), tabela makro dnia z `th scope`, pasek celu `aria-hidden` (liczby są w tekście), pominięty posiłek w kolorze `muted` bez `opacity` (kontrast ≥ 4,5:1).
+
+Czytników ekranu (NVDA, VoiceOver) nie sprawdzano, tylko drzewo dostępności w Playwright ([otwarte pytania](../otwarte-pytania.md)).
+
+## Gdzie w kodzie
+
+| Co             | Pliki                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------ |
+| Motyw, fonty   | `packages/ui/src/theme.css`, `docs/decisions/003-ui-theme.md`                                                |
+| Listy wyboru   | `packages/ui/src/select/*`, wejście `packages/ui/src/select.ts`                                              |
+| Strona robocza | `apps/admin/src/app/komponenty/page.tsx`, `apps/admin/src/features/ui-showcase/*`                            |
+| Filtry         | `apps/admin/src/features/recipes/recipe-filters.tsx`, `apps/admin/src/features/products/product-filters.tsx` |
+| Zasady pakietu | `packages/ui/CLAUDE.md`, plan kolejnych komponentów `tasks/ui-backlog.md`                                    |
+
+## Na rozmowie
+
+- Własne listy wyboru nie dodają użytkownikowi nowej funkcji. Dają jeden wygląd we wszystkich formularzach i lepszą obsługę z klawiatury i czytnika ekranu. Zakres był wydzielony i sprawdzany osobno na stronie roboczej, zanim trafił do formularzy, żeby nie mieszać go ze zmianami funkcjonalnymi.
+- Koszt: ok. 1700 linii i własna obsługa IME, `aria-live` i fokusu zamiast darmowych zachowań przeglądarki, bez testów automatycznych.
+- Kolejność obsługi zdarzeń rozwiązałem fazami zdarzenia (capture przed zwykłym nasłuchem), nie timerem: przy zdarzeniu z przeglądarki `queueMicrotask` nie czeka na pozostałe nasłuchy.

@@ -45,7 +45,7 @@ Wszystkie z roota repo. Wymagają `.env`, którego wzór jest w `.env.example`.
 6. Na początku sesji (także po `/clear`) przeczytaj `tasks/lessons.md` i sekcje „W toku” w `tasks/todo.md`, a potem kontynuuj od pierwszego nieodhaczonego kroku.
 7. Zmiana widoczna dla użytkownika web lub admina → changeset dla tej aplikacji (`pnpm changeset add --minor|--patch @sano/web -m "…"`, nie dla `packages/*`), patrz docs/conventions.md#wersje-i-changelog.
 8. Po implementacji: `/review` (subagent `reviewer`).
-9. Po review: `/opisy` (subagenty `business-analyst` i `functional-analyst`), żeby `docs/learning/` opisywało aktualny stan aplikacji. Funkcjonalność nie jest skończona bez tego kroku.
+9. Po review: `/opisy` (subagenty `business-analyst`, potem `functional-analyst`, po kolei, bo piszą do tych samych plików), żeby `docs/learning/` opisywało aktualny stan aplikacji. Opis poprawia się w miejscu, bez sekcji z historią zmian. Funkcjonalność nie jest skończona bez tego kroku.
 
 ## Zasady
 
@@ -66,6 +66,7 @@ Wszystkie z roota repo. Wymagają `.env`, którego wzór jest w `.env.example`.
 - Konwencje: docs/conventions.md
 - Decyzje (dlaczego tak): docs/decisions/
 - Referencje UX (zrzuty ekranów): docs/reference/
+- Opis aplikacji do nauki (biznes i funkcje, według kontekstów): docs/learning/README.md
 - Zasady aplikacji użytkownika: apps/web/CLAUDE.md
 - Zasady panelu admina: apps/admin/CLAUDE.md
 - Zasady backendu (use case'y): packages/core/CLAUDE.md
