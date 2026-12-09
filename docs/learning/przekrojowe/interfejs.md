@@ -4,7 +4,7 @@ Wspólny pakiet `packages/ui` (`@sano/ui`), używany przez web i admina. Nie ma 
 
 ## Po co
 
-Web (telefon, kuchnia) i admin (biurko) mają jeden wygląd, zdefiniowany w jednym miejscu. Własny motyw, bo nie kopiujemy wyglądu Respo i chcieliśmy uniknąć typowego wyglądu „generowanego UI”. Własne listy wyboru, bo natywny `<select>` wygląda inaczej w każdej przeglądarce i nie da się go ostylować pod motyw.
+Web (telefon, kuchnia) i admin (biurko) mają jeden wygląd, zdefiniowany w jednym miejscu. Własny motyw, bo nie kopiujemy wyglądu Respo i chcieliśmy uniknąć typowego wyglądu „generowanego UI”. Wspólny jest też sposób pokazywania zdjęć potraw i grafika zastępcza. Własne listy wyboru, bo natywny `<select>` wygląda inaczej w każdej przeglądarce i nie da się go ostylować pod motyw.
 
 ## Motyw „Zeszyt w kratkę” (ADR 003)
 
@@ -33,17 +33,17 @@ Własne listy z `packages/ui/src/select/` (ok. 1700 linii). Natywnego `<select>`
 | `MultiSelect` | Wiele pozycji                                  | Admin: grupy przepisu                                                                                                      |
 | `Combobox`    | Jedna pozycja z długiej listy, z wyszukiwaniem | Admin: produkt w składniku i zamienniku przepisu                                                                           |
 
-### UC-A12. Podgląd list wyboru (strona robocza `/komponenty`)
+### UC-A12. Podgląd list wyboru i zdjęcia potrawy (strona robocza `/komponenty`)
 
-- Aktor: deweloper lub admin. Cel: obejrzeć i sprawdzić ręcznie komponenty list w różnych przypadkach, bez danych z bazy.
+- Aktor: deweloper lub admin. Cel: obejrzeć i sprawdzić ręcznie komponenty list i `RecipePhoto` w różnych przypadkach, bez danych z bazy.
 - Warunek wstępny: znajomość adresu `/komponenty`. Link w `admin-nav.tsx` nie istnieje. Strona zostaje w adminie do czasu przejścia na Storybook jako osobną aplikację (planowane).
 - Scenariusz:
   1. Wejście na `/komponenty` (Server Component, bez bazy i bez `connection()`).
-  2. Strona renderuje `SelectShowcase` (`"use client"`) z sekcjami „Kontrolowane”, „W formularzu (FormData)”, „Błąd i blokada”, „Przypadki brzegowe”, „Pole wymagane”, „W kontenerze z overflow”, „Na dole strony”, „Lista z wyszukiwaniem (Combobox)”.
+  2. Strona renderuje najpierw `PhotoShowcase` (`RecipePhoto` w rozmiarach `full` i `thumb`, ze zdjęciem z obrazka SVG w adresie `data:` i bez zdjęcia, czyli z grafiką talerza), potem `SelectShowcase` (`"use client"`) z sekcjami „Kontrolowane”, „W formularzu (FormData)”, „Błąd i blokada”, „Przypadki brzegowe”, „Pole wymagane”, „W kontenerze z overflow”, „Na dole strony”, „Lista z wyszukiwaniem (Combobox)”.
   3. Użytkownik otwiera listę myszą lub klawiaturą i wybiera pozycję.
   4. W sekcji „W formularzu (FormData)” wysyła formularz i widzi, jakie pary nazwa–wartość trafiły do `FormData`. W sekcji „Lista z wyszukiwaniem (Combobox)” wpisuje fragment nazwy produktu, wysyła formularz (akcja pokazuje `getAll("product")`) i przyciskiem „Ustaw z zewnątrz: Banan” zmienia wartość pola kontrolowanego z kodu.
 - Wynik: brak zmiany stanu, brak zapisu do bazy.
-- Gdzie: `apps/admin/src/app/komponenty/page.tsx` → `apps/admin/src/features/ui-showcase/select-showcase.tsx` → `packages/ui/src/select.ts` (wejście `@sano/ui/select`) → `select/select.tsx`, `select/multi-select.tsx`, `select/combobox.tsx`, `select/normalize.ts`, `select/parts.tsx`, `select/use-listbox.ts`, `select/use-required.ts`. Domena i core nie biorą udziału.
+- Gdzie: `apps/admin/src/app/komponenty/page.tsx` → `apps/admin/src/features/ui-showcase/photo-showcase.tsx`, `select-showcase.tsx` → `packages/ui/src/select.ts` (wejście `@sano/ui/select`) → `select/select.tsx`, `select/multi-select.tsx`, `select/combobox.tsx`, `select/normalize.ts`, `select/parts.tsx`, `select/use-listbox.ts`, `select/use-required.ts`. Domena i core nie biorą udziału.
 
 ### Zachowanie `Select` i `MultiSelect`
 
@@ -84,6 +84,20 @@ Formularze mają `noValidate`, a ukryty `<input>` nie podlega walidacji przeglą
 - **Znane ograniczenie** (JSDoc w `combobox.tsx`): przed użyciem w `apps/web` trzeba sprawdzić klawiaturę ekranową iOS (lista liczy miejsce z layout viewport), rozmiar tekstu pola (`text-base`, inaczej iOS przybliża stronę) i cel dotyku szewronu (< 44 px). Dlatego w web na razie tylko `Select`.
 - `use-listbox.ts` ma dla `Combobox` opcje `editable` i `optionKey` oraz metody `openAtSelected`, `openAt`, `highlight`.
 
+## Zdjęcie potrawy (`RecipePhoto`)
+
+Komponent `packages/ui/src/recipe-photo.tsx` (wejście `@sano/ui`, bez stanu, działa w Server Components). Decyzje w [ADR 008](../../decisions/008-recipe-images-garage.md).
+
+- Zwykły `<img>` z `srcSet`, a nie `next/image`: wersje (miniatura 192 px, 480, 960 i 1600 px) powstają przy wgraniu, więc optymalizator Next nie miałby czego robić, a własny `loader` wymagałby komponentu klienckiego. Dyrektywa `eslint-disable` przy `<img>` ma uzasadnienie w komentarzu.
+- Pakiet UI nie zna `core`: komponent dostaje gotowe `source` (`src` i opcjonalny `srcSet`), które liczy `recipeImageSources(imageUrl, "thumb" | "full")` z `@sano/core/format` (`packages/core/src/presentation/recipe-image.ts`). `thumb` daje tylko `src` z `_192x192`; `full` daje `src` = wersja 960 px i `srcSet` `…_480w 480w, …_960w 960w, …1600w`. Adres spoza schematu (np. wpisany ręcznie w bazie) przechodzi bez zmian, więc nawet wtedy zdjęcie się pokaże.
+- Dwa rozmiary:
+  - `full`: ramka 4:3 na pełną szerokość, `object-cover` (zdjęcie jest przycinane do kadru, nie rozciągane), `alt` podawany przez wywołującego (np. „Zdjęcie: Owsianka z jabłkiem”), `sizes` z szerokością na ekranie (web: `(min-width: 28rem) 26rem, calc(100vw - 2rem)`, admin: `20rem`);
+  - `thumb`: kwadrat 64 px (`size-16`), ozdobny (`alt=""`), bo nazwę czyta się z tekstu obok.
+- `priority` (tylko ekran przepisu): `loading="eager"` i `fetchPriority="high"`; domyślnie `loading="lazy"` i `decoding="async"`. Atrybuty `width`/`height` (1600×1200 albo 64×64) dają przeglądarce proporcje przed załadowaniem CSS, a ramka i tak ma stały kształt, więc układ nie skacze.
+- Brak zdjęcia: `PlateIllustration` (talerz ze sztućcami rysowany „długopisem” w `currentColor`, listek w kolorze marginesu, `aria-hidden`). W rozmiarze `full` z napisem „Brak zdjęcia”, w `thumb` sama grafika. Grafika jest wspólna dla wszystkich ekranów, więc brak zdjęcia wygląda celowo.
+- Liczby i podpisy w komunikatach o limitach (`formatMegabytes`, `formatMegapixels` w `packages/core/src/presentation/format.ts`) to zwykłe formatery z `@sano/core/format`, żeby limit 10 MB i 50 Mpx wypisywał się z jednego źródła (`packages/domain/src/recipes/recipe-image.ts`).
+- Nagłówek `RECIPE_IMAGE_CACHE_CONTROL` (`public, max-age=31536000, immutable`) i ścieżka `RECIPE_IMAGE_PATH` (`/zdjecia/`) też leżą w `@sano/core/format`: format importują także komponenty klienckie, a nazwy plików i adresy muszą być jednakowe w zapisie, odczycie i wyświetlaniu.
+
 ## Filtry list w adminie
 
 Dotyczy list przepisów (`/`, [przepisy, UC-A7](../konteksty/przepisy.md#uc-a7-przegląd-przepisów)) i produktów (`/produkty`, [katalog, UC-A1](../konteksty/katalog.md#uc-a1-przegląd-i-filtrowanie-produktów)).
@@ -108,16 +122,18 @@ Czytników ekranu (NVDA, VoiceOver) nie sprawdzano, tylko drzewo dostępności w
 
 ## Gdzie w kodzie
 
-| Co             | Pliki                                                                                                        |
-| -------------- | ------------------------------------------------------------------------------------------------------------ |
-| Motyw, fonty   | `packages/ui/src/theme.css`, `docs/decisions/003-ui-theme.md`                                                |
-| Listy wyboru   | `packages/ui/src/select/*`, wejście `packages/ui/src/select.ts`                                              |
-| Strona robocza | `apps/admin/src/app/komponenty/page.tsx`, `apps/admin/src/features/ui-showcase/*`                            |
-| Filtry         | `apps/admin/src/features/recipes/recipe-filters.tsx`, `apps/admin/src/features/products/product-filters.tsx` |
-| Zasady pakietu | `packages/ui/CLAUDE.md`, plan kolejnych komponentów `tasks/ui-backlog.md`                                    |
+| Co              | Pliki                                                                                                                                                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Motyw, fonty    | `packages/ui/src/theme.css`, `docs/decisions/003-ui-theme.md`                                                                                                                                                                                                       |
+| Listy wyboru    | `packages/ui/src/select/*`, wejście `packages/ui/src/select.ts`                                                                                                                                                                                                     |
+| Zdjęcie potrawy | `packages/ui/src/recipe-photo.tsx` (`RecipePhoto`, `PlateIllustration`), `packages/core/src/presentation/recipe-image.ts` (`recipeImageSources`, `RECIPE_IMAGE_CACHE_CONTROL`), `formatMegabytes` i `formatMegapixels` w `packages/core/src/presentation/format.ts` |
+| Strona robocza  | `apps/admin/src/app/komponenty/page.tsx`, `apps/admin/src/features/ui-showcase/*` (`select-showcase.tsx`, `photo-showcase.tsx`)                                                                                                                                     |
+| Filtry          | `apps/admin/src/features/recipes/recipe-filters.tsx`, `apps/admin/src/features/products/product-filters.tsx`                                                                                                                                                        |
+| Zasady pakietu  | `packages/ui/CLAUDE.md`, plan kolejnych komponentów `tasks/ui-backlog.md`                                                                                                                                                                                           |
 
 ## Na rozmowie
 
 - Własne listy wyboru nie dodają użytkownikowi nowej funkcji. Dają jeden wygląd we wszystkich formularzach i lepszą obsługę z klawiatury i czytnika ekranu. Zakres był wydzielony i sprawdzany osobno na stronie roboczej, zanim trafił do formularzy, żeby nie mieszać go ze zmianami funkcjonalnymi.
 - Koszt: ok. 1700 linii i własna obsługa IME, `aria-live` i fokusu zamiast darmowych zachowań przeglądarki, bez testów automatycznych.
 - Kolejność obsługi zdarzeń rozwiązałem fazami zdarzenia (capture przed zwykłym nasłuchem), nie timerem: przy zdarzeniu z przeglądarki `queueMicrotask` nie czeka na pozostałe nasłuchy.
+- Zdjęcie potrawy to jeden wspólny komponent (`RecipePhoto`), użyty na ekranie przepisu, w listach i w panelu admina, razem z własną grafiką zastępczą w stylu zeszytu. Dzięki temu brak zdjęcia wygląda celowo, a układ ekranów nie skacze po załadowaniu. Wybrałem zwykły `<img>` z kilkoma rozmiarami zamiast `next/image`, bo wersje zdjęć powstają już przy wgraniu ([decyzja 13](../decyzje.md)).

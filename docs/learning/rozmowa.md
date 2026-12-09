@@ -10,7 +10,7 @@ Materiał do powtórki: wypowiedź na 2 minuty, historie w formacie STAR, pytani
 >
 > Druga część to panel do wprowadzania treści: produkty z makro na 100 g, przepisy ze składnikami i zamiennikami. Zadbałem o jakość danych. Gramy są jedynym źródłem prawdy, opublikowanego produktu nie da się edytować, a jeśli kalorie nie zgadzają się z makro, admin dostaje ostrzeżenie. Zamienniki są tylko podpowiedzią, więc plan zawsze ma jedną wartość kalorii.
 >
-> Świadomie odciąłem rzeczy, które nie dawały wartości dla domowników: logowanie (dostęp jest przez VPN), ogólną listę przepisów, losowanie posiłków. Inspirowałem się przepływem z aplikacji Respo, ale bez kopiowania wyglądu i treści. Każda aplikacja ma własną wersję i changelog po polsku, więc wiadomo, co działa na serwerze. Decyzje zapisuję w ADR-ach, a korekty po rozmowach z „właścicielem produktu” w pliku lekcji. Dalej są instalacja na telefonie z trybem offline i lista zakupów z planu.
+> Świadomie odciąłem rzeczy, które nie dawały wartości dla domowników: logowanie (dostęp jest przez VPN), ogólną listę przepisów, losowanie posiłków. Inspirowałem się przepływem z aplikacji Respo, ale bez kopiowania wyglądu i treści. Każda aplikacja ma własną wersję i changelog po polsku, więc wiadomo, co działa na serwerze. Decyzje zapisuję w ADR-ach, a korekty po rozmowach z „właścicielem produktu” w pliku lekcji. Przepisy mają zdjęcia potraw, które admin wgrywa, a użytkownik widzi na ekranie przepisu i jako miniatury w planie dnia. Dalej są instalacja na telefonie z trybem offline i lista zakupów z planu.
 
 ## Historie (STAR)
 
@@ -41,6 +41,13 @@ Materiał do powtórki: wypowiedź na 2 minuty, historie w formacie STAR, pytani
 - **Zadanie:** dać każdej aplikacji własną wersję i changelog zrozumiały dla użytkownika, widoczne w aplikacji i na serwerze.
 - **Działanie:** porównałem trzy podejścia: changelog z commitów, release-please, jedna wspólna wersja. Wybrałem Changesets: ręczny wpis po polsku przy zmianie widocznej dla użytkownika, wersje tylko dla aplikacji. Dodałem numer wersji w interfejsie i etykietę obrazu Dockera oraz zasady w konwencjach (ADR 006).
 - **Rezultat:** każda aplikacja startuje od `0.1.0` z wpisem „stan wyjściowy MVP”. Koszt: trzeba pamiętać o wpisie, a `release:status` tylko przypomina i ma znane luki. ([decyzja 11](decyzje.md), [wydania](przekrojowe/wydania.md))
+
+### Historia 5: magazyn zdjęć potraw
+
+- **Sytuacja:** admin miał dodawać zdjęcia przepisów, a web je pokazywać. Pole na adres zdjęcia istniało od początku, ale nic go nie ustawiało. Web działa na telefonie, więc zdjęcie z aparatu nie może iść do przeglądarki w oryginale.
+- **Zadanie:** dać zdjęciom miejsce, w którym obie aplikacje mogą je trzymać i odczytywać, bez ręcznej konfiguracji i bez opłat.
+- **Działanie:** użytkownik wybrał magazyn S3, który da się wymienić bez zmian w kodzie, zamiast wspólnego wolumenu. Porównałem MinIO (bez darmowych obrazów i poprawek), RustFS (zbyt świeży) i Garage. Wybrałem Garage z kluczem tylko do odczytu dla web. Zmniejszanie zdjęć robię raz przy wgraniu. Przy przeglądzie wyszły dwa błędy: pierwsza wersja nazywała pliki skrótem treści, więc to samo zdjęcie wgrane dwa razy mogło skasować pliki, na które wskazywał przepis, a plik konfiguracyjny bez nowej linii na końcu sklejał dopisany sekret z ostatnią linią. Przeszedłem na losową nazwę każdego wgrania. W trakcie użytkownik rozważał rezygnację z S3 na rzecz plików na serwerze, ale zdecydował zostać przy Garage.
+- **Rezultat:** zdjęcia działają w obu aplikacjach i w Dockerze, a odłożone zostały sprzątanie osieroconych plików i optymalizacja przechowywania. Koszt: dane w dwóch miejscach i kopia zapasowa dla obu. (ADR 008, `tasks/todo.md`, [decyzja 13](decyzje.md), [przepisy](konteksty/przepisy.md))
 
 ## Pytania produktowe
 
@@ -84,7 +91,7 @@ Materiał do powtórki: wypowiedź na 2 minuty, historie w formacie STAR, pytani
     Bezpieczeństwo zależy tylko od VPN, backup bazy ustalony, ale jeszcze niewdrożony, zmiany modelu mogą przeliczać historię, brak testów automatycznych, brak HTTPS blokuje instalację na telefonie ([przegląd, wdrożenie](przeglad.md#wdrożenie)).
 
 14. **Co dalej?**
-    PWA i tryb offline dla tygodnia, lista zakupów z planu, zdjęcia potraw. Dla admina masowa podmiana archiwalnych produktów ([kierunki rozwoju](otwarte-pytania.md#kierunki-rozwoju)).
+    PWA i tryb offline dla tygodnia, lista zakupów z planu. Zdjęcia potraw już są, zostaje ich sprzątanie i kopia zapasowa magazynu. Dla admina masowa podmiana archiwalnych produktów ([kierunki rozwoju](otwarte-pytania.md#kierunki-rozwoju)).
 
 15. **Jak to by się skalowało na więcej użytkowników?**
     Model profilu da się zamienić na konto. Przed wyjściem poza dom potrzebne są logowanie, HTTPS, backup i rozdzielenie ról. Panel admina jest osobną aplikacją, więc można go zabezpieczyć niezależnie.
@@ -95,20 +102,27 @@ Materiał do powtórki: wypowiedź na 2 minuty, historie w formacie STAR, pytani
 17. **Skąd pewność, że architektura nie rozjedzie się z czasem?**
     Granice są w lincie, nie w dokumentacji. Kolejność zależności kontekstów (współdzielone, katalog, przepisy, planowanie; ustawienia osobno) i warstw backendu pilnuje Sheriff z jednego pliku konfiguracji, a między pakietami zwykłe reguły importów. Naruszenie to błąd lintu, a krok bez czystego lintu nie jest skończony (ADR 007, [decyzja 12](decyzje.md#główne-decyzje)). Koszt: narzędzie w wersji 0.x i jeden plik konfiguracji do utrzymania.
 
+18. **Jak rozwiązałeś zdjęcia potraw?**
+    Admin wgrywa zdjęcie w osobnym formularzu, a z jednego pliku powstaje miniatura i trzy szerokości, więc telefon nie ściąga zdjęcia z aparatu. Pliki leżą w darmowym serwerze S3 (Garage) w Docker Compose, a przeglądarka dostaje je przez aplikację. Brak zdjęcia to grafika talerza z napisem „Brak zdjęcia” ([przepisy](konteksty/przepisy.md#reguły), [decyzja 13](decyzje.md)).
+
+19. **Dlaczego Garage, a nie najprostszy wolumen albo MinIO?**
+    Użytkownik chciał magazynu S3, który da się wymienić bez zmian w kodzie, a MinIO nie ma już darmowych obrazów Dockera. Wolumen byłby prostszy i użytkownik rozważał do niego wrócić, ale został przy Garage. Koszt: dane w dwóch miejscach (baza i magazyn) i dodatkowa kopia zapasowa ([decyzja 13](decyzje.md)).
+
 ### Pytania, na które repo nie odpowiada
 
 Propozycje odpowiedzi zaakceptował właściciel produktu (2026-12-02), więc można ich używać na rozmowie.
 
-| Pytanie                                                       | Odpowiedź                                                                                                                                                                     |
-| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Jaki jest model biznesowy?                                    | Brak, to projekt prywatny dla domu. Gdyby wyjść na rynek: subskrypcja dla osób na diecie albo narzędzie dla dietetyków, którzy przygotowują bazę przepisów dla podopiecznych. |
-| Kim jest „właściciel produktu” i kim administrator?           | W praktyce autor i domownicy. Repo mówi tylko o „użytkowniku” i „właścicielu produktu” w lekcjach.                                                                            |
-| Ile osób faktycznie używa aplikacji i ile jest przepisów?     | Kilka profili domowych. Seed ma jeden profil „Domowy” (cel 2000 kcal, 4 posiłki). Liczb z produkcji repo nie zna.                                                             |
-| Skąd pochodzą wartości odżywcze produktów?                    | Wpisywane ręcznie z etykiet albo tabel wartości odżywczych. Integracji zewnętrznych brak.                                                                                     |
-| Kto odpowiada za backup i jak często?                         | Codzienny zrzut bazy na osobny dysk. Zapisane w ADR 002 jako ustalone, jeszcze niewdrożone.                                                                                   |
-| Czy aplikacja ma wspierać diety specjalne (np. bezglutenowa)? | Dziś tylko przez zamienniki i grupy. Brak oznaczeń alergenów w modelu.                                                                                                        |
-| Co z prywatnością danych (plany jedzenia)?                    | Dane zostają na domowym serwerze, bez zewnętrznych usług. Przy kontach potrzebne będą zasady RODO.                                                                            |
-| Dlaczego Next.js i jeden stack?                               | ADR 001: jeden język i wspólne typy od bazy do UI, brak potrzeby osobnego API.                                                                                                |
+| Pytanie                                                       | Odpowiedź                                                                                                                                                                                           |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Jaki jest model biznesowy?                                    | Brak, to projekt prywatny dla domu. Gdyby wyjść na rynek: subskrypcja dla osób na diecie albo narzędzie dla dietetyków, którzy przygotowują bazę przepisów dla podopiecznych.                       |
+| Kim jest „właściciel produktu” i kim administrator?           | W praktyce autor i domownicy. Repo mówi tylko o „użytkowniku” i „właścicielu produktu” w lekcjach.                                                                                                  |
+| Ile osób faktycznie używa aplikacji i ile jest przepisów?     | Kilka profili domowych. Seed ma jeden profil „Domowy” (cel 2000 kcal, 4 posiłki). Liczb z produkcji repo nie zna.                                                                                   |
+| Skąd pochodzą wartości odżywcze produktów?                    | Wpisywane ręcznie z etykiet albo tabel wartości odżywczych. Integracji zewnętrznych brak.                                                                                                           |
+| Kto odpowiada za backup i jak często?                         | Codzienny zrzut bazy na osobny dysk. Zapisane w ADR 002 jako ustalone, jeszcze niewdrożone.                                                                                                         |
+| Czy aplikacja ma wspierać diety specjalne (np. bezglutenowa)? | Dziś tylko przez zamienniki i grupy. Brak oznaczeń alergenów w modelu.                                                                                                                              |
+| Co z prywatnością danych (plany jedzenia)?                    | Dane zostają na domowym serwerze, bez zewnętrznych usług. Przy kontach potrzebne będą zasady RODO.                                                                                                  |
+| Czy przykładowe przepisy mają zdjęcia?                        | Nie. Seed (`packages/db/prisma/seed.ts`) tworzy przepisy bez zdjęć, więc w świeżej bazie widać grafikę „Brak zdjęcia”. Zdjęcia wgrywa się w adminie, a `pnpm db:seed` czyści bazę, ale nie magazyn. |
+| Dlaczego Next.js i jeden stack?                               | ADR 001: jeden język i wspólne typy od bazy do UI, brak potrzeby osobnego API.                                                                                                                      |
 
 Metryki sukcesu: zob. pytanie 6.
 
@@ -228,6 +242,33 @@ Metryki sukcesu: zob. pytanie 6.
 31. **Jak `Combobox` radzi sobie z czytnikiem ekranu, IME i wyjściem z pola?**
     Id pozycji wynika z wartości (`optionKey`), nie z indeksu, więc po zawężeniu listy `aria-activedescendant` wskazuje właściwą pozycję. Liczbę wyników ogłasza `aria-live` („3 wyniki”, polska odmiana w `resultsLabel`), brak wyników to `role="presentation"`. Podczas kompozycji IME klawisze są ignorowane. Tab zatwierdza podświetlenie, Escape i wyjście bez podświetlenia wracają do nazwy wybranej pozycji, a pusty tekst (Enter albo wyjście) czyści wybór. Czytników (NVDA, VoiceOver) nie sprawdzano, tylko drzewo dostępności Playwright.
 
+### Zdjęcia potraw
+
+32. **Jak działa wgranie zdjęcia, krok po kroku?**
+    Osobny formularz w adminie wysyła plik Server Action (`changeRecipeImageAction`). `SetRecipeImage` sprawdza typ i rozmiar, ładuje przepis i sprawdza regułę domeny (nie dla archiwalnego), zanim powstanie jakikolwiek plik. Potem `sharp` robi cztery wersje WebP, `S3RecipeImageStore` zapisuje je pod nowym losowym identyfikatorem, `RecipeRepository.changeImage` podmienia adres w bazie, a na końcu kasowane są stare pliki. Przy konflikcie kasowane są nowe pliki. Kolejność plik → baza → sprzątanie gwarantuje, że przepis nigdy nie wskazuje brakującego pliku, a koszt to najwyżej osierocony plik ([przepisy, UC-A13](konteksty/przepisy.md#uc-a13-dodanie-lub-podmiana-zdjęcia-potrawy), `packages/core/src/application/recipes/change-recipe-image.ts`).
+
+33. **Dlaczego każde wgranie ma losowy identyfikator, a nie skrót treści zdjęcia?**
+    Pierwsza wersja nazywała pliki skrótem treści. To samo zdjęcie wgrane drugi raz (albo równolegle w dwóch kartach) trafiało w pliki, na które już wskazywał przepis, więc sprzątanie po wgraniu (konflikt, podmiana) mogło skasować obecne zdjęcie. Wyszło to na review. Z losową nazwą (`randomBytes(8)` w `s3-recipe-image-store.ts`) sprzątanie dotyka tylko plików tego wgrania, a plik o danej nazwie nigdy się nie zmienia, więc `Cache-Control: immutable` jest bezpieczne. Koszt: to samo zdjęcie wgrane dwa razy zajmuje miejsce dwa razy (sprzątanie sierot i optymalizacja przechowywania to dług techniczny).
+
+34. **Dlaczego `changeImage` nie zmienia wersji formularza (`updatedAt`) i jest surowym SQL?**
+    Wersja przepisu (`updatedAt`) to znacznik kontroli współbieżności formularza treści. `updateMany` z Prismy ustawia `@updatedAt` automatycznie, więc wgranie zdjęcia (osobny formularz na tej samej stronie) dawałoby konflikt przy zapisie otwartego formularza treści. `PrismaRecipeRepository.changeImage` robi `UPDATE … WHERE imageUrl IS NOT DISTINCT FROM <stary adres> AND status <> 'ARCHIVED'`, czyli własną kontrolę współbieżności po adresie zdjęcia. Odwrotnie: `save` w ogóle nie zapisuje `imageUrl`, więc zapis treści ze starej karty nie cofnie nowego zdjęcia ([przepisy](konteksty/przepisy.md#zapis-przepisu-w-bazie)).
+
+35. **Dlaczego zdjęcia idą przez Route Handler, a nie wprost z Garage albo przez `next/image`?**
+    Przeglądarka nie powinna widzieć magazynu: nie trzeba wystawiać S3, konfigurować CORS ani podpisywać adresów, a w VPN z jednym użytkownikiem proxy przez aplikację wystarcza. Pliki idą z `immutable`, więc przeglądarka pobiera każdy raz. `next/image` odpada: wersje powstają przy wgraniu (optymalizator Next nie ma czego robić, a web potrzebowałby `sharp` i oryginału), a własny `loader` jest funkcją, której nie da się przekazać z Server Component do komponentu klienckiego. Zwykły `<img srcSet>` z `RecipePhoto` daje to samo. Pierwotny plan zakładał `next/image` z loaderem: kod i ADR 008 mówią co innego, bo okazało się niepotrzebnie skomplikowane ([interfejs](przekrojowe/interfejs.md#zdjęcie-potrawy-recipephoto)).
+
+36. **Jak chronisz serwer przed złym plikiem i złą nazwą?**
+    - Typ z `File.type` sprawdza tylko UX (komunikat w przeglądarce i use case); prawdziwy format ustala `sharp` po treści.
+    - Limity: 10 MB pliku, 50 Mpx (`limitInputPixels`), żeby plik, który po rozpakowaniu zająłby gigabajty, nie zabił kontenera. Oryginał dekodowany raz, mniejsze wersje liczone z wyniku.
+    - Metadane (GPS) znikają, bo `sharp` ich nie przepisuje.
+    - Nazwa pliku z adresu przechodzi przez jedno wyrażenie regularne (`parseRecipeImageFileName`), więc `../` albo obcy plik z bucketu nie są dostępne (404). Odpowiedź ma `nosniff`.
+    - Sekretów nie ma w kodzie: osobne klucze S3 w `.env`, web tylko do odczytu.
+
+37. **Jak zdjęcia wpisują się w architekturę i granice modułów?**
+    Porty (`RecipeImageReader`, `RecipeImageStore`) leżą wprost w `application/recipe-images.ts`, bo implementuje je `infrastructure` (Sheriff: `infrastructure` widzi tylko wspólne pliki `application/`; do tego `core:infrastructure` może importować `core:presentation`, bo nazwy plików są wspólne dla zapisu, odczytu i wyświetlania). Fasada web dostaje sam odczyt (`composition/image-storage.ts`), fasada admina odczyt, zapis i obróbkę (`admin-image-storage.ts`), więc web nie ładuje `sharp`, a jego klucz S3 nie ma prawa zapisu. Klient S3 powstaje przy pierwszym użyciu, bo `next build` nie zna sekretów ([przegląd](przeglad.md#wymagania-niefunkcjonalne)).
+
+38. **Jak uruchamiasz magazyn zdjęć bez ręcznej konfiguracji?**
+    W Compose są dwie usługi: `garage` (obraz bez powłoki, `--single-node`, ustawia sam układ węzła) i jednorazowy `garage-init` (obraz z `curl`, skrypt `docker/garage/init.sh`, idempotentny), który przez API administracyjne zakłada bucket i importuje dwa klucze z `.env`. Klucze są importowane, a nie generowane w Garage, żeby ich wartości były w `.env` i przetrwały odtworzenie wolumenu. `pnpm storage:env` dopisuje brakujące sekrety (losowe, istniejących nie zmienia ani nie wypisuje), wołają go `pnpm db:up` i `pnpm docker:up`. Web i admin startują dopiero po zakończeniu `garage-init`. Pułapka: zmiana sekretu istniejącego klucza nie dociera do Garage (`SignatureDoesNotMatch`), trzeba nowego ID klucza (ADR 008).
+
 ## Ćwiczenia do nauki
 
 ### Przepisy i katalog
@@ -260,3 +301,11 @@ Metryki sukcesu: zob. pytanie 6.
 ### Granice modułów
 
 16. Dodaj w `packages/domain/src/settings/` import z `../catalog/` (np. typu produktu) i uruchom `pnpm --filter @sano/domain lint`. Odczytaj błąd Sheriffa i wskaż w `sheriff.config.ts#contextRules`, dlaczego `settings` widzi tylko `shared`. Gdzie byś dopisał dozwoloną zależność i dlaczego nie wyłączasz reguły komentarzem w kodzie (ADR 007 pkt 4)? Potem dodaj w `packages/core/src/application/catalog/` import z `../../infrastructure/` i ustal, która reguła (Sheriff czy `no-restricted-imports`) go zatrzyma. Na koniec w `packages/domain/src/` dodaj `import { prisma } from "@sano/db"` i wyjaśnij, czemu zatrzymuje to `packages/domain/eslint.config.mjs`, a nie Sheriff.
+
+### Zdjęcia
+
+17. Otwórz `packages/core/src/application/recipes/change-recipe-image.ts#SetRecipeImage`. Prześledź, co zostanie w magazynie i w bazie, gdy (a) zapis jednego z czterech plików się nie uda, (b) `changeImage` zgłosi konflikt, bo w drugiej karcie podmieniono zdjęcie, (c) usunięcie starych plików się nie uda. Dla każdego przypadku podaj, czy przepis wskazuje istniejący plik i które pliki są osierocone.
+18. Otwórz `packages/core/src/infrastructure/prisma/prisma-recipe-repository.ts#changeImage` i `save`. Wyjaśnij, co by się stało z formularzem treści otwartym obok formularza zdjęcia, gdyby `changeImage` używał `prisma.recipe.updateMany` zamiast surowego SQL, i czemu `save` nie zapisuje `imageUrl`. Przewidź wynik: otwierasz przepis w dwóch kartach, w kartce A wgrywasz zdjęcie, w karcie B zapisujesz zmianę nazwy.
+19. Otwórz `packages/core/src/presentation/recipe-image.ts` i policz: jak z adresu `/zdjecia/<uuid>-<16 znaków>.webp` powstają adresy miniatury i szerokości 480 i 960 (`recipeImageVariantSrc`)? Które z nazw `parseRecipeImageFileName` odrzuci: `../x.webp`, `<uuid>-<id>_1600w.webp`, `<uuid>-<id>_192x192.WEBP`, `<uuid>-<id>_480w.webp`? Sprawdź w przeglądarce, co zwróci `/zdjecia/…` dla każdej z nich (200 albo 404) i co dostanie `<img>` z `RecipePhoto`, gdy adres w bazie jest spoza schematu.
+20. Otwórz `docker/garage/init.sh`, `docker-compose.yml` i `scripts/storage-env.sh`. Wyjaśnij, co się stanie, gdy: (a) usuniesz wolumen `garage-data` i uruchomisz `pnpm docker:up`, (b) zmienisz `S3_WEB_SECRET_ACCESS_KEY` w `.env` i zrestartujesz, (c) wywołasz `pnpm db:up` na świeżym klonie bez `.env`. Dlaczego `pnpm db:up` czeka na `garage-init`?
+21. Dodaj w `packages/core/src/infrastructure/storage/s3-recipe-image-reader.ts` import z `../../application/recipes/change-recipe-image` i uruchom `pnpm --filter @sano/core lint`. Którą regułę Sheriffa (`sheriff.config.ts`, tag `core:infrastructure`) naruszasz i czemu port `RecipeImageStore` leży w `application/recipe-images.ts`, a nie w `application/recipes/`?
