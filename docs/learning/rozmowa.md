@@ -10,7 +10,7 @@ Materiał do powtórki: wypowiedź na 2 minuty, historie w formacie STAR, pytani
 >
 > Druga część to panel do wprowadzania treści: produkty z makro na 100 g, przepisy ze składnikami i zamiennikami. Zadbałem o jakość danych. Gramy są jedynym źródłem prawdy, opublikowanego produktu nie da się edytować, a jeśli kalorie nie zgadzają się z makro, admin dostaje ostrzeżenie. Zamienniki są tylko podpowiedzią, więc plan zawsze ma jedną wartość kalorii.
 >
-> Świadomie odciąłem rzeczy, które nie dawały wartości dla domowników: logowanie (dostęp jest przez VPN), ogólną listę przepisów, losowanie posiłków. Inspirowałem się przepływem z aplikacji Respo, ale bez kopiowania wyglądu i treści. Każda aplikacja ma własną wersję i changelog po polsku, więc wiadomo, co działa na serwerze. Decyzje zapisuję w ADR-ach, a korekty po rozmowach z „właścicielem produktu” w pliku lekcji. Przepisy mają zdjęcia potraw, które admin wgrywa, a użytkownik widzi na ekranie przepisu i jako miniatury w planie dnia. Dalej są instalacja na telefonie z trybem offline i lista zakupów z planu.
+> Świadomie odciąłem rzeczy, które nie dawały wartości dla domowników: logowanie (dostęp jest przez VPN), ogólną listę przepisów, losowanie posiłków. Inspirowałem się przepływem z aplikacji Respo, ale bez kopiowania wyglądu i treści. Każda aplikacja ma własną wersję i changelog po polsku, więc wiadomo, co działa na serwerze. Decyzje zapisuję w ADR-ach, a korekty po rozmowach z „właścicielem produktu” w pliku lekcji. Przepisy mają zdjęcia potraw, które admin wgrywa, a użytkownik widzi na ekranie przepisu i jako miniatury w planie dnia. Web da się zainstalować na telefonie jak aplikację (ikona, start bez paska przeglądarki); bez sieci pokazuje stronę „Brak połączenia”, bo prawdziwy tryb offline to osobne zadanie. Dalej są tryb offline dla tygodnia i lista zakupów z planu.
 
 ## Historie (STAR)
 
@@ -48,6 +48,13 @@ Materiał do powtórki: wypowiedź na 2 minuty, historie w formacie STAR, pytani
 - **Zadanie:** dać zdjęciom miejsce, w którym obie aplikacje mogą je trzymać i odczytywać, bez ręcznej konfiguracji i bez opłat.
 - **Działanie:** użytkownik wybrał magazyn S3, który da się wymienić bez zmian w kodzie, zamiast wspólnego wolumenu. Porównałem MinIO (bez darmowych obrazów i poprawek), RustFS (zbyt świeży) i Garage. Wybrałem Garage z kluczem tylko do odczytu dla web. Zmniejszanie zdjęć robię raz przy wgraniu. Przy przeglądzie wyszły dwa błędy: pierwsza wersja nazywała pliki skrótem treści, więc to samo zdjęcie wgrane dwa razy mogło skasować pliki, na które wskazywał przepis, a plik konfiguracyjny bez nowej linii na końcu sklejał dopisany sekret z ostatnią linią. Przeszedłem na losową nazwę każdego wgrania. W trakcie użytkownik rozważał rezygnację z S3 na rzecz plików na serwerze, ale zdecydował zostać przy Garage.
 - **Rezultat:** zdjęcia działają w obu aplikacjach i w Dockerze, a odłożone zostały sprzątanie osieroconych plików i optymalizacja przechowywania. Koszt: dane w dwóch miejscach i kopia zapasowa dla obu. (ADR 008, `tasks/todo.md`, [decyzja 13](decyzje.md), [przepisy](konteksty/przepisy.md))
+
+### Historia 6: aplikacja na telefonie bez udawania trybu offline
+
+- **Sytuacja:** użytkownik chciał mieć Sano na telefonie jak aplikację. Service worker wymaga HTTPS, a serwer w domu miał tylko HTTP w VPN. Strony plan i przepisy są renderowane z bazy, więc „offline” nie jest drobiazgiem.
+- **Zadanie:** dać ikonę i start bez paska przeglądarki oraz sensowny komunikat bez sieci, bez nowego, kosztownego elementu infrastruktury.
+- **Działanie:** porównałem własne proxy z certyfikatem (każdy telefon musiałby go zainstalować) z Tailscale, który już był w domu i daje zaufany certyfikat. Wybrałem Tailscale. Odrzuciłem cache ostatnio oglądanych stron, bo pokazywałby nieaktualny plan bez ostrzeżenia, oraz bibliotekę do service workera, bo przy kilkudziesięciu liniach byłaby samą zależnością. Zostawiłem tylko stronę „Brak połączenia”. Zauważyłem też, że wystawienie admina po HTTPS otwiera go dla całego tailnetu, więc zapisałem wymóg ograniczenia dostępu regułami ACL.
+- **Rezultat:** aplikację zainstalowano i sprawdzono na telefonie. Koszt: bez sieci nie widać planu, a admin wymaga ustawienia ACL. Prawdziwy tryb offline dostanie własną decyzję. ([decyzja 14](decyzje.md), ADR 009, `tasks/todo.md`, [przegląd, wdrożenie](przeglad.md#wdrożenie))
 
 ## Pytania produktowe
 
@@ -88,13 +95,13 @@ Materiał do powtórki: wypowiedź na 2 minuty, historie w formacie STAR, pytani
     Plan wskazuje przepis, więc kcal w zapisanych dniach się zmienią, także „spożyte” w przeszłych dniach. Archiwalny przepis zostaje w planie, ale nie da się go wybrać na nowo. To świadomy kompromis na MVP ([decyzja 7](decyzje.md)).
 
 13. **Jakie widzisz ryzyka?**
-    Bezpieczeństwo zależy tylko od VPN, backup bazy ustalony, ale jeszcze niewdrożony, zmiany modelu mogą przeliczać historię, brak testów automatycznych, brak HTTPS blokuje instalację na telefonie ([przegląd, wdrożenie](przeglad.md#wdrożenie)).
+    Bezpieczeństwo zależy tylko od VPN, backup bazy ustalony, ale jeszcze niewdrożony, zmiany modelu mogą przeliczać historię, brak testów automatycznych, admin bez logowania jest pod HTTPS dla całego tailnetu, więc trzeba ograniczyć go regułami ACL, a offline działa tylko strona „Brak połączenia” ([przegląd, wdrożenie](przeglad.md#wdrożenie)).
 
 14. **Co dalej?**
-    PWA i tryb offline dla tygodnia, lista zakupów z planu. Zdjęcia potraw już są, zostaje ich sprzątanie i kopia zapasowa magazynu. Dla admina masowa podmiana archiwalnych produktów ([kierunki rozwoju](otwarte-pytania.md#kierunki-rozwoju)).
+    Tryb offline dla tygodnia (PWA z ikoną i stroną „Brak połączenia” już jest), lista zakupów z planu. Zdjęcia potraw już są, zostaje ich sprzątanie i kopia zapasowa magazynu. Dla admina masowa podmiana archiwalnych produktów ([kierunki rozwoju](otwarte-pytania.md#kierunki-rozwoju)).
 
 15. **Jak to by się skalowało na więcej użytkowników?**
-    Model profilu da się zamienić na konto. Przed wyjściem poza dom potrzebne są logowanie, HTTPS, backup i rozdzielenie ról. Panel admina jest osobną aplikacją, więc można go zabezpieczyć niezależnie.
+    Model profilu da się zamienić na konto. Przed wyjściem poza dom potrzebne są logowanie, backup i rozdzielenie ról. Panel admina jest osobną aplikacją, więc można go zabezpieczyć niezależnie.
 
 16. **Skąd wiadomo, jaka wersja aplikacji działa na serwerze i co się zmieniło?**
     Każda aplikacja ma własny numer SemVer, widoczny w jej interfejsie i w etykiecie obrazu Dockera. Zmiany opisuję ręcznie po polsku w `CHANGELOG.md`, przez Changesets ([wydania](przekrojowe/wydania.md)).
@@ -107,6 +114,12 @@ Materiał do powtórki: wypowiedź na 2 minuty, historie w formacie STAR, pytani
 
 19. **Dlaczego Garage, a nie najprostszy wolumen albo MinIO?**
     Użytkownik chciał magazynu S3, który da się wymienić bez zmian w kodzie, a MinIO nie ma już darmowych obrazów Dockera. Wolumen byłby prostszy i użytkownik rozważał do niego wrócić, ale został przy Garage. Koszt: dane w dwóch miejscach (baza i magazyn) i dodatkowa kopia zapasowa ([decyzja 13](decyzje.md)).
+
+20. **Czy to działa offline?**
+    Częściowo. Web da się zainstalować na telefonie, a bez sieci pokazuje stronę „Brak połączenia” z przyciskiem „Spróbuj ponownie”. Plan i przepisy nie są zapisywane w telefonie, bo cache stron pokazywałby nieaktualny plan bez ostrzeżenia. Prawdziwy tryb offline dla tygodnia to osobne zadanie ([decyzja 14](decyzje.md), [kierunki rozwoju](otwarte-pytania.md#kierunki-rozwoju)).
+
+21. **Po co Tailscale i HTTPS, skoro aplikacja jest tylko w domu?**
+    Instalowalna aplikacja wymaga service workera, a ten działa tylko po HTTPS. Tailscale już był, daje publicznie zaufany certyfikat bez instalowania własnego na każdym telefonie i nie wystawia aplikacji do internetu. Koszt: admin bez logowania jest osiągalny dla całego tailnetu, więc dostęp do niego ograniczam regułami ACL ([decyzja 14](decyzje.md), [wdrożenie](przeglad.md#wdrożenie)).
 
 ### Pytania, na które repo nie odpowiada
 
@@ -269,6 +282,32 @@ Metryki sukcesu: zob. pytanie 6.
 38. **Jak uruchamiasz magazyn zdjęć bez ręcznej konfiguracji?**
     W Compose są dwie usługi: `garage` (obraz bez powłoki, `--single-node`, ustawia sam układ węzła) i jednorazowy `garage-init` (obraz z `curl`, skrypt `docker/garage/init.sh`, idempotentny), który przez API administracyjne zakłada bucket i importuje dwa klucze z `.env`. Klucze są importowane, a nie generowane w Garage, żeby ich wartości były w `.env` i przetrwały odtworzenie wolumenu. `pnpm storage:env` dopisuje brakujące sekrety (losowe, istniejących nie zmienia ani nie wypisuje), wołają go `pnpm db:up` i `pnpm docker:up`. Web i admin startują dopiero po zakończeniu `garage-init`. Pułapka: zmiana sekretu istniejącego klucza nie dociera do Garage (`SignatureDoesNotMatch`), trzeba nowego ID klucza (ADR 008).
 
+### PWA i brak sieci
+
+39. **Jak działa service worker w Sano i co cache'uje?**
+    Ręczny plik `apps/web/public/sw.js` (ADR 009). Nawigacje zawsze idą do sieci (`networkOrOffline`), więc plan i przepisy nigdy nie są nieaktualne. Cache'uje tylko stronę `/offline` z jej zasobami (pliki `/_next/static/` z jej HTML, fonty z `url()` w CSS, ikony). Gdy sieci brak, podaje `/offline` pod tym samym adresem. Pliki `/_next/static/` i `/icons/` podaje z cache, jeśli tam są, a Server Actions i inne żądania POST pomija.
+
+40. **Co SW uznaje za „brak sieci”?**
+    Błąd `fetch`, brak nagłówków odpowiedzi w 10 s (`NETWORK_TIMEOUT_MS`, bo uśpiony serwer trzymałby telefon do timeoutu TCP) i statusy 502/503/504 (odpowiedź `tailscale serve`, gdy kontener web nie działa). Timer kasowany jest po nagłówkach, bo strony z Cache Components dosyłają treść strumieniem i przerwanie w trakcie uciąłoby stronę.
+
+41. **Jak SW dostaje nową wersję i po co nazwa cache `sano-web-<wersja>-<build>`?**
+    Rejestracja używa adresu `/sw.js?v=<APP_VERSION>-<APP_BUILD_ID>` z `updateViaCache: "none"`, a `/sw.js` ma `Cache-Control: no-cache` (`next.config.ts`). `APP_BUILD_ID` to czas builda w base36, ustawiany raz w `process.env`, żeby procesy robocze builda dostały tę samą wartość. Każdy build = nowy adres SW, więc nowy `install` (świeża strona offline i ikony), `skipWaiting` i `clients.claim` przejmują karty od razu, a `activate` kasuje cache z innym sufiksem. Ceną jest ponowne pobranie strony offline po każdym wdrożeniu.
+
+42. **Dlaczego strona `/offline` musi być statyczna i czemu HTML trafia do cache na końcu?**
+    Jej HTML jest zapisywany raz na build, więc nie może czytać bazy, ciasteczek ani `connection()`. Zapis na końcu (`precacheOfflinePage`) gwarantuje, że nieudana instalacja (np. brak pliku CSS) nie zostawi strony bez stylów i skryptów: zamiast niej zostaje poprzedni SW.
+
+43. **Co zrobisz, gdy SW zacznie psuć aplikację?**
+    Wyłącznik awaryjny: podmieniam `sw.js` na wersję, która w `activate` usuwa cache i woła `self.registration.unregister()`. Nie ma innej drogi, bo SW kontroluje nawigacje, a przeglądarka i tak sprawdza nowy `sw.js` bez cache HTTP. W `next dev` rejestracja sama wyrejestrowuje stary SW (`service-worker-registration.tsx`).
+
+44. **Dlaczego ręczny SW, a nie Serwist, i dlaczego nie cache'ujesz stron?**
+    Przy tym zakresie SW to kilkadziesiąt linii, a `@serwist/next` jest pluginem webpacka (Next 16 używa Turbopacka), `@serwist/turbopack` jest nowy. Cache stron (network-first) pokazywałby nieaktualny plan bez informacji o tym; pełny tryb offline tygodnia (IndexedDB, kolejka zmian) to osobne zadanie z własnym ADR i zmieni decyzję „porcje liczy serwer”.
+
+45. **Jak działa HTTPS i dlaczego ciasteczka nie mają `Secure`?**
+    `tailscale serve` na hoście (`scripts/https-serve.sh`, `pnpm https:serve`) wystawia web na 443 → 7410 i admina na 8443 → 7411 z certyfikatem Let's Encrypt od Tailscale, tylko w tailnecie. Proxy przekazuje HTTP na `127.0.0.1`, a Server Actions działają bez `allowedOrigins`. Ciasteczko `sano-profile` nie ma `Secure` świadomie, żeby dostęp po HTTP w LAN (porty 7410 i 7411) dalej działał. Ryzyko: admin bez logowania jest osiągalny pod `:8443` z całego tailnetu, więc trzeba go ograniczyć ACL-em.
+
+46. **Skąd wzięły się ikony i jak je odtworzyć?**
+    Jedno źródło `app/icon.svg`, a `pnpm pwa:icons` (`apps/web/scripts/pwa-icons.mts`, `sharp`) generuje PNG 192/512, `apple-icon.png` i `favicon.ico` (ICO składany ręcznie z PNG-ów, z kanałem alfa, bo inaczej dekoder Next go odrzuca). Wynik jest w repo, build ikon nie generuje. `sharp` jest devDependency web, żeby nie zmieniał rozwiązania `next` w innych pakietach.
+
 ## Ćwiczenia do nauki
 
 ### Przepisy i katalog
@@ -309,3 +348,10 @@ Metryki sukcesu: zob. pytanie 6.
 19. Otwórz `packages/core/src/presentation/recipe-image.ts` i policz: jak z adresu `/zdjecia/<uuid>-<16 znaków>.webp` powstają adresy miniatury i szerokości 480 i 960 (`recipeImageVariantSrc`)? Które z nazw `parseRecipeImageFileName` odrzuci: `../x.webp`, `<uuid>-<id>_1600w.webp`, `<uuid>-<id>_192x192.WEBP`, `<uuid>-<id>_480w.webp`? Sprawdź w przeglądarce, co zwróci `/zdjecia/…` dla każdej z nich (200 albo 404) i co dostanie `<img>` z `RecipePhoto`, gdy adres w bazie jest spoza schematu.
 20. Otwórz `docker/garage/init.sh`, `docker-compose.yml` i `scripts/storage-env.sh`. Wyjaśnij, co się stanie, gdy: (a) usuniesz wolumen `garage-data` i uruchomisz `pnpm docker:up`, (b) zmienisz `S3_WEB_SECRET_ACCESS_KEY` w `.env` i zrestartujesz, (c) wywołasz `pnpm db:up` na świeżym klonie bez `.env`. Dlaczego `pnpm db:up` czeka na `garage-init`?
 21. Dodaj w `packages/core/src/infrastructure/storage/s3-recipe-image-reader.ts` import z `../../application/recipes/change-recipe-image` i uruchom `pnpm --filter @sano/core lint`. Którą regułę Sheriffa (`sheriff.config.ts`, tag `core:infrastructure`) naruszasz i czemu port `RecipeImageStore` leży w `application/recipe-images.ts`, a nie w `application/recipes/`?
+
+### PWA i brak sieci
+
+22. Otwórz `apps/web/public/sw.js` (`networkOrOffline`) i `apps/web/src/app/offline/page.tsx`. Prześledź, co zobaczy użytkownik, który w zainstalowanej aplikacji otwiera `/przepisy/<id>`, gdy (a) telefon jest w trybie samolotowym, (b) kontener `web` jest zatrzymany, a `tailscale serve` działa, (c) serwer odpowiada po 15 s. Co zrobi „Spróbuj ponownie” w każdym z tych przypadków i dlaczego wystarczy `location.reload()`?
+23. Otwórz `apps/web/next.config.ts` i `apps/web/src/features/pwa/service-worker-registration.tsx`. Wyjaśnij, co się stanie na telefonie po `pnpm docker:up` bez podbicia wersji, dlaczego `SANO_BUILD_ID` jest ustawiane przez `??=` w `process.env`, a nie zwykłą stałą, i co zmieni się, gdy usuniesz nagłówek `Cache-Control: no-cache` dla `/sw.js`.
+24. Otwórz `apps/web/public/sw.js#precacheOfflinePage`. Przewidź, co zostanie w cache, gdy font z `url()` w CSS zwróci 404, i dlaczego `cache.put(OFFLINE_URL, page)` jest ostatnie. Następnie uruchom `pnpm --filter @sano/web build && pnpm --filter @sano/web start`, otwórz Application → Cache Storage i porównaj listę z tym, co wynika z kodu.
+25. Otwórz `scripts/https-serve.sh`. Wyjaśnij, skąd skrypt bierze porty, co się stanie po zmianie `WEB_PORT` w `.env`, i dlaczego `off` ma `|| true` przy każdej z dwóch komend.
