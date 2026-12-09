@@ -93,6 +93,8 @@ export interface RecipeEditDto {
   /** Wersja do kontroli równoległych zapisów: formularz odsyła ją przy zapisie. */
   version: string;
   groupIds: string[];
+  /** Adres zdjęcia (pełna wersja), zmieniany osobnym formularzem, nie zapisem przepisu. */
+  imageUrl?: string;
   prepTimeMinutes: number;
   totalTimeMinutes: number;
   baseServings: number;

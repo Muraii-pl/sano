@@ -44,7 +44,8 @@ export class PrismaRecipeRepository implements RecipeRepository {
     const data = {
       name: recipe.name,
       status: recipe.status,
-      imageUrl: recipe.imageUrl ?? null,
+      // Bez `imageUrl`: zdjęcie zmienia tylko `changeImage` (osobny formularz), więc zapis treści
+      // z formularza otwartego przed wgraniem zdjęcia go nie cofnie. Nowy przepis: domyślnie null.
       prepTimeMinutes: recipe.prepTimeMinutes,
       totalTimeMinutes: recipe.totalTimeMinutes,
       baseServings: recipe.baseServings.value,
@@ -112,6 +113,19 @@ export class PrismaRecipeRepository implements RecipeRepository {
       where: { id, status: from },
       data: { status: to },
     });
+    if (count === 0) throw changedMeanwhile();
+  }
+
+  async changeImage(id: RecipeId, from: string | undefined, to: string | undefined): Promise<void> {
+    // Surowy SQL, bo `updateMany` Prismy ustawia `@updatedAt`, a to jest wersja formularza treści:
+    // wgranie zdjęcia dawałoby konflikt przy zapisie formularza otwartego na tej samej stronie.
+    const count = await this.prisma.$executeRaw`
+      UPDATE "Recipe"
+      SET "imageUrl" = ${to ?? null}::text
+      WHERE "id" = ${id}::uuid
+        AND "imageUrl" IS NOT DISTINCT FROM ${from ?? null}::text
+        AND "status" <> 'ARCHIVED'::"RecipeStatus"
+    `;
     if (count === 0) throw changedMeanwhile();
   }
 

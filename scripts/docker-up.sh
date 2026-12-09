@@ -9,5 +9,8 @@ WEB_VERSION="$(node -p 'require("./apps/web/package.json").version')"
 ADMIN_VERSION="$(node -p 'require("./apps/admin/package.json").version')"
 export WEB_VERSION ADMIN_VERSION
 
+# Brakujące sekrety magazynu zdjęć (ADR 008): dopisuje tylko to, czego nie ma w .env.
+bash scripts/storage-env.sh
+
 echo "web ${WEB_VERSION}, admin ${ADMIN_VERSION}"
 exec docker compose up -d --build "$@"

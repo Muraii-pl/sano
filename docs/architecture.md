@@ -77,19 +77,19 @@ packages/domain (reguły, przeliczenia)   infrastructure/prisma → PostgreSQL
 
 - Odczyt: Server Component → fasada → use case → repozytorium → PostgreSQL. Obliczenia przez `packages/domain`.
 - Zapis: formularz / komponent kliencki → Server Action (publiczny endpoint `POST`) → fasada → use case (walidacja zod, reguły domeny) → repozytorium.
-- Route Handlers (`app/api/*`) tylko tam, gdzie potrzebny jest zwykły endpoint HTTP (np. upload zdjęć, dane dla service workera; oba planowane, dziś żadnego Route Handlera nie ma).
+- Route Handlers tylko tam, gdzie potrzebny jest zwykły endpoint HTTP. Dziś jeden: `GET /zdjecia/[plik]` w web i adminie, plik zdjęcia potrawy z magazynu S3 z `Cache-Control: immutable` (ADR 008). Upload zdjęcia idzie Server Action, nie Route Handlerem. Dane dla service workera: planowane.
 - Admin to osobna aplikacja i osobny kontener, więc da się go zabezpieczyć niezależnie od web.
   TODO: autoryzacja (użytkownicy i admin), strategia cache/offline w PWA.
 
 ## Wdrożenie
 
 - Docker Compose na lokalnym serwerze, dostęp tylko po VPN (docs/decisions/002-docker-deployment.md).
-- Dane Postgresa trzymamy na wolumenie `postgres-data`. Wolumen na zdjęcia dojdzie razem z uploadem zdjęć (planowane).
+- Dane Postgresa trzymamy na wolumenie `postgres-data`, a zdjęcia potraw w Garage (S3) na wolumenach `garage-meta` i `garage-data` (ADR 008).
 - Konfiguracja przez zmienne środowiskowe, wzór w `.env.example`.
 
 ## Integracje zewnętrzne
 
-Brak (na razie). Zdjęcia przepisów: na start wolumen dyskowy, na który admin zapisuje, a web czyta (TODO: potwierdzić, czy wolumen współdzielony czy obiektowy storage, np. MinIO).
+Magazyn zdjęć potraw: Garage, serwer zgodny z S3, jako usługa w tym samym Docker Compose (ADR 008). Admin zapisuje kluczem z prawem zapisu, web czyta kluczem tylko do odczytu; przeglądarka dostaje pliki przez Route Handler aplikacji (`/zdjecia/[plik]`), nie bezpośrednio z Garage. Konfigurację (bucket, klucze) robi jednorazowa usługa `garage-init`, a sekrety dopisuje do `.env` `pnpm storage:env`.
 
 ## Miejsca wrażliwe
 

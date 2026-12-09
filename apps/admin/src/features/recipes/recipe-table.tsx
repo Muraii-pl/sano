@@ -1,7 +1,7 @@
 import { type RecipeStatus } from "@sano/core";
 import { getAdminCore } from "@sano/core/admin";
-import { formatKcal, formatMacro, formatMinutes } from "@sano/core/format";
-import { WarningIcon } from "@sano/ui";
+import { formatKcal, formatMacro, formatMinutes, recipeImageSources } from "@sano/core/format";
+import { RecipePhoto, WarningIcon } from "@sano/ui";
 import Link from "next/link";
 import { connection } from "next/server";
 import { StatusBadge } from "@/features/status/status-badge";
@@ -71,12 +71,21 @@ export async function RecipeTable({ query, status, groupId }: RecipeTableProps) 
           return (
             <tr key={recipe.id} className="hover:bg-ink-soft">
               <th scope="row" className="py-2 pr-4 font-bold">
-                <Link
-                  href={`/przepisy/${recipe.id}`}
-                  className="text-ink underline-offset-4 hover:underline"
-                >
-                  {recipe.name}
-                </Link>
+                <span className="flex items-center gap-3">
+                  {/* Miniatura ozdobna: nazwę czyta się z linku obok. */}
+                  <RecipePhoto
+                    source={
+                      recipe.imageUrl ? recipeImageSources(recipe.imageUrl, "thumb") : undefined
+                    }
+                    size="thumb"
+                  />
+                  <Link
+                    href={`/przepisy/${recipe.id}`}
+                    className="text-ink underline-offset-4 hover:underline"
+                  >
+                    {recipe.name}
+                  </Link>
+                </span>
               </th>
               <td className="py-2 pr-4">
                 <StatusBadge status={recipe.status} />

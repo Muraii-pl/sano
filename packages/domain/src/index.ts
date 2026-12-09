@@ -41,6 +41,17 @@ export {
   type IngredientSubstitute,
 } from "./recipes/recipe";
 export {
+  RECIPE_IMAGE_MAX_BYTES,
+  RECIPE_IMAGE_MAX_PIXELS,
+  RECIPE_IMAGE_INPUT_TYPES,
+  RECIPE_IMAGE_THUMB_SIZE,
+  RECIPE_IMAGE_WIDTHS,
+  RECIPE_IMAGE_FULL_WIDTH,
+  isRecipeImageInputType,
+  type RecipeImageInputType,
+  type RecipeImageWidth,
+} from "./recipes/recipe-image";
+export {
   checkRecipeProducts,
   recipePublicationIssues,
   type RecipeProductIssue,

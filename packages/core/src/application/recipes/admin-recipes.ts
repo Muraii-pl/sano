@@ -138,6 +138,7 @@ function toRecipeEditDto(recipe: Recipe, products: readonly Product[]): RecipeEd
     status: recipe.status,
     version: recipe.version!, // przepis z bazy zawsze ma wersję
     groupIds: [...recipe.groupIds],
+    imageUrl: recipe.imageUrl,
     prepTimeMinutes: recipe.prepTimeMinutes,
     totalTimeMinutes: recipe.totalTimeMinutes,
     baseServings: recipe.baseServings.value,

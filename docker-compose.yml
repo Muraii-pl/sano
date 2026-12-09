@@ -1,11 +1,15 @@
-# Całość aplikacji: baza, jednorazowa migracja, web i admin (ADR 002).
+# Całość aplikacji: baza, magazyn zdjęć (Garage, S3), jednorazowa migracja i konfiguracja
+# magazynu, web i admin (ADR 002, ADR 008).
 #   docker compose up -d --build
-# Porty wystawiamy tylko w sieci lokalnej / VPN. Postgres tylko na 127.0.0.1.
+# Porty wystawiamy tylko w sieci lokalnej / VPN. Postgres i S3 tylko na 127.0.0.1.
 name: sano
 
 x-app-env: &app-env
   DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
   APP_TIME_ZONE: ${APP_TIME_ZONE:-Europe/Warsaw}
+  S3_ENDPOINT: http://garage:3900
+  S3_REGION: garage
+  S3_BUCKET: ${S3_BUCKET:-recipe-images}
 
 services:
   postgres:
@@ -26,6 +30,45 @@ services:
       timeout: 3s
       retries: 10
 
+  # Magazyn zdjęć potraw (ADR 008). Obraz bez powłoki: konfigurację robi `garage-init`.
+  garage:
+    image: dxflrs/garage:v2.6.0
+    restart: unless-stopped
+    command: ["/garage", "server", "--single-node"]
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?brak GARAGE_RPC_SECRET w .env (pnpm storage:env)}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?brak GARAGE_ADMIN_TOKEN w .env (pnpm storage:env)}
+    ports:
+      # Tylko localhost: S3 dla `pnpm dev`. API administracyjne (3903) tylko w sieci Compose.
+      - "127.0.0.1:${S3_HOST_PORT:-7439}:3900"
+    volumes:
+      - ./docker/garage/garage.toml:/etc/garage.toml:ro
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Jednorazowo: bucket i klucze (admin: odczyt i zapis, web: odczyt). Idempotentne.
+  garage-init:
+    image: curlimages/curl:8.17.0
+    environment:
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}
+      S3_BUCKET: ${S3_BUCKET:-recipe-images}
+      S3_ADMIN_ACCESS_KEY_ID: ${S3_ADMIN_ACCESS_KEY_ID:?brak S3_ADMIN_ACCESS_KEY_ID w .env (pnpm storage:env)}
+      S3_ADMIN_SECRET_ACCESS_KEY: ${S3_ADMIN_SECRET_ACCESS_KEY:?brak S3_ADMIN_SECRET_ACCESS_KEY w .env}
+      S3_WEB_ACCESS_KEY_ID: ${S3_WEB_ACCESS_KEY_ID:?brak S3_WEB_ACCESS_KEY_ID w .env (pnpm storage:env)}
+      S3_WEB_SECRET_ACCESS_KEY: ${S3_WEB_SECRET_ACCESS_KEY:?brak S3_WEB_SECRET_ACCESS_KEY w .env}
+    entrypoint: ["/bin/sh", "/init.sh"]
+    volumes:
+      - ./docker/garage/init.sh:/init.sh:ro
+    depends_on:
+      garage:
+        condition: service_healthy
+    restart: "no"
+
   migrate:
     build:
       context: .
@@ -45,11 +88,17 @@ services:
         # Wersja do etykiety obrazu; ustawia ją `pnpm docker:up` (ADR 006).
         APP_VERSION: ${WEB_VERSION:-unknown}
     restart: unless-stopped
-    environment: *app-env
+    environment:
+      <<: *app-env
+      # Web tylko czyta zdjęcia: klucz bez prawa zapisu.
+      S3_WEB_ACCESS_KEY_ID: ${S3_WEB_ACCESS_KEY_ID}
+      S3_WEB_SECRET_ACCESS_KEY: ${S3_WEB_SECRET_ACCESS_KEY}
     ports:
       - "${WEB_PORT:-7410}:3000"
     depends_on:
       migrate:
+        condition: service_completed_successfully
+      garage-init:
         condition: service_completed_successfully
 
   admin:
@@ -61,12 +110,19 @@ services:
         # Wersja do etykiety obrazu; ustawia ją `pnpm docker:up` (ADR 006).
         APP_VERSION: ${ADMIN_VERSION:-unknown}
     restart: unless-stopped
-    environment: *app-env
+    environment:
+      <<: *app-env
+      S3_ADMIN_ACCESS_KEY_ID: ${S3_ADMIN_ACCESS_KEY_ID}
+      S3_ADMIN_SECRET_ACCESS_KEY: ${S3_ADMIN_SECRET_ACCESS_KEY}
     ports:
       - "${ADMIN_PORT:-7411}:3000"
     depends_on:
       migrate:
         condition: service_completed_successfully
+      garage-init:
+        condition: service_completed_successfully
 
 volumes:
   postgres-data:
+  garage-meta:
+  garage-data:

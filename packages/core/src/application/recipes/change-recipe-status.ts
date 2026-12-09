@@ -8,6 +8,8 @@ import {
   type RecipeRepository,
 } from "@sano/domain";
 import { NotFoundError } from "../errors";
+import type { RecipeImageStore } from "../recipe-images";
+import { removeRecipeImageQuietly } from "./change-recipe-image";
 import { recipeIdInput, type RecipeIdInput } from "./recipe-input";
 
 async function load(recipes: RecipeRepository, rawInput: RecipeIdInput): Promise<Recipe> {
@@ -59,9 +61,15 @@ export class ArchiveRecipe {
   }
 }
 
-/** Use case: usunięcie przepisu. Domena dopuszcza tylko szkic (nie był widoczny w aplikacji). */
+/**
+ * Use case: usunięcie przepisu. Domena dopuszcza tylko szkic (nie był widoczny w aplikacji).
+ * Pliki zdjęcia usuwa po usunięciu przepisu (przy błędzie zostaje osierocony plik, ADR 008).
+ */
 export class DeleteRecipe {
-  constructor(private readonly recipes: RecipeRepository) {}
+  constructor(
+    private readonly recipes: RecipeRepository,
+    private readonly images: RecipeImageStore,
+  ) {}
 
   async execute(input: RecipeIdInput): Promise<void> {
     const recipe = await load(this.recipes, input);
@@ -70,5 +78,6 @@ export class DeleteRecipe {
       `Nie można usunąć przepisu „${recipe.name}”: usunąć można tylko szkic, opublikowany zarchiwizuj`,
     );
     await this.recipes.delete(recipe.id, recipe.status);
+    await removeRecipeImageQuietly(this.images, recipe.imageUrl);
   }
 }

@@ -1,6 +1,6 @@
 import type { MealDto, RecipeSummaryDto } from "@sano/core";
-import { formatMealTime, formatMinutes } from "@sano/core/format";
-import { buttonStyles } from "@sano/ui";
+import { formatMealTime, formatMinutes, recipeImageSources } from "@sano/core/format";
+import { RecipePhoto, buttonStyles } from "@sano/ui";
 import Form from "next/form";
 import Link from "next/link";
 import { NutritionFacts } from "@/features/nutrition/nutrition-facts";
@@ -58,8 +58,17 @@ export function RecipeChoice({ plan, meal, query, recipes }: RecipeChoiceProps) 
                   key={recipe.id}
                   className="border-line bg-sheet rounded-control flex flex-col gap-3 border p-3"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
+                  <div className="flex items-start gap-3">
+                    {/* Miniatura dla myszy i dotyku; czytnik i klawiatura mają „Zobacz przepis”. */}
+                    <Link href={`/przepisy/${recipe.id}`} tabIndex={-1} aria-hidden="true">
+                      <RecipePhoto
+                        source={
+                          recipe.imageUrl ? recipeImageSources(recipe.imageUrl, "thumb") : undefined
+                        }
+                        size="thumb"
+                      />
+                    </Link>
+                    <div className="min-w-0 flex-1">
                       <h3 className="leading-6 font-bold">{recipe.name}</h3>
                       <p className="text-muted text-sm">{formatMinutes(recipe.totalTimeMinutes)}</p>
                     </div>

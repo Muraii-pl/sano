@@ -13,6 +13,12 @@ export {
   type PageWidth,
 } from "./notebook-header";
 export { MarginList, type MarginListProps } from "./margin-list";
+export {
+  RecipePhoto,
+  PlateIllustration,
+  type RecipePhotoProps,
+  type RecipePhotoSource,
+} from "./recipe-photo";
 export { SkipLink, MAIN_CONTENT_ID } from "./skip-link";
 export {
   ArrowLeftIcon,

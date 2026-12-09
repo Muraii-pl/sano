@@ -1,4 +1,5 @@
-import { MAIN_CONTENT_ID, NotebookHeader } from "@sano/ui";
+import { recipeImageSources } from "@sano/core/format";
+import { MAIN_CONTENT_ID, NotebookHeader, RecipePhoto } from "@sano/ui";
 import Link from "next/link";
 import { IngredientList } from "./ingredient-list";
 import { loadRecipe } from "./load-recipe";
@@ -26,6 +27,14 @@ export async function RecipeDetails({ id, servingsParam }: RecipeDetailsProps) {
         id={MAIN_CONTENT_ID}
         className="mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-4 py-6"
       >
+        {/* Szerokość zdjęcia: `max-w-md` (28rem) minus odstępy po bokach (2 × 1rem). */}
+        <RecipePhoto
+          source={recipe.imageUrl ? recipeImageSources(recipe.imageUrl, "full") : undefined}
+          size="full"
+          alt={`Zdjęcie: ${recipe.name}`}
+          sizes="(min-width: 28rem) 26rem, calc(100vw - 2rem)"
+          priority
+        />
         <RecipeFacts recipe={recipe} />
         <section aria-labelledby="recipe-ingredients" className="flex flex-col gap-4">
           <h2 id="recipe-ingredients" className="text-xl font-bold">

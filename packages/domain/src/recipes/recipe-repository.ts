@@ -18,7 +18,8 @@ export interface RecipeRepository {
   /** Posortowane po nazwie. */
   findAll(filter?: RecipeFilter): Promise<Recipe[]>;
   /**
-   * Zapis całego agregatu (grupy, składniki, zamienniki) w jednej transakcji.
+   * Zapis całego agregatu (grupy, składniki, zamienniki) w jednej transakcji, bez zdjęcia
+   * (`changeImage`).
    * Bez `expected`: nowy przepis. Z nim: zmiana istniejącego, tylko jeśli w bazie nadal ma ten
    * status i (gdy podana) tę wersję (`Recipe.version`), inaczej konflikt: zapis ze starej karty nie
    * cofnie nowszych zmian ani publikacji.
@@ -29,6 +30,13 @@ export interface RecipeRepository {
    * O tym, czy przejście jest dozwolone, decyduje wcześniej domena. Zmienia wersję przepisu.
    */
   changeStatus(id: RecipeId, from: RecipeStatus, to: RecipeStatus): Promise<void>;
+  /**
+   * Sama zmiana zdjęcia (adres wersji pełnej albo `undefined` = brak), tylko jeśli w bazie nadal jest
+   * adres `from` i przepis nie jest archiwalny (inaczej konflikt). Nie zmienia wersji przepisu:
+   * zdjęcie ma osobny formularz, a formularz treści otwarty na tej samej stronie nie może przez nie
+   * dostać konfliktu. Zapis całego agregatu (`save`) zdjęcia nie zmienia.
+   */
+  changeImage(id: RecipeId, from: string | undefined, to: string | undefined): Promise<void>;
   /** Usunięcie, tylko jeśli w bazie nadal ma podany status (inaczej konflikt). */
   delete(id: RecipeId, expectedStatus: RecipeStatus): Promise<void>;
 }

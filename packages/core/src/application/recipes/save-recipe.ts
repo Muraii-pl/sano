@@ -66,8 +66,7 @@ export class UpdateRecipe {
     // w bazie (wyścig między odczytem a zapisem), tutaj tylko wcześniej i z tym samym komunikatem.
     if (recipe.version !== input.version) throw changedMeanwhile();
     await assertGroupsExist(this.groups, input.groupIds);
-    // Zdjęcie nie jest jeszcze w formularzu: zostaje to, które było.
-    const updated = recipe.update({ ...toDetails(input), imageUrl: recipe.imageUrl });
+    const updated = recipe.update(toDetails(input));
     await assertProductsAllowed(this.products, updated, recipe);
     await this.recipes.save(updated, { status: recipe.status, version: input.version });
   }

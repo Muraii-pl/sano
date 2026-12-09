@@ -1,13 +1,14 @@
 import type { RecipeFormDto } from "@sano/core";
-import { formatMinutes, formatServings } from "@sano/core/format";
-import { MAIN_CONTENT_ID, NotebookHeader } from "@sano/ui";
+import { formatMinutes, formatServings, recipeImageSources } from "@sano/core/format";
+import { MAIN_CONTENT_ID, NotebookHeader, RecipePhoto } from "@sano/ui";
 import { connection } from "next/server";
 import { BackLink } from "@/features/navigation/back-link";
 import { StatusBadge } from "@/features/status/status-badge";
-import { RECIPE_FORM_LIMITS } from "./form-limits";
+import { RECIPE_FORM_LIMITS, RECIPE_IMAGE_LIMITS } from "./form-limits";
 import { ingredientLabel } from "./ingredient-label";
 import { loadRecipeForm } from "./load-recipe-form";
 import { RecipeForm } from "./recipe-form";
+import { RecipeImageForm } from "./recipe-image-form";
 import { RecipeStatusActions } from "./recipe-status-actions";
 
 export function BackToRecipes() {
@@ -38,7 +39,16 @@ export async function RecipePage({ id, justCreated }: RecipePageProps) {
         className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-4 py-6"
       >
         {recipe.can.edit ? (
-          <RecipeForm form={form} limits={RECIPE_FORM_LIMITS} justCreated={justCreated} />
+          <>
+            <RecipeForm form={form} limits={RECIPE_FORM_LIMITS} justCreated={justCreated} />
+            {/* Osobny formularz: zdjęcie zapisuje się od razu, niezależnie od pól przepisu. */}
+            <RecipeImageForm
+              recipeId={recipe.id}
+              recipeName={recipe.name}
+              imageUrl={recipe.imageUrl}
+              limits={RECIPE_IMAGE_LIMITS}
+            />
+          </>
         ) : (
           <RecipeReadOnly form={form} />
         )}
@@ -53,7 +63,12 @@ export async function RecipePage({ id, justCreated }: RecipePageProps) {
 export async function NewRecipeForm() {
   await connection();
   const form = await loadRecipeForm();
-  return <RecipeForm form={form} limits={RECIPE_FORM_LIMITS} />;
+  return (
+    <>
+      <RecipeForm form={form} limits={RECIPE_FORM_LIMITS} />
+      <p className="text-muted text-sm">Zdjęcie dodasz po zapisaniu szkicu.</p>
+    </>
+  );
 }
 
 /** Archiwalny przepis: bez edycji, te same informacje co w formularzu. */
@@ -65,6 +80,13 @@ function RecipeReadOnly({ form }: { form: RecipeFormDto }) {
       <p className="border-line text-muted border-l-4 py-1 pl-3">
         Przepis jest zarchiwizowany: nie ma go na listach w aplikacji i nie można go edytować.
       </p>
+      <RecipePhoto
+        source={recipe.imageUrl ? recipeImageSources(recipe.imageUrl, "full") : undefined}
+        size="full"
+        alt={`Zdjęcie: ${recipe.name}`}
+        sizes="20rem"
+        className="max-w-80"
+      />
       <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2">
         <dt className="font-bold">Grupy</dt>
         <dd>{groups.join(", ")}</dd>

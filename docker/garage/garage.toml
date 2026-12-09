@@ -1,0 +1,23 @@
+# Garage: magazyn S3 na zdjęcia potraw (ADR 008). Jeden węzeł, bez replikacji: kopia zapasowa
+# wolumenów `garage-meta` i `garage-data` razem z bazą.
+# Sekrety nie są tutaj: `GARAGE_RPC_SECRET` i `GARAGE_ADMIN_TOKEN` przychodzą ze środowiska
+# (docker-compose.yml, wartości w `.env`, wzór w `.env.example`).
+
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+# Jeden węzeł: sqlite jest bezpieczniejszy niż domyślny lmdb przy nagłym wyłączeniu.
+db_engine = "sqlite"
+
+replication_factor = 1
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "127.0.0.1:3901"
+
+[s3_api]
+# Region musi się zgadzać z `S3_REGION` w aplikacjach.
+s3_region = "garage"
+api_bind_addr = "[::]:3900"
+
+[admin]
+# Tylko w sieci Compose (bez portu na hoście): używa go `garage-init`.
+api_bind_addr = "[::]:3903"

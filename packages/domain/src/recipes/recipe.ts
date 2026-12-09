@@ -9,6 +9,7 @@ import type {
   RecipeIngredientId,
 } from "../shared/ids";
 import type { Servings } from "../shared/servings";
+import { validImageUrl } from "./recipe-image";
 
 /**
  * Zamiennik składnika: inny produkt z własną gramaturą dla bazowej liczby porcji.
@@ -59,7 +60,6 @@ export interface RecipeDetails {
   readonly name: string;
   /** Co najmniej jedna grupa (etykiety, bez kolejności). */
   readonly groupIds: readonly RecipeGroupId[];
-  readonly imageUrl?: string;
   readonly prepTimeMinutes: number;
   readonly totalTimeMinutes: number;
   readonly baseServings: Servings;
@@ -71,6 +71,11 @@ export interface RecipeDetails {
 export interface RecipeProps extends RecipeDetails {
   readonly id: RecipeId;
   readonly status: RecipeStatus;
+  /**
+   * Adres pełnej wersji zdjęcia potrawy (np. `/zdjecia/<plik>.webp`); brak = przepis bez zdjęcia.
+   * Nie jest polem formularza: zmienia je tylko `changeImage`, z osobnego formularza zdjęcia.
+   */
+  readonly imageUrl?: string;
   /**
    * Znacznik zapisanej wersji (z bazy) do kontroli równoległych zapisów: zapis przechodzi tylko,
    * jeśli w bazie nadal jest ta wersja. Nieprzezroczysty dla domeny; brak = przepis jeszcze niezapisany.
@@ -94,6 +99,7 @@ export class Recipe {
       ...validDetails(props),
       id: props.id,
       status: props.status,
+      imageUrl: validImageUrl(props.imageUrl),
       version: props.version,
     });
     if (recipe.status === "PUBLISHED") recipe.assertPublishable();
@@ -190,14 +196,37 @@ export class Recipe {
     return issues;
   }
 
+  /** Zmiana pól formularza. Zdjęcie zostaje bez zmian (ma osobny formularz). */
   update(details: RecipeDetails): Recipe {
     invariant(this.isEditable(), `Nie można edytować przepisu „${this.name}”: jest zarchiwizowany`);
     return Recipe.create({
       ...details,
       id: this.id,
       status: this.status,
+      imageUrl: this.props.imageUrl,
       version: this.props.version,
     });
+  }
+
+  /**
+   * Nowe zdjęcie albo jego usunięcie (`undefined`). Jak `update`: tylko szkic i opublikowany.
+   * Bez pełnych reguł zapisu (`create`), bo zdjęcie nie zmienia treści przepisu: opublikowany
+   * przepis, który po zaostrzeniu reguł byłby niepełny, nadal może dostać zdjęcie.
+   */
+  changeImage(imageUrl: string | undefined): Recipe {
+    this.assertImageChangeable();
+    return new Recipe({ ...this.props, imageUrl: validImageUrl(imageUrl) });
+  }
+
+  /**
+   * Reguła `changeImage` bez zmiany: use case sprawdza ją przed obróbką i zapisem plików, żeby
+   * dla archiwalnego przepisu nie powstały pliki w magazynie.
+   */
+  assertImageChangeable(): void {
+    invariant(
+      this.isEditable(),
+      `Nie można zmienić zdjęcia przepisu „${this.name}”: jest zarchiwizowany`,
+    );
   }
 
   /**

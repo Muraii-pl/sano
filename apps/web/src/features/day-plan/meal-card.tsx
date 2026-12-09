@@ -1,6 +1,6 @@
 import type { MealDto } from "@sano/core";
-import { formatKcal, formatMealTime } from "@sano/core/format";
-import { CheckIcon, SkipIcon, SwapIcon, buttonStyles } from "@sano/ui";
+import { formatKcal, formatMealTime, recipeImageSources } from "@sano/core/format";
+import { CheckIcon, RecipePhoto, SkipIcon, SwapIcon, buttonStyles } from "@sano/ui";
 import Link from "next/link";
 import { MacroFacts } from "@/features/nutrition/nutrition-facts";
 import { MealStateButtons } from "./meal-state-buttons";
@@ -47,10 +47,18 @@ export function MealCard({ plan, meal, canMarkEaten, eatenHintId }: MealCardProp
       {recipe ? (
         // Pominięty: przekreślony i w kolorze `muted` (bez przezroczystości: kontrast ≥ 4,5:1).
         <div className="flex flex-col gap-2">
-          <div className="flex items-baseline justify-between gap-3">
+          <div className="flex items-center gap-3">
+            {/* Miniatura dla myszy i dotyku; czytnik i klawiatura mają link z nazwą obok. */}
+            <Link href={`/przepisy/${recipe.id}?porcje=1`} tabIndex={-1} aria-hidden="true">
+              <RecipePhoto
+                source={recipe.imageUrl ? recipeImageSources(recipe.imageUrl, "thumb") : undefined}
+                size="thumb"
+                className={skipped ? "grayscale" : ""}
+              />
+            </Link>
             <Link
               href={`/przepisy/${recipe.id}?porcje=1`}
-              className={`min-w-0 font-bold underline-offset-4 hover:underline ${
+              className={`min-w-0 flex-1 font-bold underline-offset-4 hover:underline ${
                 skipped ? "text-muted line-through" : "text-ink"
               }`}
             >

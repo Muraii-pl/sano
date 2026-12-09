@@ -32,6 +32,8 @@ export {
   MIN_PLAN_DATE,
   MAX_PLAN_DATE,
   MAX_RECIPE_MINUTES,
+  RECIPE_IMAGE_MAX_BYTES,
+  RECIPE_IMAGE_INPUT_TYPES,
 } from "@sano/domain";
 export type * from "./application/recipes/dto";
 export type { ListRecipesInput } from "./application/recipes/list-recipes";

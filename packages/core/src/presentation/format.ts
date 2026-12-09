@@ -49,6 +49,16 @@ export function formatPercent(
   return plPercent.format(percent / 100).replace(/\s/g, NBSP);
 }
 
+/** Rozmiar pliku w megabajtach (1 MB = 1024 × 1024 B), np. „10 MB”. */
+export function formatMegabytes(bytes: number): string {
+  return withUnit(plDecimal.format(bytes / (1024 * 1024)), "MB");
+}
+
+/** Rozdzielczość w megapikselach, np. „50 Mpx”. */
+export function formatMegapixels(pixels: number): string {
+  return withUnit(plDecimal.format(pixels / 1_000_000), "Mpx");
+}
+
 export function formatMinutes(minutes: number): string {
   return withUnit(plInteger.format(minutes), "min");
 }

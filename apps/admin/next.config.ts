@@ -28,6 +28,11 @@ const nextConfig: NextConfig = {
   // Docker: samodzielny serwer; tracing od roota monorepo, żeby objąć packages/*.
   output: "standalone",
   outputFileTracingRoot: path.resolve(import.meta.dirname, "../.."),
+  // Zdjęcie potrawy (do 10 MB, RECIPE_IMAGE_MAX_BYTES) idzie Server Action. Limit obejmuje
+  // wszystkie akcje panelu; admin jest tylko w VPN (ADR 008).
+  experimental: {
+    serverActions: { bodySizeLimit: "11mb" },
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

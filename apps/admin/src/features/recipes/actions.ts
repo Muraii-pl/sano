@@ -104,3 +104,34 @@ export async function changeRecipeStatusAction(
   const message = op === "publish" ? "Opublikowano przepis." : "Zarchiwizowano przepis.";
   return { status: "saved", message, at: Date.now() };
 }
+
+/**
+ * Zdjęcie przepisu: osobny formularz z polem `op` (`save` z plikiem `image` albo `remove`).
+ * Typ i rozmiar sprawdza use case; plik większy niż limit Server Action (11 MB w `next.config.ts`)
+ * zatrzymuje formularz w przeglądarce.
+ */
+export async function changeRecipeImageAction(
+  recipeId: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const op = String(formData.get("op") ?? "");
+  const images = getAdminCore().recipes.image;
+  try {
+    if (op === "save") {
+      const file = formData.get("image");
+      if (!(file instanceof File)) throw new ValidationError({ image: "Wybierz plik ze zdjęciem" });
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      await images.set.execute({ recipeId, type: file.type, bytes });
+    } else if (op === "remove") {
+      await images.remove.execute({ recipeId });
+    } else {
+      return { status: "error", error: "Nieznana operacja.", fieldErrors: {}, at: Date.now() };
+    }
+  } catch (error) {
+    return toFormError(error);
+  }
+  refresh();
+  const message = op === "save" ? "Zapisano zdjęcie." : "Usunięto zdjęcie.";
+  return { status: "saved", message, at: Date.now() };
+}
