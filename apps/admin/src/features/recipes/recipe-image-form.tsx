@@ -180,7 +180,8 @@ function ImageUpload({ state, action, pending, recipeName, imageUrl, limits }: I
             className="file:border-line file:bg-sheet file:rounded-control text-sm file:mr-3 file:min-h-9 file:cursor-pointer file:border file:px-3 file:font-bold"
           />
           <p id={`${FIELD_ID}-hint`} className="text-muted text-sm">
-            JPEG, PNG lub WebP, najwyżej {maxSize}. Aplikacja przytnie zdjęcie do kadru 4:3.
+            JPEG, PNG lub WebP, najwyżej {maxSize}. W aplikacji zdjęcie jest pokazywane w kadrze
+            4:3, więc brzegi mogą być obcięte.
           </p>
           {error ? (
             <p id={`${FIELD_ID}-error`} role="alert" className="text-margin text-sm font-bold">

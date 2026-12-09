@@ -65,7 +65,7 @@ export const config: SheriffConfig = {
       ]),
     ),
     // Implementacje portów: błędy i porty z `application/`, nic z use case'ów. Presentation: nazwy
-    // plików zdjęć (`presentation/recipe-image`), wspólne dla zapisu, odczytu i loadera w web.
+    // plików zdjęć (`presentation/recipe-image`), wspólne dla zapisu, odczytu i `recipeImageSources`.
     "core:infrastructure": [sameTag, "core-app:shared", "core:presentation"],
     // Fasady łączą wszystko.
     "core:composition": [sameTag, "core-app:*", "core:infrastructure", "core:presentation"],
