@@ -1,6 +1,7 @@
 import { SkipLink, THEME_COLOR } from "@sano/ui";
 import { Suspense } from "react";
 import { TabBar, TabBarLinks } from "@/features/navigation/tab-bar";
+import { ServiceWorkerRegistration } from "@/features/pwa/service-worker-registration";
 import { fontVariables } from "@sano/ui/fonts";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
@@ -8,6 +9,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "Sano", template: "%s · Sano" },
   description: "Planowanie posiłków na cały dzień",
+  // iOS: nazwa pod ikoną na ekranie początkowym i tryb pełnoekranowy po dodaniu (manifest iOS czyta tylko częściowo).
+  appleWebApp: { title: "Sano", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
@@ -26,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={<TabBarLinks pathname={null} />}>
           <TabBar />
         </Suspense>
+        <ServiceWorkerRegistration />
       </body>
     </html>
   );

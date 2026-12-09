@@ -15,7 +15,7 @@ Inspiracja UX: aplikacja Respo (zrzuty w `docs/reference/screens/`). Bierzemy z 
   - `packages/ui`: wspólny theme „Zeszyt w kratkę” (tokeny Tailwind 4, fonty, komponenty). Patrz ADR 003
 - Baza: PostgreSQL 18. ORM: Prisma 7 (adapter `pg`). Style: Tailwind CSS 4.
 - Menedżer pakietów: pnpm 12 (workspaces). Nie używaj npm ani yarn. Node 24.
-- Uruchomienie: Docker Compose (postgres, migrate, web, admin) na lokalnym serwerze, dostęp tylko po VPN. Patrz docs/decisions/002-docker-deployment.md
+- Uruchomienie: Docker Compose (postgres, migrate, web, admin) na lokalnym serwerze, dostęp tylko po VPN (Tailscale). HTTPS przez `tailscale serve` na hoście: web `https://<host>.ts.net/`, admin `:8443`. Patrz docs/decisions/002-docker-deployment.md i 009-pwa-https.md
 - Next.js 16 różni się od tego, co znasz. Przed pisaniem kodu w aplikacjach czytaj `apps/*/AGENTS.md` i dokumentację w `apps/web/node_modules/next/dist/docs/`.
 
 ## Komendy
@@ -26,6 +26,8 @@ Wszystkie z roota repo. Wymagają `.env`, którego wzór jest w `.env.example`.
 - Baza do developmentu: `pnpm db:up` (Postgres na 127.0.0.1:7432)
 - Uruchomienie lokalne (web + admin): `pnpm dev`. Jedna aplikacja: `pnpm --filter @sano/web dev`
 - Całość w Dockerze: `pnpm docker:up` (to samo co `docker compose up -d --build`, ale z wersjami aplikacji w etykietach obrazów)
+- HTTPS w tailnecie: `pnpm https:serve` (wyłączenie: `pnpm https:serve off`, ADR 009)
+- Ikony po zmianie `apps/*/src/app/icon.svg`: `pnpm pwa:icons` (wynik commitujemy)
 - Lint: `pnpm lint`
 - Typecheck: `pnpm typecheck` (w aplikacjach `next typegen && tsc`)
 - Format: `pnpm format` / `pnpm format:check`

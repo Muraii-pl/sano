@@ -28,7 +28,7 @@ Aplikacja do planowania posiłków ma być używana głównie na telefonie. Potr
 
 - Jeden framework, jeden język i wspólne typy od bazy do UI.
 - Brak publicznego REST API. Jeśli kiedyś powstanie aplikacja natywna, trzeba będzie dodać Route Handlers albo osobne API.
-- PWA w Next.js wymaga dodatkowej biblioteki do service workera (np. Serwist), a offline trzeba świadomie zaprojektować, bo strony są renderowane na serwerze.
+- PWA w Next.js wymaga service workera (z biblioteki, np. Serwist, albo własnego; wybrany własny, ADR 009), a offline trzeba świadomie zaprojektować, bo strony są renderowane na serwerze.
 - Dwie aplikacje Next.js korzystają z jednej bazy i jednej logiki przez `packages/core`. Migracje uruchamiamy z jednego miejsca.
 
 ## Do ustalenia

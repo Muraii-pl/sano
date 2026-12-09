@@ -1,0 +1,20 @@
+<!--
+  Ikona panelu admina: ta sama litera „S” co w aplikacji web (apps/web/src/app/icon.svg),
+  mniejsza, z podpisem „admin”, żeby karty obu aplikacji dało się odróżnić.
+  Napis używa fontu systemowego (ikona to obraz, nie widzi fontów strony).
+  Źródło favicon.ico: `pnpm pwa:icons` (apps/web/scripts/pwa-icons.mts).
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <pattern id="kratka" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#dce6f2" stroke-width="3"/>
+    </pattern>
+  </defs>
+  <rect width="512" height="512" fill="#fbfcfd"/>
+  <rect width="512" height="512" fill="url(#kratka)"/>
+  <path d="M120 0V512" stroke="#c23a3a" stroke-width="8"/>
+  <g transform="translate(316 196) scale(0.62) translate(-256 -256)">
+    <path d="M346 176c-10-34-44-56-90-56-50 0-86 26-86 66 0 92 182 52 182 146 0 42-40 70-96 70-50 0-86-22-98-60" fill="none" stroke="#22409a" stroke-width="48" stroke-linecap="round"/>
+  </g>
+  <text x="316" y="450" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="104" fill="#c23a3a">admin</text>
+</svg>

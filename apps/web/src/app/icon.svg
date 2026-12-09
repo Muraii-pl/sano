@@ -1,0 +1,17 @@
+<!--
+  Ikona Sano (wariant A, wybrany 2026-12-09): litera „S” atramentem na kratce z czerwonym marginesem,
+  kolory z theme „Zeszyt w kratkę” (packages/ui/src/theme.css). Pełne tło bez przezroczystości,
+  a znak w środkowych 80%, więc ten sam rysunek nadaje się na ikonę „maskable” (Android przycina do koła).
+  Źródło dla wszystkich rozmiarów PNG i favicon.ico: `pnpm pwa:icons` (apps/web/scripts/pwa-icons.mts).
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <pattern id="kratka" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#dce6f2" stroke-width="3"/>
+    </pattern>
+  </defs>
+  <rect width="512" height="512" fill="#fbfcfd"/>
+  <rect width="512" height="512" fill="url(#kratka)"/>
+  <path d="M120 0V512" stroke="#c23a3a" stroke-width="8"/>
+  <path d="M346 176c-10-34-44-56-90-56-50 0-86 26-86 66 0 92 182 52 182 146 0 42-40 70-96 70-50 0-86-22-98-60" fill="none" stroke="#22409a" stroke-width="44" stroke-linecap="round"/>
+</svg>

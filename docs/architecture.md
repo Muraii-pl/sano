@@ -2,14 +2,14 @@
 
 ## Przegląd
 
-Monorepo w jednym stacku: Next.js (App Router) + TypeScript, bez osobnego backendu. `apps/web` to aplikacja użytkownika (mobile-first). Docelowo PWA, które działa także offline dla zapisanego tygodnia i synchronizuje zmiany z bazą po powrocie sieci; dziś nie ma jeszcze manifestu ani service workera (planowane, tasks/todo.md). `apps/admin` to panel do zarządzania przepisami, składnikami, zamiennikami i grupami. Obie aplikacje czytają i zapisują dane w PostgreSQL po stronie serwera (Server Components / Server Actions) przez fasady `packages/core` (`getWebCore()`, `getAdminCore()`, ADR 004); tylko core korzysta z klienta Prisma z `packages/db`. Przeliczanie porcji i makroskładników to czysta logika w `packages/domain`. Całość działa w Docker Compose na lokalnym serwerze, dostępnym tylko przez VPN.
+Monorepo w jednym stacku: Next.js (App Router) + TypeScript, bez osobnego backendu. `apps/web` to aplikacja użytkownika (mobile-first). To PWA (ADR 009): manifest, ikony i ręczny service worker, który bez sieci pokazuje stronę „Brak połączenia”. Docelowo działa także offline dla zapisanego tygodnia i synchronizuje zmiany z bazą po powrocie sieci (osobne zadanie, tasks/todo.md). `apps/admin` to panel do zarządzania przepisami, składnikami, zamiennikami i grupami. Obie aplikacje czytają i zapisują dane w PostgreSQL po stronie serwera (Server Components / Server Actions) przez fasady `packages/core` (`getWebCore()`, `getAdminCore()`, ADR 004); tylko core korzysta z klienta Prisma z `packages/db`. Przeliczanie porcji i makroskładników to czysta logika w `packages/domain`. Całość działa w Docker Compose na lokalnym serwerze, dostępnym tylko przez VPN.
 
 ## Moduły
 
 | Katalog                             | Odpowiedzialność                                                                                                                                                                                                     |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`                          | Next.js (PWA planowane): profil (ciasteczko, cel kcal, szablon posiłków), tydzień pon–nd z kalendarzem i plan wybranego dnia, wybór przepisu do posiłku przez grupy, szczegóły przepisu z podglądem zamienników      |
-| `apps/admin`                        | Next.js: CRUD przepisów, składników (produktów), zamienników i grup (upload zdjęć planowany). MVP bez logowania                                                                                                      |
+| `apps/web`                          | Next.js (PWA, ADR 009): profil (ciasteczko, cel kcal, szablon posiłków), tydzień pon–nd z kalendarzem i plan wybranego dnia, wybór przepisu do posiłku przez grupy, szczegóły przepisu z podglądem zamienników       |
+| `apps/admin`                        | Next.js: CRUD przepisów, składników (produktów), zamienników i grup oraz upload zdjęć potraw (ADR 008). MVP bez logowania                                                                                            |
 | `packages/core`                     | Wspólny backend: use case'y w modułach kontekstów (application), repozytoria Prisma (infrastructure), fasady `@sano/core/web` i `@sano/core/admin` (ADR 004), `@sano/core/format` i `@sano/core/preview` dla klienta |
 | `packages/domain`                   | Domena DDD: konteksty catalog, recipes, meal-planning; value objects; serwis `scaleRecipe`; porty repozytoriów                                                                                                       |
 | `packages/db`                       | Schemat Prisma, migracje, klient, seed                                                                                                                                                                               |
@@ -77,13 +77,14 @@ packages/domain (reguły, przeliczenia)   infrastructure/prisma → PostgreSQL
 
 - Odczyt: Server Component → fasada → use case → repozytorium → PostgreSQL. Obliczenia przez `packages/domain`.
 - Zapis: formularz / komponent kliencki → Server Action (publiczny endpoint `POST`) → fasada → use case (walidacja zod, reguły domeny) → repozytorium.
-- Route Handlers tylko tam, gdzie potrzebny jest zwykły endpoint HTTP. Dziś jeden: `GET /zdjecia/[plik]` w web i adminie, plik zdjęcia potrawy z magazynu S3 z `Cache-Control: immutable` (ADR 008). Upload zdjęcia idzie Server Action, nie Route Handlerem. Dane dla service workera: planowane.
+- Route Handlers tylko tam, gdzie potrzebny jest zwykły endpoint HTTP. Dziś jeden: `GET /zdjecia/[plik]` w web i adminie, plik zdjęcia potrawy z magazynu S3 z `Cache-Control: immutable` (ADR 008). Upload zdjęcia idzie Server Action, nie Route Handlerem. Service worker (`public/sw.js`) nie ma własnych endpointów: strony bierze z sieci, a bez sieci podaje zapisaną `/offline` (ADR 009).
 - Admin to osobna aplikacja i osobny kontener, więc da się go zabezpieczyć niezależnie od web.
-  TODO: autoryzacja (użytkownicy i admin), strategia cache/offline w PWA.
+  TODO: autoryzacja (użytkownicy i admin), dane planu offline w PWA (tryb offline tygodnia).
 
 ## Wdrożenie
 
 - Docker Compose na lokalnym serwerze, dostęp tylko po VPN (docs/decisions/002-docker-deployment.md).
+- HTTPS w VPN: `tailscale serve` na hoście (`pnpm https:serve`), web na 443, admin na 8443, certyfikat Let's Encrypt od Tailscale (ADR 009). Service worker wymaga HTTPS poza `localhost`.
 - Dane Postgresa trzymamy na wolumenie `postgres-data`, a zdjęcia potraw w Garage (S3) na wolumenach `garage-meta` i `garage-data` (ADR 008).
 - Konfiguracja przez zmienne środowiskowe, wzór w `.env.example`.
 

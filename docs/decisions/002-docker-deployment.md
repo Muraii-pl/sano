@@ -21,14 +21,12 @@ Aplikacja jest prywatna i ma działać na własnym serwerze w sieci lokalnej, z 
 
 - Lokalnie i na serwerze działa to samo `docker compose up`. Zalecane `pnpm docker:up` (2026-12-03): to samo z `--build`, plus wersje aplikacji w etykietach obrazów (ADR 006).
 - Brak autoryzacji jest akceptowalny tylko dlatego, że dostęp mają wyłącznie użytkownicy VPN. Wystawienie aplikacji na zewnątrz wymaga najpierw dodania logowania.
-- PWA (service worker) wymaga HTTPS poza `localhost`, więc na serwerze potrzebny będzie certyfikat (TODO: reverse proxy, np. Caddy lub nginx, z certyfikatem wewnętrznym).
+- PWA (service worker) wymaga HTTPS poza `localhost`. Ustalone 2026-12-09 (ADR 009): `tailscale serve` na hoście z certyfikatem Let's Encrypt od Tailscale, web na 443, admin na 8443, bez proxy w Compose.
 
 ## Do ustalenia
 
-- Reverse proxy i HTTPS w sieci VPN.
 - Backup wolumenu Postgresa: ustalone 2026-12-02, codzienny zrzut bazy na osobny dysk (do wdrożenia). Kopia musi objąć też wolumeny Garage (`garage-meta`, `garage-data`) z tej samej chwili (ADR 008).
 - Obraz `migrate` (~2 GB, cały workspace) do odchudzenia.
-- Czy web i admin serwować z jednego proxy pod różnymi ścieżkami albo portami.
 
 ## Rozważane alternatywy
 

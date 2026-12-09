@@ -9,6 +9,7 @@
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
     "build": "pnpm --filter \"./apps/*\" build",
     "docker:up": "bash scripts/docker-up.sh",
+    "https:serve": "bash scripts/https-serve.sh",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
     "format": "prettier --write .",
@@ -22,7 +23,8 @@
     "changeset": "changeset",
     "release:status": "changeset status --verbose",
     "release:version": "changeset version",
-    "release:tag": "changeset tag"
+    "release:tag": "changeset tag",
+    "pwa:icons": "pnpm --filter @sano/web pwa:icons"
   },
   "devDependencies": {
     "@changesets/cli": "3.1.0",

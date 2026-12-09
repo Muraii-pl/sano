@@ -1,3 +1,90 @@
+# W toku: PWA web (ręczny service worker) + HTTPS w VPN (2026-12-09, plan zaakceptowany)
+
+Zakres: instalowalna aplikacja web (manifest, ikony, service worker) i HTTPS w VPN. **Bez trybu offline tygodnia** (osobne zadanie, wymaga ADR o przeliczaniu porcji na kliencie).
+
+## Cel
+
+Web da się dodać do ekranu głównego telefonu i otwiera się jak aplikacja (pełny ekran, własna ikona, kolor motywu). Bez sieci zamiast błędu przeglądarki pokazuje stronę „Brak połączenia”. Web i admin działają po HTTPS w VPN, bo poza `localhost` service worker wymaga HTTPS (ADR 002, „Do ustalenia”).
+
+## Stan dziś (sprawdzone 2026-12-09)
+
+- `apps/web/public/` i `apps/admin/public/` są puste. Nie ma manifestu, ikon (tylko `favicon.ico`) ani service workera.
+- `layout.tsx` web ustawia `themeColor` (`THEME_COLOR` z `@sano/ui`, `#fbfcfd`) i bezpieczny obszar na dole. Nie ma `appleWebApp`.
+- Next 16.4.6, `next build` na Turbopacku, `output: "standalone"`, `cacheComponents`, `partialPrefetching`.
+- Serwist 9.6.0: `@serwist/next` jest pluginem webpacka, a dla Turbopacka jest `@serwist/turbopack` (SW budowany esbuildem i serwowany przez Route Handler, peer `esbuild`).
+- Zdjęcia (`/zdjecia/[plik]`) mają już długi `Cache-Control` (`RECIPE_IMAGE_CACHE_CONTROL`), więc wystarczy cache HTTP przeglądarki i SW nie musi ich trzymać.
+- Na tej maszynie jest Tailscale (`*.tail63e25f.ts.net`), a `scripts/dev-origins.ts` już go obsługuje. Nie ma Caddy ani nginx.
+- Dokumentacja: `apps/web/node_modules/next/dist/docs/01-app/02-guides/progressive-web-apps.md`, `.../03-file-conventions/01-metadata/manifest.md`. Push i własny przycisk instalacji pomijamy (Next ich nie zaleca, na iOS nie działają).
+
+## Odpowiedzi użytkownika (2026-12-09)
+
+1. VPN to Tailscale → `tailscale serve` (P1). Serwer to ten laptop (`*.tail63e25f.ts.net`).
+2. Admin też po HTTPS (P6, port 8443).
+3. Logo nie ma → 3 warianty SVG, wybrany **A: monogram „S”** (atrament na kratce z czerwonym marginesem).
+4. „Napiszmy” → **service worker piszemy ręcznie, bez Serwista** (bez zależności, spike odpada). Biblioteka wraca pod dyskusję przy trybie offline tygodnia.
+5. „Tryb offline i tak robimy, jak uważasz” → decyzja: teraz tylko strona „Brak połączenia” (P2). Ostatni plan offline zrobimy w zadaniu trybu offline (IndexedDB, synchronizacja), żeby nie budować tymczasowego cache HTML, który i tak zostałby zastąpiony.
+
+## Propozycje
+
+- **P1. HTTPS przez `tailscale serve` na serwerze.** Certyfikat Let's Encrypt dla `*.ts.net`, któremu telefony ufają bez instalowania własnego CA. Web na `https://<host>.ts.net/`, admin na `https://<host>.ts.net:8443/`. Proxy działa poza Compose (Tailscale na hoście), a porty 7410/7411 zostają dla LAN. Alternatywa to Caddy w Compose z wewnętrznym CA, ale wtedy każdy telefon musi zainstalować certyfikat główny (na iOS to kilka kroków w ustawieniach).
+- **P2. Service worker tylko z minimalnym cache:** precache statycznych zasobów (`/_next/static`, ikony, strona offline), nawigacje zawsze z sieci (`NetworkOnly`), a bez sieci strona `/offline`. HTML i dane planu nie trafiają do cache, więc plan nigdy nie jest nieaktualny. Server Actions bez zmian.
+- **P3. Aktualizacja SW:** `skipWaiting` + `clientsClaim`, nowa wersja przejmuje stronę od razu, bez komunikatu „odśwież”. Nie ma danych offline, więc nic nie ginie.
+- **P4. SW tylko w buildzie produkcyjnym** (`next build`/`start`, Docker). W `pnpm dev` wyłączony, żeby nie mieszał w HMR.
+- **P5. Ikona:** własny prosty znak (litera „S” albo talerz na tle kratki z theme'u „Zeszyt w kratkę”), źródło SVG w repo, a PNG 192/512, maskable 512 i apple-touch 180 generowane skryptem przez `sharp` (już jest w workspace). Bez niczego z Respo.
+- **P6. Admin bez PWA**, tylko HTTPS przez to samo proxy (P1).
+- **P7. Nowy ADR 009 „PWA i HTTPS”**, a w ADR 002 punkt „Reverse proxy i HTTPS” przeniesiony do decyzji z odnośnikiem.
+
+## Plan
+
+- [x] 1. **Wybór ikony** (pytanie 3): wybrany wariant A (2026-12-09).
+- [x] 2. **Ikony + manifest** (2026-12-09). Zrobione: źródło `apps/web/src/app/icon.svg` (też favicon SVG z konwencji Next), skrypt `pnpm pwa:icons` (`scripts/pwa-icons.mts`, `sharp` jako devDependency roota) generuje `public/icons/icon-192.png`, `icon-512.png` (cele „any” i „maskable” z tego samego pliku), `app/apple-icon.png` (180, RGB) i `app/favicon.ico` (16/32/48, PNG w RGBA; zamiast domyślnej ikony Next). `app/manifest.ts` (`id`, `lang: "pl"`, `display: "standalone"`, kolory `THEME_COLOR`), `appleWebApp` w `layout.tsx`. Sprawdzone: `next dev` na porcie 7420 (7410 zajmuje kontener Docker ze starą wersją): `/manifest.webmanifest`, ikony i `/favicon.ico` → 200; w `<head>` są `manifest`, `theme-color`, `mobile-web-app-capable`, `apple-mobile-web-app-title`, trzy linki ikon; Chromium (CDP `Page.getAppManifest`, `getInstallabilityErrors`) bez błędów manifestu i instalacji. Wyłapane: PNG w ICO bez kanału alfa → Next zwracał 500 na każdej stronie, poprawione (`ensureAlpha`). `pnpm lint` i `pnpm typecheck` przechodzą. Skrypt `scripts/*.mts` nie jest objęty lintem ani typecheckiem (jak `dev-origins.ts`). Admin ma nadal domyślny favicon Next (poza zakresem).
+- [x] 3. **Service worker i strona offline** (2026-12-09). Zrobione: ręczny `apps/web/public/sw.js` (cache `sano-web-<wersja>`; przy instalacji zapisuje `/offline`, wszystkie `/_next/static/…` z jej HTML, fonty z jej CSS i ikony; nawigacje z sieci, a przy odrzuconym fetchu `/offline` pod tym samym adresem; `/_next/static` i `/icons` z cache, jeśli są; `skipWaiting`, `clients.claim`, usuwanie starych `sano-web-*`). Rejestracja `features/pwa/service-worker-registration.tsx` w `layout.tsx` (`/sw.js?v=APP_VERSION`, `updateViaCache: "none"`, tylko produkcja; w dev wyrejestrowuje SW po buildzie produkcyjnym na tym samym adresie). Strona `app/offline/page.tsx` (statyczna ○, „Spróbuj ponownie” = `location.reload()` w `features/pwa/retry-button.tsx`). `Cache-Control: no-cache` dla `/sw.js` w `next.config.ts`. Dodatkowo (prośba użytkownika): ikona admina `apps/admin/src/app/icon.svg` (mniejsze „S” + czerwony podpis „admin”) i jej `favicon.ico` z tego samego `pnpm pwa:icons`. Sprawdzone: `next build` + `next start` na 7420, Playwright (`/tmp/claude-1000/s/007771762116/scratchpad/sw-check.mjs`) 13/13: SW `activated` i kontroluje stronę, jeden cache z wersją, w cache `/offline`, CSS, 16 plików w tym fonty `.woff2`, ikony; offline twarda nawigacja na `/profil` → strona offline z tym samym adresem, z theme i fontami; „Spróbuj ponownie” bez sieci → nadal offline; nawigacja kliencka offline (zakładka Dzień) → strona offline; po powrocie sieci „Spróbuj ponownie” → przepis z sieci; bez błędów konsoli. `sw-dev-check.mjs` z trwałym profilem: po produkcji 1 rejestracja, po `next dev` na tym samym adresie 0. Admin dev (7421): `/favicon.ico` i `/icon.svg` → 200. `pnpm lint`, `pnpm typecheck`, `prettier --check` przechodzą. Ograniczenia (do ADR 009): bez podbicia wersji (ten sam `?v=`) strona offline nie odświeża się po nowym buildzie, ale jest spójna (jej pliki są w cache); Server Actions bez sieci (np. Zjedzony) działają jak dotąd, SW ich nie obsługuje.
+- [x] 4. **Docker** (2026-12-09). `pnpm docker:up` (web i admin 0.1.0) przebudował i podmienił kontenery bez zmian w `Dockerfile`: `public/` (sw.js, ikony) trafia do obrazu przez istniejące `COPY …/public`. Sprawdzone curlem na 7410: `/sw.js` 200 `application/javascript` + `Cache-Control: no-cache`; `/manifest.webmanifest` 200 `application/manifest+json`; `/offline`, ikony, `/favicon.ico`, `/apple-icon.png`, `/icon.svg` → 200; admin 7411 `/favicon.ico`, `/icon.svg` → 200. `/offline` ma `s-maxage=31536000` (tylko cache pośredniczące; SW pobiera ją z `no-store`). Playwright `sw-check.mjs` na kontenerze 13/13, `manifest-check.mjs` bez błędów manifestu i instalacji.
+- [x] 5. **HTTPS (P1)** (2026-12-09). `scripts/https-serve.sh` (`pnpm https:serve`, `pnpm https:serve off` wyłącza tylko te dwa wpisy): `tailscale serve --bg` 443 → 127.0.0.1:7410 (web), 8443 → 127.0.0.1:7411 (admin), tylko tailnet. Wymagało od użytkownika: `sudo tailscale set --operator=$USER` i włączenia HTTPS Certificates w panelu Tailscale (wcześniej `tailscale cert` → „Access denied”, a `serve` wisiał bez komunikatu). Sprawdzone: certyfikat Let's Encrypt (YE2) dla `mglowania-laptop.tail63e25f.ts.net`, ważny do 2027-03-09, `ssl_verify=0`; pierwsze żądanie 28 s (wystawianie certyfikatu), kolejne ~25 ms; `/`, `/sw.js`, manifest, admin `:8443/` → 200. Playwright (`/tmp/claude-1000/s/007771762116/scratchpad/https-check.mjs`) 5/5: SW zarejestrowany po HTTPS, Chromium bez błędów instalacji, Server Action web (wybór profilu → redirect na `/`, ciasteczko, plan dnia) i admin (zapis ustawień bez zmian → „Zapisano ustawienia.”) działają za proxy bez `serverActions.allowedOrigins`, bez błędów konsoli. Uwagi: ciasteczka profilu nie mają `Secure` (zostawione, bo HTTP w LAN na 7410/7411 nadal działa); po HTTP z LAN aplikacja działa, ale bez SW (wymaga HTTPS poza localhost).
+- [x] 6. **Weryfikacja na telefonie** (2026-12-09): użytkownik potwierdził, że działa na telefonie. Lighthouse pominięty (Chromium CDP bez błędów instalacji, krok 2, 4, 5). Plan: Android Chrome „Zainstaluj aplikację”, iOS Safari „Do ekranu początkowego”, start bez paska przeglądarki, tryb samolotowy → strona offline. Lighthouse (sekcja PWA/installability) na desktopie.
+- [ ] 7. **Dokumentacja i wersja** — dokumentacja zrobiona 2026-12-09: ADR 009 (`docs/decisions/009-pwa-https.md`), ADR 002 (HTTPS ustalone, punkty z „Do ustalenia” usunięte), ADR 001 (dopisek: ręczny SW), `docs/architecture.md` (przegląd, tabela modułów, Route Handlers, Wdrożenie), `apps/web/CLAUDE.md` (punkt PWA), `CLAUDE.md` (Stack + komendy `https:serve`, `pwa:icons`), changesety `dry-hoops-run.md` (web minor) i `twelve-dots-stop.md` (admin patch), lekcja o podglądzie obrazków w `tasks/lessons.md`. Review (subagent `reviewer`) i poprawki według rekomendacji zaakceptowanej przez użytkownika, 2026-12-09:
+  - B1 fonty z CSS: SW czyta `url(…)` z CSS względem pliku CSS (Turbopack zapisuje `../media/…`); wcześniej pętla nic nie znajdowała, a fonty były w cache tylko dzięki preloadowi w HTML. B2: HTML `/offline` trafia do cache na końcu, po swoich plikach.
+  - R1: `sharp` z roota do devDependencies `apps/web` (`0.35.6`), skrypt przeniesiony do `apps/web/scripts/pwa-icons.mts` (teraz objęty typecheckiem web), `pnpm pwa:icons` w roocie woła filtr web. Samo przeniesienie zmieniało wariant `next` dla `packages/ui` (bez `@types/node`); `@types/node` ^20 w devDependencies ui daje jeden wariant `next` w lockfile (sprawdzone `readlink -f` dla web, admin, ui; diff lockfile 7 linii).
+  - R2: nawigacja z limitem 10 s do nagłówków (timer kasowany po nagłówkach, bo strony są strumieniowane) oraz 502/503/504 → strona offline; tekst strony offline wspomina wyłączony serwer. R3: `APP_BUILD_ID` z `next.config.ts` (czas builda base36 w `process.env.SANO_BUILD_ID`, dziedziczony przez procesy robocze), `?v=<wersja>-<build>`. R4: ACL dla `:8443` opisany w ADR 009 i w skrypcie. R5: `https-serve.sh` bierze porty z `docker compose port`, `off` z `|| true`, pusty host MagicDNS kończy się komunikatem.
+  - Styl: komentarze i `Promise.all` w skrypcie ikon, ADR 001, ADR 009 pkt 1/3/4 i konsekwencje, wiersz admina w `docs/architecture.md`, sekcja „Pliki”. Pominięte (decyzja): `navigationPreload`.
+  - Sprawdzone: `pnpm lint`, `pnpm typecheck`, `format:check`; ikony po przeniesieniu skryptu identyczne (md5); `pnpm docker:up`; `sw-check.mjs` 14/14 (cache `sano-web-0.1.0-mxg5q0qr`, wszystkie 5 fontów z CSS w cache); `https-check.mjs` 5/5; `proxy-down-check.mjs`: zatrzymany kontener web → curl 502, a strona z SW → „Brak połączenia” po 167 ms, po `start` 200. Limit 10 s nie był testowany w praktyce (wymagałby zawieszonego serwera).
+  Zostało: commit na prośbę, `/opisy`.
+
+## Pliki
+
+(stan po review 2026-12-09)
+
+- `apps/web/next.config.ts` (nagłówek `/sw.js`, `APP_BUILD_ID`), `apps/web/package.json` (`sharp` devDependency, skrypt `pwa:icons`), `package.json` (skrypty `pwa:icons`, `https:serve`), `packages/ui/package.json` (`@types/node` ^20: jeden wariant `next` w lockfile), `pnpm-lock.yaml`
+- `apps/web/src/app/manifest.ts`, `apps/web/public/sw.js`, `apps/web/src/app/offline/page.tsx`
+- `apps/web/src/app/layout.tsx` (`appleWebApp`, `<ServiceWorkerRegistration />`), `apps/web/src/features/pwa/` (`service-worker-registration.tsx`, `retry-button.tsx`)
+- Ikony: źródła `apps/web/src/app/icon.svg`, `apps/admin/src/app/icon.svg`; generator `apps/web/scripts/pwa-icons.mts`; wynik `apps/web/public/icons/*`, `apps/web/src/app/{apple-icon.png,favicon.ico}`, `apps/admin/src/app/favicon.ico`
+- `scripts/https-serve.sh`, `docs/decisions/009-pwa-https.md`, ADR 001 i 002, `docs/architecture.md`, `apps/web/CLAUDE.md`, `CLAUDE.md`
+- `.changeset/dry-hoops-run.md` (web minor), `.changeset/twelve-dots-stop.md` (admin patch)
+
+## Ryzyka
+
+- Ręczny SW nie ma manifestu precache z builda: stronę offline zapisujemy w cache przy instalacji, a jej chunki `/_next/static` cache-first w trakcie. Trzeba sprawdzić w kroku 3, że `/offline` renderuje się bez sieci, także zaraz po pierwszej instalacji.
+- `public/sw.js` nie przechodzi przez TypeScript ani bundler: trzymać go krótkim, z komentarzem, i sprawdzić ESLintem (globalne `self` w konfiguracji).
+- Prerender `/offline` przy `cacheComponents`: strona musi być w pełni statyczna (bez `connection()`). `TabBar` w layoucie czyta ścieżkę, więc trzeba sprawdzić, czy fallback jest w precache jako gotowy HTML.
+- Server Actions za proxy: Next porównuje `Origin` z `Host`/`x-forwarded-host`. `tailscale serve` ustawia `X-Forwarded-*`, ale trzeba to sprawdzić krokiem 5, a w razie potrzeby `experimental.serverActions.allowedOrigins`.
+- Stary SW po zmianie strategii: przy błędnej wersji telefon trzyma zepsuty cache. P2 nie cachuje HTML, a `skipWaiting` szybko podmienia SW, więc ryzyko jest małe. W ADR opisać „wyłącznik” (SW, który się wyrejestrowuje).
+- iOS: brak `beforeinstallprompt`, instalacja tylko z menu Udostępnij. Ikona apple-touch musi być PNG bez przezroczystości.
+- `next dev` bez SW: krok 3 trzeba weryfikować na `next start`, a dev zatrzymywać po PID-zie (lekcja z `pgrep -f`).
+
+## Weryfikacja
+
+Na każdym kroku `pnpm lint` i `pnpm typecheck`. Działanie sprawdza Playwright na `next start` (manifest, rejestracja SW, offline przez `setOffline`, aktualny plan po powrocie sieci), potem Docker (`pnpm docker:up`, `curl`), potem `curl` po HTTPS i Server Action za proxy. Na koniec ręczny test instalacji na telefonie (użytkownik) i Lighthouse.
+
+## Pytania (odpowiedzi 2026-12-09 w „Odpowiedzi użytkownika” wyżej)
+
+1. **VPN i HTTPS:** czy VPN na serwerze to Tailscale (tak jak na tym laptopie)? Jeśli tak, `tailscale serve` (P1). Jeśli to inny VPN (WireGuard, OpenVPN), zostaje Caddy z wewnętrznym CA i instalacja certyfikatu na każdym telefonie. Gdzie stoi serwer: na tym laptopie czy na osobnej maszynie?
+2. **Admin:** też po HTTPS przez proxy (P6, port 8443), czy zostaje na samym `http://…:7411` w LAN?
+3. **Ikona:** masz logo lub pomysł na znak? Jeśli nie, zaproponuję 2–3 warianty SVG (monogram „S” na kratce, talerz) do wyboru przed krokiem 2.
+4. **Plan B dla Serwista:** jeśli `@serwist/turbopack` nie zadziała z Next 16.4, czy wolisz ręczny `sw.js` (~40 linii, bez biblioteki), czy przejście na build webpackiem (`next build --webpack`) z `@serwist/next`? Rekomenduję ręczny `sw.js`, bo przy P2 SW robi niewiele.
+5. **Zakres SW (P2):** zgoda, że bez sieci jest tylko strona „Brak połączenia”, a ostatnio oglądany plan się nie pokazuje? Pokazanie ostatniego planu to już początek trybu offline (osobne zadanie).
+
+---
+
 # Zakończone: Sheriff pilnuje granic modułów (2026-12-04, commity aa853ac, e3bfd29; bez /review, decyzja użytkownika)
 
 Zdjęcia potrawy były wstrzymane po kroku 2 na czas tego zadania; wznowione 2026-12-04.
@@ -1206,7 +1293,7 @@ Weryfikacja: lint i typecheck czyste, `next build` bez dostępu do bazy, `docker
 - [ ] Zdjęcie potrawy (2026-11-27): upload w adminie, wyświetlanie na ekranie przepisu (nad faktami) i miniatura na liście. Schemat ma już `Recipe.imageUrl`. Do ustalenia: wolumen współdzielony vs MinIO (docs/architecture.md#integracje-zewnętrzne), serwowanie przez Route Handler, `next/image` z rozmiarami pod telefon. Seed bez zdjęć, więc UI musi działać też bez nich.
 - [x] Admin: ustawienia aplikacji w bazie + ekran „Ustawienia” (zrobione w CRUD produktów: próg kcal produktów). Próg kcal zamienników (domyślnie 10%) dojdzie jako kolejny klucz w `AppSettingsValues` razem z ostrzeżeniem zamiennika.
 - [x] Admin (2026-11-30, w CRUD przepisów, na żywo przez `@sano/core/preview`): ostrzeżenie w formularzu zamiennika, gdy kcal odbiega od oryginału o więcej niż próg z ustawień (reguła w `packages/domain`, próg jako parametr)
-- [ ] PWA (Serwist) + reverse proxy z HTTPS w VPN (ADR 002)
+- [ ] PWA (ręczny SW, bez Serwista) + reverse proxy z HTTPS w VPN (ADR 002): w toku 2026-12-09, plan na górze pliku
 - [ ] Tryb offline dla zapisanego tygodnia + synchronizacja z bazą (2026-11-27). Zależy od PWA i planu dnia. Zakres do ustalenia przy planowaniu:
   - co trafia do pamięci urządzenia: plan tygodnia, przepisy z tego planu, produkty z makro (IndexedDB);
   - co można zmieniać offline (np. Zjedzony / Pomiń, porcje, wybór przepisu) i jak to kolejkować do wysłania po powrocie sieci;

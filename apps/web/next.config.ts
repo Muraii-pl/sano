@@ -21,13 +21,22 @@ const { version } = JSON.parse(
   readFileSync(path.resolve(import.meta.dirname, "package.json"), "utf8"),
 ) as { version: string };
 
+// Identyfikator builda dla service workera (ADR 009): `/sw.js?v=<wersja>-<build>`, więc każdy build
+// (też bez podbicia wersji) daje nowy cache strony offline i ikon. Ustawiony raz w `process.env`,
+// żeby procesy robocze builda, które wczytują config ponownie, dostały tę samą wartość.
+process.env.SANO_BUILD_ID ??= Date.now().toString(36);
+
 const nextConfig: NextConfig = {
-  env: { APP_VERSION: version },
+  env: { APP_VERSION: version, APP_BUILD_ID: process.env.SANO_BUILD_ID },
   // Dev z 127.0.0.1, LAN/VPN i Tailscale (scripts/dev-origins.ts).
   allowedDevOrigins: devOrigins(),
   // Docker: samodzielny serwer; tracing od roota monorepo, żeby objąć packages/*.
   output: "standalone",
   outputFileTracingRoot: path.resolve(import.meta.dirname, "../.."),
+  // Service worker (ADR 009): przeglądarka ma zawsze sprawdzać nową wersję, bez cache HTTP.
+  async headers() {
+    return [{ source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] }];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
