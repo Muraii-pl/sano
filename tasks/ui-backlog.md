@@ -1,6 +1,6 @@
 # UI: własne komponenty zamiast wbudowanych
 
-Na `master` od commitu 71eaffd (wcześniej gałąź `feat/ui-select`). Plik do kontynuacji po `/clear`.
+Na `master` od commitu 35deffb (wcześniej gałąź `feat/ui-select`). Plik do kontynuacji po `/clear`.
 
 ## Zrobione
 
@@ -44,7 +44,7 @@ Kolejność od najprostszych. Po każdej: lint, typecheck, sprawdzenie formularz
 
 ## Ograniczenia obecnej wersji
 
-- ~~Lista `absolute` przycinana przez `overflow`~~: zrobione 2026-12-03 (Popover API, top layer). Otwarta lista zamyka się, gdy pole zniknie z okna albo z widoku przewijanego kontenera, jak natywny `<select>` w Chrome (poprawka po review, commit 87a4abc).
+- ~~Lista `absolute` przycinana przez `overflow`~~: zrobione 2026-12-03 (Popover API, top layer). Otwarta lista zamyka się, gdy pole zniknie z okna albo z widoku przewijanego kontenera, jak natywny `<select>` w Chrome (poprawka po review, commit 0b4fded).
 - ~~`required` to tylko `aria-required`~~: zrobione 2026-12-03 (`use-required.ts`, komunikat `requiredMessage`).
 - Brak wirtualizacji: przy ponad ~50 pozycjach lepszy `Combobox` z wyszukiwaniem.
 - Ogłaszanie przez czytnik (R2, R3 z review) sprawdzone tylko w drzewie dostępności Playwright, nie w NVDA ani VoiceOver: sprawdzić przy pierwszej podmianie.
