@@ -1,6 +1,7 @@
 {
   "name": "sano",
   "private": true,
+  "license": "UNLICENSED",
   "packageManager": "pnpm@12.23.0",
   "engines": {
     "node": ">=24"
