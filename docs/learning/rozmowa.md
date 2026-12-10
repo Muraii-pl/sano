@@ -10,7 +10,7 @@ Materiał do powtórki: wypowiedź na 2 minuty, historie w formacie STAR, pytani
 >
 > Druga część to panel do wprowadzania treści: produkty z makro na 100 g, przepisy ze składnikami i zamiennikami. Zadbałem o jakość danych. Gramy są jedynym źródłem prawdy, opublikowanego produktu nie da się edytować, a jeśli kalorie nie zgadzają się z makro, admin dostaje ostrzeżenie. Zamienniki są tylko podpowiedzią, więc plan zawsze ma jedną wartość kalorii.
 >
-> Świadomie odciąłem rzeczy, które nie dawały wartości dla domowników: logowanie (dostęp jest przez VPN), ogólną listę przepisów, losowanie posiłków. Inspirowałem się przepływem z aplikacji Respo, ale bez kopiowania wyglądu i treści. Każda aplikacja ma własną wersję i changelog po polsku, więc wiadomo, co działa na serwerze. Decyzje zapisuję w ADR-ach, a korekty po rozmowach z „właścicielem produktu” w pliku lekcji. Przepisy mają zdjęcia potraw, które admin wgrywa, a użytkownik widzi na ekranie przepisu i jako miniatury w planie dnia. Web da się zainstalować na telefonie jak aplikację (ikona, start bez paska przeglądarki); bez sieci pokazuje stronę „Brak połączenia”, bo prawdziwy tryb offline to osobne zadanie. Dalej są tryb offline dla tygodnia i lista zakupów z planu.
+> Świadomie odciąłem rzeczy, które nie dawały wartości dla domowników: logowanie (dostęp jest przez VPN), ogólną listę przepisów, losowanie posiłków. Inspirowałem się przepływem z aplikacji Respo, ale bez kopiowania wyglądu i treści. Każda aplikacja ma własną wersję i changelog po polsku, więc wiadomo, co działa na serwerze. Decyzje zapisuję w ADR-ach, a korekty po rozmowach z „właścicielem produktu” w pliku lekcji. Przepis może mieć sekcje, np. sos czy dip, z własnymi składnikami i krokami: jeden licznik porcji przelicza całość, a kalorie sosu wchodzą do planu dnia. Przepisy mają zdjęcia potraw, które admin wgrywa, a użytkownik widzi na ekranie przepisu i jako miniatury w planie dnia. Web da się zainstalować na telefonie jak aplikację (ikona, start bez paska przeglądarki); bez sieci pokazuje stronę „Brak połączenia”, bo prawdziwy tryb offline to osobne zadanie. Dalej są tryb offline dla tygodnia i lista zakupów z planu.
 
 ## Historie (STAR)
 
@@ -55,6 +55,13 @@ Materiał do powtórki: wypowiedź na 2 minuty, historie w formacie STAR, pytani
 - **Zadanie:** dać ikonę i start bez paska przeglądarki oraz sensowny komunikat bez sieci, bez nowego, kosztownego elementu infrastruktury.
 - **Działanie:** porównałem własne proxy z certyfikatem (każdy telefon musiałby go zainstalować) z Tailscale, który już był w domu i daje zaufany certyfikat. Wybrałem Tailscale. Odrzuciłem cache ostatnio oglądanych stron, bo pokazywałby nieaktualny plan bez ostrzeżenia, oraz bibliotekę do service workera, bo przy kilkudziesięciu liniach byłaby samą zależnością. Zostawiłem tylko stronę „Brak połączenia”. Zauważyłem też, że wystawienie admina po HTTPS otwiera go dla całego tailnetu, więc zapisałem wymóg ograniczenia dostępu regułami ACL.
 - **Rezultat:** aplikację zainstalowano i sprawdzono na telefonie. Koszt: bez sieci nie widać planu, a admin wymaga ustawienia ACL. Prawdziwy tryb offline dostanie własną decyzję. ([decyzja 14](decyzje.md), ADR 009, `tasks/todo.md`, [przegląd, wdrożenie](przeglad.md#wdrożenie))
+
+### Historia 7: sos jako część przepisu, nie osobny przepis
+
+- **Sytuacja:** do dania z sosem czosnkowym albo dipem trzeba było mieć jeden wpis w planie, ale z gramami i kaloriami sosu. Przepis miał jedną listę składników i jedną listę kroków.
+- **Zadanie:** dodać dodatki do przepisu tak, by przeliczanie porcji i kcal dnia dalej miały jedną odpowiedź.
+- **Działanie:** zaproponowałem sekcje przepisu: nazwa dowolna, własne składniki z zamiennikami i opcjonalne kroki, wspólny licznik porcji. Odrzuciłem osobny przepis na sos (drugi posiłek w planie) i słownik sekcji. Pytałem właściciela produktu o sześć rzeczy: czy sos liczy się do kcal (tak), czy ten sam produkt może być w głównej części i w sosie (tak, raz na część), co jest wymagane do publikacji (≥1 składnik w sekcji, kroki opcjonalne), kolejność w web, model danych i limity. Zaproponowałem 5 sekcji i 60 znaków nazwy, a on odpowiedział „zachowujemy zaufanie” do admina i limity wypadły. Review wskazało lukę: archiwalny produkt mógłby wejść do sosu, więc rola produktu jest teraz sprawdzana w obrębie części.
+- **Rezultat:** sekcje działają w adminie i w web (sos po części głównej, z własną numeracją kroków). Koszt: po dodaniu sosu do istniejącego przepisu rosną kcal w już zapisanych dniach. ([decyzja 15](decyzje.md), `tasks/todo.md`, [przepisy](konteksty/przepisy.md#reguły))
 
 ## Pytania produktowe
 
@@ -121,6 +128,12 @@ Materiał do powtórki: wypowiedź na 2 minuty, historie w formacie STAR, pytani
 21. **Po co Tailscale i HTTPS, skoro aplikacja jest tylko w domu?**
     Instalowalna aplikacja wymaga service workera, a ten działa tylko po HTTPS. Tailscale już był, daje publicznie zaufany certyfikat bez instalowania własnego na każdym telefonie i nie wystawia aplikacji do internetu. Koszt: admin bez logowania jest osiągalny dla całego tailnetu, więc dostęp do niego ograniczam regułami ACL ([decyzja 14](decyzje.md), [wdrożenie](przeglad.md#wdrożenie)).
 
+22. **Jak działa sos albo dip w przepisie?**
+    To sekcja przepisu: własne składniki z zamiennikami i opcjonalne kroki. Porcje są wspólne, więc jeden licznik przelicza wszystko, a kalorie sosu liczą się do posiłku. W web sekcje idą po części głównej, z podtytułem ([decyzja 15](decyzje.md), [przepisy](konteksty/przepisy.md#reguły)).
+
+23. **Dlaczego sekcje nie mają limitu?**
+    Admin jest zaufany, a limit byłby tylko przeszkodą. Zaproponowałem 5 sekcji i 60 znaków, właściciel produktu to odrzucił. Nazwa musi tylko być niepusta i unikalna w przepisie.
+
 ### Pytania, na które repo nie odpowiada
 
 Propozycje odpowiedzi zaakceptował właściciel produktu (2026-12-02), więc można ich używać na rozmowie.
@@ -135,6 +148,7 @@ Propozycje odpowiedzi zaakceptował właściciel produktu (2026-12-02), więc mo
 | Czy aplikacja ma wspierać diety specjalne (np. bezglutenowa)? | Dziś tylko przez zamienniki i grupy. Brak oznaczeń alergenów w modelu.                                                                                                                              |
 | Co z prywatnością danych (plany jedzenia)?                    | Dane zostają na domowym serwerze, bez zewnętrznych usług. Przy kontach potrzebne będą zasady RODO.                                                                                                  |
 | Czy przykładowe przepisy mają zdjęcia?                        | Nie. Seed (`packages/db/prisma/seed.ts`) tworzy przepisy bez zdjęć, więc w świeżej bazie widać grafikę „Brak zdjęcia”. Zdjęcia wgrywa się w adminie, a `pnpm db:seed` czyści bazę, ale nie magazyn. |
+| Czy przykładowe przepisy mają sekcje?                         | Tak, jedna: „Bulgur z indykiem i cukinią” ma „Sos jogurtowy” (z czosnkiem, ok. 500 kcal na porcję z sosem). Reszta przepisów z seeda jest bez sekcji (`packages/db/prisma/seed.ts`).                |
 | Dlaczego Next.js i jeden stack?                               | ADR 001: jeden język i wspólne typy od bazy do UI, brak potrzeby osobnego API.                                                                                                                      |
 
 Metryki sukcesu: zob. pytanie 6.
@@ -177,7 +191,7 @@ Metryki sukcesu: zob. pytanie 6.
 ### Reguły i przeliczenia
 
 9. **Jak działa przeliczanie porcji?**
-   `scaleRecipe` w `packages/domain/src/recipes/portion-calculator.ts`: mnożnik `porcje / porcje_bazowe`, gramy każdego składnika i zamiennika razy mnożnik, makro z wartości na 100 g, suma tylko ze składników i podział przez porcje. Gramy są źródłem prawdy, miara domowa to prezentacja. Przykład liczbowy w [przepisach](konteksty/przepisy.md#przeliczanie-porcji-i-makro).
+   `scaleRecipe` w `packages/domain/src/recipes/portion-calculator.ts`: mnożnik `porcje / porcje_bazowe`, gramy każdego składnika i zamiennika razy mnożnik, makro z wartości na 100 g, suma tylko ze składników (części głównej i wszystkich sekcji, bez zamienników) i podział przez porcje. Gramy są źródłem prawdy, miara domowa to prezentacja. Przykład liczbowy w [przepisach](konteksty/przepisy.md#przeliczanie-porcji-i-makro).
 
 10. **Gdzie i dlaczego zaokrąglasz?**
     Tylko w `@sano/core/format`, przy wyświetlaniu. Obliczenia idą na surowych liczbach, żeby suma się nie rozjeżdżała, a web i admin pokazywały to samo ([przepisy](konteksty/przepisy.md#gdzie-są-zaokrąglenia-i-dlaczego-tylko-w-sanocoreformat)).
@@ -192,7 +206,7 @@ Metryki sukcesu: zob. pytanie 6.
     Domena jest czysta, więc może działać w przeglądarce. `@sano/core/preview` nie ma `server-only`, zamienia tekst z pól na liczby (`parseDecimal`) i woła `nutritionPerServing`, `checkSubstituteKcal` oraz `checkKcalConsistency` (`previewProductKcal`; limity zapisu sprawdza wspólne `isPlausiblePer100g`). Reguła jest jedna, bez kopii w aplikacji. Dane produktów dostarcza serwer w `RecipeFormDto`, próg ostrzeżenia produktu serwer przekazuje do formularza jako prop. Wynik mapuje na DTO to samo `toKcalCheckDto` co strona serwerowa.
 
 14. **Dlaczego składniki przepisu zapisujesz metodą „usuń i wstaw”?**
-    Nic poza przepisem nie wskazuje na id składników, a aktualizacja wiersz po wierszu złamałaby `@@unique([recipeId, productId])` przy zamianie produktów między wierszami. Miary produktu zapisuję odwrotnie, po id (`upsert`), bo wskazują na nie przepisy ([przepisy](konteksty/przepisy.md#zapis-przepisu-w-bazie)).
+    Nic poza przepisem nie wskazuje na id składników, a aktualizacja wiersz po wierszu złamałaby unikalność produktu w części (`@@unique([recipeId, sectionId, productId])` i indeks częściowy dla części głównej) przy zamianie produktów między wierszami. Sekcje, składniki i zamienniki wstawiam trzema `createMany` (id nadaje domena), żeby liczba zapytań nie rosła z rozmiarem przepisu. Miary produktu zapisuję odwrotnie, po id (`upsert`), bo wskazują na nie przepisy ([przepisy](konteksty/przepisy.md#zapis-przepisu-w-bazie)).
 
 ### Planowanie
 
@@ -308,6 +322,20 @@ Metryki sukcesu: zob. pytanie 6.
 46. **Skąd wzięły się ikony i jak je odtworzyć?**
     Jedno źródło `app/icon.svg`, a `pnpm pwa:icons` (`apps/web/scripts/pwa-icons.mts`, `sharp`) generuje PNG 192/512, `apple-icon.png` i `favicon.ico` (ICO składany ręcznie z PNG-ów, z kanałem alfa, bo inaczej dekoder Next go odrzuca). Wynik jest w repo, build ikon nie generuje. `sharp` jest devDependency web, żeby nie zmieniał rozwiązania `next` w innych pakietach.
 
+### Sekcje przepisu
+
+47. **Jak zamodelowałeś sekcje (sos, dip) w domenie i w bazie?**
+    W domenie `Recipe` ma `ingredients` i `steps` części głównej oraz `sections: RecipeSection[]` (id, nazwa, składniki, kroki) (`packages/domain/src/recipes/recipe.ts`). `allIngredients()` daje składniki wszystkich części, z niego liczy się makro i produkty do wczytania. W bazie to tabela `RecipeSection` i opcjonalne `RecipeIngredient.sectionId` (null = część główna), bez osobnej tabeli składników sekcji. Dzięki temu przepis bez sekcji działa jak dawniej, a migracja `20261210120000_recipe_sections` niczego nie przepisuje.
+
+48. **Dlaczego w bazie jest złożony klucz obcy i indeks częściowy?**
+    Składnik wskazuje sekcję kluczem `(sectionId, recipeId)` do `RecipeSection(id, recipeId)`: baza nie pozwoli przypiąć składnika do sekcji innego przepisu. Przy `sectionId = NULL` Postgres klucza nie sprawdza (MATCH SIMPLE), więc część główna działa. Z tego samego powodu `@@unique([recipeId, sectionId, productId])` nie łapie powtórzeń w części głównej (NULL ≠ NULL). Łata to indeks częściowy `WHERE "sectionId" IS NULL` (preview Prisma `partialIndexes`). Reguła „produkt raz w części” jest też w domenie (`validIngredients`), baza to druga linia obrony ([przepisy](konteksty/przepisy.md#zapis-przepisu-w-bazie)).
+
+49. **Jak pilnujesz, że archiwalny produkt nie „rozleje się” do nowej sekcji, skoro sekcje dostają nowe id przy każdym zapisie?**
+    `checkRecipeProducts` liczy role produktów w obrębie części i wiąże sekcję z zapisaną wersją po nazwie bez rozróżniania wielkości liter (`allParts`, klucz `main` albo `section:<nazwa>`). Sekcja przemianowana albo nowa nie ma poprzedniej wersji, więc jej produkty muszą być opublikowane. Alternatywa, trwałe id sekcji z formularza, wymagałaby przenoszenia id przez ukryte pola i obsługi ich podmiany.
+
+50. **Jak formularz admina wysyła sekcje i co, gdy pole zniknie z żądania?**
+    Zagnieżdżone listy idą jako JSON w ukrytych polach `ingredients` i `sections` (`actions.ts#parseJsonList`), bo `FormData` nie niesie zagnieżdżeń. Brak pola albo zepsuty JSON to `ValidationError`, nie pusta lista: zapis zastępuje składniki i sekcje w całości, więc pusta lista skasowałaby dane. Ścieżki błędów (`sections.1.ingredients.0.productId`) wracają do formularza i trafiają do właściwego wiersza.
+
 ## Ćwiczenia do nauki
 
 ### Przepisy i katalog
@@ -355,3 +383,11 @@ Metryki sukcesu: zob. pytanie 6.
 23. Otwórz `apps/web/next.config.ts` i `apps/web/src/features/pwa/service-worker-registration.tsx`. Wyjaśnij, co się stanie na telefonie po `pnpm docker:up` bez podbicia wersji, dlaczego `SANO_BUILD_ID` jest ustawiane przez `??=` w `process.env`, a nie zwykłą stałą, i co zmieni się, gdy usuniesz nagłówek `Cache-Control: no-cache` dla `/sw.js`.
 24. Otwórz `apps/web/public/sw.js#precacheOfflinePage`. Przewidź, co zostanie w cache, gdy font z `url()` w CSS zwróci 404, i dlaczego `cache.put(OFFLINE_URL, page)` jest ostatnie. Następnie uruchom `pnpm --filter @sano/web build && pnpm --filter @sano/web start`, otwórz Application → Cache Storage i porównaj listę z tym, co wynika z kodu.
 25. Otwórz `scripts/https-serve.sh`. Wyjaśnij, skąd skrypt bierze porty, co się stanie po zmianie `WEB_PORT` w `.env`, i dlaczego `off` ma `|| true` przy każdej z dwóch komend.
+
+### Sekcje przepisu
+
+26. Otwórz `packages/domain/src/recipes/portion-calculator.ts#scaleRecipe` i policz ręcznie „Bulgur z indykiem i cukinią” dla 1 porcji: ile kcal ma sos jogurtowy, ile cały posiłek i jak wygląda linia „Czosnek” na ekranie (`formatMeasure`, `formatGrams`). Porównaj z [planowaniem](konteksty/planowanie.md#makro-posiłku-i-dnia) i sprawdź na `/` w web po wyborze przepisu w „Obiad”.
+27. Otwórz `packages/db/prisma/migrations/20261210120000_recipe_sections/migration.sql`. Wyjaśnij, po co jest indeks `RecipeIngredient_main_part_product_key` obok `RecipeIngredient_recipeId_sectionId_productId_key` i co by się stało przy jego braku, gdy admin zapisze część główną z dwoma wierszami tego samego produktu, a domenę ominie zapytanie SQL. Dlaczego składnik sekcji innego przepisu nie wejdzie do bazy?
+28. Otwórz `packages/domain/src/recipes/recipe-products.ts#checkRecipeProducts`. Przewidź wynik, gdy produkt „Czosnek” został zarchiwizowany po zapisaniu przepisu i admin (a) zmienia tylko kroki przepisu z „Czosnkiem” w „Sosie jogurtowym”, (b) zmienia nazwę sekcji na „Sos czosnkowy”, (c) dodaje „Czosnek” do części głównej. Podaj komunikaty i ścieżki pól.
+29. Otwórz `apps/admin/src/features/recipes/sections-editor.tsx` i `recipe-form.tsx`. Prześledź, co się stanie z podglądem makro i z JSON-em w polu `sections`, gdy usuniesz kartę sekcji, a potem zapiszesz formularz z błędem w następnej sekcji. Po co jest `staleAt` i jaką ścieżkę błędu zobaczyłby admin bez niego?
+30. Otwórz `packages/core/src/application/recipes/recipe-input.ts`. Wyślij (np. skryptem) żądanie `createRecipeAction` z dwiema sekcjami „Sos” i „sos”: który błąd zwróci zod, jaką ścieżką, a który byłby w domenie (`validSections`), gdyby zod go nie złapał? Dlaczego pole `sections` nie ma `default([])`?

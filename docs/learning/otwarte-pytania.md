@@ -6,6 +6,7 @@ Co jest jeszcze nieustalone, gdzie dokumentacja i kod mogą się różnić i co 
 
 Opis w `docs/learning/` zgadza się z kodem na dzień z [README](README.md). Znane rozbieżności między innymi dokumentami repo a kodem lub decyzjami:
 
+- `tasks/todo.md` (sekcja „sekcje przepisu”, punkt P6) zakłada, że baza nie pilnuje powtórzeń produktu w części głównej (NULL ≠ NULL), a robi to tylko domena. Kod robi więcej: `schema.prisma` ma indeks częściowy `RecipeIngredient_main_part_product_key` (`where sectionId IS NULL`), dodany po review (`docs/architecture.md`, `tasks/lessons.md`). Opis w `docs/learning/` idzie za kodem.
 - `docs/decisions/003-ui-theme.md` zapowiada linię marginesu (`MarginList`) „później dla pozycji posiłków”. Decyzja użytkownika z 2026-12-02 (`tasks/lessons.md`, sekcja UI) to cofnęła: margines tylko w krokach przepisu. ADR nie ma o tym adnotacji.
 
 ## Otwarte pytania
@@ -26,6 +27,10 @@ Opis w `docs/learning/` zgadza się z kodem na dzień z [README](README.md). Zna
 14. **Server Actions bez sieci:** service worker obsługuje tylko nawigacje (GET). Zapis profilu albo stanu posiłku bez sieci kończy się błędem sieci formularza, nie stroną „Brak połączenia”, a kolejki zmian nie ma (`apps/web/public/sw.js`, filtr `request.method !== "GET"`). Czy komunikat w formularzu wystarczy do czasu trybu offline? Nie ustalono.
 15. **Brak automatycznego testu service workera:** zachowanie (timeout 10 s, 502/503/504, precache fontów z CSS, aktualizacja cache) sprawdzono ręcznie (Playwright na `next start`, Docker, HTTPS, zatrzymany kontener, telefon), bez testów w repo (decyzja MVP). Zmiana wzorców `STATIC_ASSET` / `CSS_URL` w `sw.js` albo formatu wyjścia Next (nazwy plików w HTML `/offline`) może po cichu zepsuć precache; wykryje to dopiero instalacja SW (`cache.addAll` rzuci błąd).
 16. **Ponowne pobranie strony offline po każdym buildzie:** `APP_BUILD_ID` zmienia adres SW także przy zmianie bez wpływu na `/offline` (kilkaset KB na telefon, ADR 009). Czy kiedyś porównywać skrót zawartości zamiast czasu builda? Nie ustalono.
+17. **Kalorie w zapisanych dniach po dodaniu sosu:** plan wskazuje przepis, nie kopię (decyzja 7), więc po dodaniu sekcji do przepisu rosną kcal w dniach, które już go zawierają, także zjedzonych. Changeset to odnotowuje, ale nie ustalono, czy to akceptowalne dla historii spożycia.
+18. **Bez limitów sekcji:** brak górnej granicy liczby sekcji i długości nazwy to świadoma decyzja (zaufany admin). Nie ustalono, czy przy bardzo długiej nazwie ekran przepisu w web ma ją skracać.
+19. **Indeks częściowy zależy od funkcji w wersji preview Prisma:** `@@unique(… where: { sectionId: null })` wymaga `previewFeatures = ["partialIndexes"]` w `generator` (`packages/db/prisma/schema.prisma`). Nie ustalono, jak ta funkcja zachowa się przy aktualizacji Prisma; po każdej zmianie schematu trzeba sprawdzić `prisma migrate diff` (pusty wynik = brak dryfu, `tasks/lessons.md`).
+20. **Sekcje bez automatycznych testów:** reguły per część (`validSections`, `checkRecipeProducts` z rolami po nazwie sekcji), `createMany` sekcji i złożony klucz obcy sprawdzono skryptami w scratchpadzie (`tasks/todo.md`), bez testów w repo (decyzja MVP). Testy domeny po MVP powinny zacząć od tych reguł.
 
 ## Kierunki rozwoju
 

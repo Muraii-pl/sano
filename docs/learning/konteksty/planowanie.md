@@ -210,26 +210,30 @@ Kod: `packages/domain/src/meal-planning/day-plan.ts` (`changeMealState`, `choose
 
 ## Makro posiłku i dnia
 
-Makro posiłku to `scaleRecipe(przepis, MEAL_SERVINGS).totalNutrition`, czyli zawsze 1 porcja (`MEAL_SERVINGS = Servings.of(1)` w `summarizeDay`, `packages/domain/src/meal-planning/day-summary.ts`). Algorytm przeliczenia jest opisany w [przepisach](przepisy.md#przeliczanie-porcji-i-makro). Suma dnia: `planned` bez pominiętych, `eaten` tylko zjedzone. Porównania z celem liczy `compareWithKcalGoal` (UNDER / MET / OVER) dwa razy: `plannedVsGoal` i `eatenVsGoal`.
+Makro posiłku to `scaleRecipe(przepis, MEAL_SERVINGS).totalNutrition`, czyli zawsze 1 porcja, ze składników części głównej i wszystkich sekcji przepisu (sos, dip), bez zamienników (`MEAL_SERVINGS = Servings.of(1)` w `summarizeDay`, `packages/domain/src/meal-planning/day-summary.ts`). Algorytm przeliczenia jest opisany w [przepisach](przepisy.md#przeliczanie-porcji-i-makro). Suma dnia: `planned` bez pominiętych, `eaten` tylko zjedzone. Porównania z celem liczy `compareWithKcalGoal` (UNDER / MET / OVER) dwa razy: `plannedVsGoal` i `eatenVsGoal`.
 
 `KCAL_GOAL_TOLERANCE = 0,5` (`kcal-goal.ts`) odwzorowuje zaokrąglenie ekranu do pełnych kcal: 1999,5 kcal przy celu 2000 to `MET` („Plan osiąga cel.”), a nie „2000 kcal” i „zostało 1 kcal”.
 
 ### Przykład: „Bulgur z indykiem i cukinią” w planie (1 porcja)
 
-Przepis jest bazowo na 2 porcje, więc `ratio = 1 / 2 = 0,5` (link z karty: `/przepisy/<id>?porcje=1`):
+Przepis jest bazowo na 2 porcje, więc `ratio = 1 / 2 = 0,5` (link z karty: `/przepisy/<id>?porcje=1`). Ma część główną i sekcję „Sos jogurtowy”: `scaleRecipe` liczy obie tą samą proporcją, a `totalNutrition` sumuje składniki wszystkich części ([przepisy](przepisy.md#przeliczanie-porcji-i-makro)), więc sos wchodzi do kcal posiłku.
 
-| Wiersz                      | Gramy | Na ekranie przepisu     | kcal        | B        | T        | W         |
-| --------------------------- | ----- | ----------------------- | ----------- | -------- | -------- | --------- |
-| Filet z indyka              | 150   | „150 g”                 | 156         | 34,5     | 1,8      | 0         |
-| Kasza bulgur                | 60    | „0,5 x szklanka (60 g)” | 205,2       | 7,2      | 0,78     | 45,6      |
-| Cukinia                     | 150   | „0,5 x sztuka (150 g)”  | 25,5        | 1,8      | 0,45     | 4,65      |
-| Oliwa z oliwek              | 5     | „1 x łyżeczka (5 g)”    | 44,2        | 0        | 5        | 0         |
-| ↳ zamiennik: Olej rzepakowy | 5     | „1 x łyżeczka (5 g)”    | (poza sumą) |          |          |           |
-| **Posiłek (1 porcja)**      |       |                         | **430,9**   | **43,5** | **8,03** | **50,25** |
+| Wiersz                      | Gramy | Na ekranie przepisu     | kcal        | B          | T           | W          |
+| --------------------------- | ----- | ----------------------- | ----------- | ---------- | ----------- | ---------- |
+| Filet z indyka              | 150   | „150 g”                 | 156         | 34,5       | 1,8         | 0          |
+| Kasza bulgur                | 60    | „0,5 x szklanka (60 g)” | 205,2       | 7,2        | 0,78        | 45,6       |
+| Cukinia                     | 150   | „0,5 x sztuka (150 g)”  | 25,5        | 1,8        | 0,45        | 4,65       |
+| Oliwa z oliwek              | 5     | „1 x łyżeczka (5 g)”    | 44,2        | 0          | 5           | 0          |
+| ↳ zamiennik: Olej rzepakowy | 5     | „1 x łyżeczka (5 g)”    | (poza sumą) |            |             |            |
+| Sos: Jogurt naturalny       | 75    | „4 x łyżka (75 g)”      | 45,75       | 3,225      | 1,5         | 4,65       |
+| Sos: Czosnek                | 2,5   | „0,5 x ząbek (3 g)”     | 3,725       | 0,16       | 0,0125      | 0,825      |
+| Sos: Oliwa z oliwek         | 2,5   | „0,5 x łyżeczka (3 g)”  | 22,1        | 0          | 2,5         | 0          |
+| **Posiłek (1 porcja)**      |       |                         | **502,475** | **46,885** | **12,0425** | **55,725** |
 
-- Karta posiłku: **431 kcal** w linii z nazwą, pod spodem `MacroFacts`: Białko 44 g, Tłuszcze 8 g, Węgle 50 g.
-- Bulgur jako jedyny przepis dnia, cel 2000 kcal, posiłek zaplanowany: `plannedVsGoal = compareWithKcalGoal(430,9; 2000)` → `UNDER`, różnica −1569,1, `ratio` 0,215. Podsumowanie: „0 kcal spożyte”, „cel 2000 kcal”, „Zaplanowane 431 kcal. Zostało 1569 kcal do celu (21%).” (procent w dół, `formatPercent(…, "floor")`).
-- Po kliknięciu „Zjedzony”: `eaten` = 430,9, więc „431 kcal spożyte”, a wiersz „Spożyte” w tabeli makro: 431 kcal, 44 g, 8 g, 50 g. Zaplanowane bez zmian, bo zjedzony też jest zaplanowany.
+- Sos ma 71,575 kcal, czyli bez niego posiłek miałby 430,9 kcal. Oliwa występuje w obu częściach (produkt może się powtórzyć w innej części).
+- Karta posiłku: **502 kcal** w linii z nazwą, pod spodem `MacroFacts`: Białko 47 g, Tłuszcze 12 g, Węgle 56 g.
+- Bulgur jako jedyny przepis dnia, cel 2000 kcal, posiłek zaplanowany: `plannedVsGoal = compareWithKcalGoal(502,475; 2000)` → `UNDER`, różnica −1497,525, `ratio` 0,2512. Podsumowanie: „0 kcal spożyte”, „cel 2000 kcal”, „Zaplanowane 502 kcal. Zostało 1498 kcal do celu (25%).” (procent w dół, `formatPercent(…, "floor")`).
+- Po kliknięciu „Zjedzony”: `eaten` = 502,475, więc „502 kcal spożyte”, a wiersz „Spożyte” w tabeli makro: 502 kcal, 47 g, 12 g, 56 g. Zaplanowane bez zmian, bo zjedzony też jest zaplanowany.
 - Po kliknięciu „Pomiń”: oba wiersze 0 kcal, komunikat „Zostało 2000 kcal do celu (0%).”.
 
 ## Walidacje
