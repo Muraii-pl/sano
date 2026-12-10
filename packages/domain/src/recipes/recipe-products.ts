@@ -1,10 +1,13 @@
 import type { Product } from "../catalog/product";
 import type { HouseholdMeasureId, ProductId } from "../shared/ids";
-import type { Recipe, RecipeDetails } from "./recipe";
+import type { Recipe, RecipeDetails, RecipeIngredient } from "./recipe";
 
 /** Naruszenie reguły produktu w konkretnym wierszu formularza. */
 export interface RecipeProductIssue {
-  /** Ścieżka pola, np. `ingredients.2.productId`, `ingredients.0.substitutes.1.measureId`. */
+  /**
+   * Ścieżka pola, np. `ingredients.2.productId`, `ingredients.0.substitutes.1.measureId`,
+   * w sekcji `sections.1.ingredients.0.productId`.
+   */
   readonly path: string;
   readonly message: string;
 }
@@ -17,24 +20,36 @@ export interface RecipeProductIssue {
  *   kroków nie wymuszała wymiany produktów, ale produkt nie „rozlał się” na nowe wiersze:
  *   jako składnik, jeśli był składnikiem; jako zamiennik, jeśli był zamiennikiem tego samego składnika;
  * - miara musi należeć do produktu z tego samego wiersza.
+ * Role liczymy w obrębie części: archiwalny produkt z części głównej nie trafi do nowej sekcji
+ * (i odwrotnie). Sekcje dostają nowe id przy każdym zapisie, więc z zapisaną wersją wiążemy je
+ * po nazwie (unikalnej w przepisie bez rozróżniania wielkości liter): sekcja przemianowana albo
+ * nowa nie ma poprzedniej wersji, więc jej produkty muszą być opublikowane.
  *
  * Zwraca listę naruszeń ze ścieżkami pól, żeby UI pokazało błąd przy właściwym wierszu.
  * @param products produkty z `referencedProductIds` (brakujące = nie istnieją).
  * @param previous zapisana wersja przepisu (brak przy nowym przepisie).
  */
 export function checkRecipeProducts(
-  details: Pick<RecipeDetails, "ingredients">,
+  details: Pick<RecipeDetails, "ingredients" | "sections">,
   products: readonly Product[],
-  previous?: Pick<RecipeDetails, "ingredients">,
+  previous?: Pick<RecipeDetails, "ingredients" | "sections">,
 ): RecipeProductIssue[] {
   const byId = new Map(products.map((p) => [p.id, p]));
-  const previousIngredients = new Set(previous?.ingredients.map((i) => i.productId));
+  // Klucze ról z częścią na początku (`partKey`), żeby rola z jednej części nie przeszła do innej.
+  const previousParts = previous ? allParts(previous) : [];
+  const previousIngredients = new Set(
+    previousParts.flatMap((part) => part.ingredients.map((i) => roleKey(part.key, i.productId))),
+  );
   const previousSubstituteProducts = new Set(
-    previous?.ingredients.flatMap((i) => i.substitutes.map((s) => s.productId)),
+    previousParts.flatMap((part) =>
+      part.ingredients.flatMap((i) => i.substitutes.map((s) => roleKey(part.key, s.productId))),
+    ),
   );
   const previousSubstitutes = new Set(
-    previous?.ingredients.flatMap((i) =>
-      i.substitutes.map((s) => pairKey(i.productId, s.productId)),
+    previousParts.flatMap((part) =>
+      part.ingredients.flatMap((i) =>
+        i.substitutes.map((s) => roleKey(part.key, pairKey(i.productId, s.productId))),
+      ),
     ),
   );
   const issues: RecipeProductIssue[] = [];
@@ -69,25 +84,50 @@ export function checkRecipeProducts(
     }
   };
 
-  details.ingredients.forEach((ingredient, index) => {
-    const path = `ingredients.${index}`;
-    checkRow(
-      path,
-      ingredient.productId,
-      ingredient.measureId,
-      previousIngredients.has(ingredient.productId),
-    );
-    ingredient.substitutes.forEach((substitute, subIndex) => {
+  for (const part of allParts(details)) {
+    part.ingredients.forEach((ingredient, index) => {
+      const path = `${part.path}.${index}`;
       checkRow(
-        `${path}.substitutes.${subIndex}`,
-        substitute.productId,
-        substitute.measureId,
-        previousSubstitutes.has(pairKey(ingredient.productId, substitute.productId)),
-        previousSubstituteProducts.has(substitute.productId),
+        path,
+        ingredient.productId,
+        ingredient.measureId,
+        previousIngredients.has(roleKey(part.key, ingredient.productId)),
       );
+      ingredient.substitutes.forEach((substitute, subIndex) => {
+        checkRow(
+          `${path}.substitutes.${subIndex}`,
+          substitute.productId,
+          substitute.measureId,
+          previousSubstitutes.has(
+            roleKey(part.key, pairKey(ingredient.productId, substitute.productId)),
+          ),
+          previousSubstituteProducts.has(roleKey(part.key, substitute.productId)),
+        );
+      });
     });
-  });
+  }
   return issues;
+}
+
+/**
+ * Składniki każdej części przepisu: ścieżka listy w formularzu i klucz części do porównania
+ * z zapisaną wersją (część główna stała, sekcja po nazwie bez rozróżniania wielkości liter).
+ */
+function allParts(
+  details: Pick<RecipeDetails, "ingredients" | "sections">,
+): { path: string; key: string; ingredients: readonly RecipeIngredient[] }[] {
+  return [
+    { path: "ingredients", key: "main", ingredients: details.ingredients },
+    ...details.sections.map((section, index) => ({
+      path: `sections.${index}.ingredients`,
+      key: `section:${section.name.trim().toLocaleLowerCase("pl")}`,
+      ingredients: section.ingredients,
+    })),
+  ];
+}
+
+function roleKey(partKey: string, value: string): string {
+  return `${partKey}|${value}`;
 }
 
 /**

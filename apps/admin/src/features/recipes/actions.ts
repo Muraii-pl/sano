@@ -45,8 +45,9 @@ export async function updateRecipeAction(
 
 /**
  * Pola proste jako tekst (liczby parsuje schemat w use case'ie), kroki i wskazówki jako
- * powtórzone pola (kolejność z formularza). Składniki z zamiennikami to zagnieżdżona lista,
- * więc formularz wysyła je jako JSON w jednym ukrytym polu; kształt sprawdza zod w use case'ie.
+ * powtórzone pola (kolejność z formularza). Składniki z zamiennikami i sekcje (sos, dip…) to
+ * zagnieżdżone listy, więc formularz wysyła je jako JSON w ukrytych polach; kształt sprawdza zod
+ * w use case'ie.
  */
 function readRecipeForm(formData: FormData): RecipeDetailsInput {
   const text = (key: string) => String(formData.get(key) ?? "");
@@ -58,24 +59,31 @@ function readRecipeForm(formData: FormData): RecipeDetailsInput {
     baseServings: text("baseServings"),
     steps: formData.getAll("step").map(String),
     tips: formData.getAll("tip").map(String),
-    ingredients: parseIngredients(formData.get("ingredients")),
+    ingredients: parseJsonList<RecipeDetailsInput["ingredients"]>(
+      formData,
+      "ingredients",
+      "składników",
+    ),
+    sections: parseJsonList<RecipeDetailsInput["sections"]>(formData, "sections", "sekcji"),
   };
 }
 
-function parseIngredients(raw: FormDataEntryValue | null): RecipeDetailsInput["ingredients"] {
-  // Brak pola to złe żądanie, nie pusta lista: zapis skasowałby składniki przepisu.
-  // Pustą listę formularz wysyła jawnie jako "[]".
+/**
+ * Lista z ukrytego pola JSON. Brak pola albo zepsuty JSON to złe żądanie, nie pusta lista:
+ * zapis skasowałby składniki albo sekcje przepisu. Pustą listę formularz wysyła jawnie jako "[]".
+ */
+function parseJsonList<T>(formData: FormData, field: string, what: string): T {
+  const raw = formData.get(field);
   if (raw === null) {
     throw new ValidationError({
-      ingredients: "Brak listy składników w formularzu. Odśwież stronę i spróbuj ponownie.",
+      [field]: `Brak listy ${what} w formularzu. Odśwież stronę i spróbuj ponownie.`,
     });
   }
   try {
-    return JSON.parse(String(raw)) as RecipeDetailsInput["ingredients"];
+    return JSON.parse(String(raw)) as T;
   } catch {
-    // Nie zamieniamy na pustą listę: zapis skasowałby składniki przepisu.
     throw new ValidationError({
-      ingredients: "Nie udało się odczytać składników. Odśwież stronę i spróbuj ponownie.",
+      [field]: `Nie udało się odczytać ${what}. Odśwież stronę i spróbuj ponownie.`,
     });
   }
 }

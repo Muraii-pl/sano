@@ -1,18 +1,37 @@
+import type { RecipeSectionDto } from "@sano/core";
 import { MarginList } from "@sano/ui";
 
 /**
  * Kroki przygotowania (prawdziwa sekwencja: numeracja na marginesie) i wskazówki (bez numerów).
+ * Najpierw kroki części głównej, potem sekcji z krokami (podtytuł, numeracja od 1 w każdej).
  * Domena dopuszcza przepis bez kroków i bez wskazówek: wtedy sekcji nie pokazujemy.
  */
-export function RecipeSteps({ steps, tips }: { steps: string[]; tips: string[] }) {
+export function RecipeSteps({
+  steps,
+  sections,
+  tips,
+}: {
+  steps: string[];
+  sections: Pick<RecipeSectionDto, "sectionId" | "name" | "steps">[];
+  tips: string[];
+}) {
+  const sectionsWithSteps = sections.filter((section) => section.steps.length > 0);
   return (
     <>
-      {steps.length > 0 ? (
-        <section aria-labelledby="recipe-steps">
-          <h2 id="recipe-steps" className="mb-1 text-xl font-bold">
+      {steps.length > 0 || sectionsWithSteps.length > 0 ? (
+        <section aria-labelledby="recipe-steps" className="flex flex-col gap-4">
+          <h2 id="recipe-steps" className="-mb-3 text-xl font-bold">
             Jak to zrobić?
           </h2>
-          <MarginList items={steps} className="-ml-2" />
+          {steps.length > 0 ? <MarginList items={steps} className="-ml-2" /> : null}
+          {sectionsWithSteps.map((section) => (
+            <section key={section.sectionId} aria-labelledby={`steps-${section.sectionId}`}>
+              <h3 id={`steps-${section.sectionId}`} className="text-lg font-bold">
+                {section.name}
+              </h3>
+              <MarginList items={section.steps} className="-ml-2" />
+            </section>
+          ))}
         </section>
       ) : null}
       {tips.length > 0 ? (

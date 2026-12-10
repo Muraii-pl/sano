@@ -3,12 +3,21 @@
 import { submitWithoutReset } from "@sano/ui/form-hooks";
 import type { RecipeFormDto } from "@sano/core";
 import { Button, IDLE, TextField, fieldError, type FormState } from "@sano/ui";
+import { previewNutritionPerServing } from "@sano/core/preview";
 import { MultiSelect } from "@sano/ui/select";
 import Link from "next/link";
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useMemo, useRef, useState } from "react";
 import { createRecipeAction, updateRecipeAction } from "./actions";
-import { IngredientsEditor } from "./ingredients-editor";
+import {
+  IngredientsEditor,
+  NutritionSummary,
+  previewAmount,
+  toIngredientRows,
+  toInputRow,
+  type IngredientRow,
+} from "./ingredients-editor";
 import { LineListEditor } from "./line-list-editor";
+import { SectionsEditor, toSectionInput, type SectionRow } from "./sections-editor";
 
 export interface RecipeFormLimits {
   nameMaxLength: number;
@@ -76,6 +85,25 @@ export function RecipeForm({ form, limits, justCreated = false }: RecipeFormProp
   );
 }
 
+/** Zapisane składniki i sekcje → wiersze edytorów z kluczami 0, 1, 2… */
+function toInitialRows(recipe: RecipeFormDto["recipe"]): {
+  ingredients: IngredientRow[];
+  sections: SectionRow[];
+  nextKey: number;
+} {
+  let key = 0;
+  const newKey = () => key++;
+  const ingredients = toIngredientRows(recipe?.ingredients ?? [], newKey);
+  const sections = (recipe?.sections ?? []).map((section) => ({
+    key: newKey(),
+    name: section.name,
+    ingredients: toIngredientRows(section.ingredients, newKey),
+    initialSteps: section.steps,
+    steps: [...section.steps],
+  }));
+  return { ingredients, sections, nextKey: key };
+}
+
 /** Liczba do pola tekstowego (puste dla nowego przepisu). */
 function toInput(value: number | undefined): string {
   return value === undefined ? "" : String(value);
@@ -100,6 +128,21 @@ function RecipeFields({
     totalTimeMinutes: toInput(recipe?.totalTimeMinutes),
     baseServings: toInput(recipe?.baseServings ?? 1),
   });
+
+  // Wiersze startowe dostają klucze 0, 1, 2… z lokalnego licznika, a dalsze (w zdarzeniach)
+  // ze wspólnego licznika formularza: klucze są w id pól, więc unikalne na stronie.
+  const [initialRows] = useState(() => toInitialRows(recipe));
+  const keyCounter = useRef(initialRows.nextKey);
+  const newKey = () => keyCounter.current++;
+  const [ingredients, setIngredients] = useState(initialRows.ingredients);
+  const [sections, setSections] = useState(initialRows.sections);
+  // Makro na porcję ze wszystkich części (sos też się je), liczone przez domenę.
+  const nutrition = previewNutritionPerServing(
+    [...ingredients, ...sections.flatMap((s) => s.ingredients)].map((row) =>
+      previewAmount(form.products, row),
+    ),
+    times.baseServings,
+  );
 
   const groupsError = fieldError(state, "groupIds");
   const groupOptions = useMemo(
@@ -209,13 +252,34 @@ function RecipeFields({
       </fieldset>
 
       {/*
-        Zapis zastępuje składniki w całości, więc edytor zawsze wysyła pełną listę
-        (inaczej zapis innych pól skasowałby składniki).
+        Zapis zastępuje składniki i sekcje w całości, więc formularz zawsze wysyła pełne listy
+        (inaczej zapis innych pól skasowałby składniki albo sos).
       */}
+      <input type="hidden" name="ingredients" value={JSON.stringify(ingredients.map(toInputRow))} />
+      <input type="hidden" name="sections" value={JSON.stringify(sections.map(toSectionInput))} />
+      <NutritionSummary
+        preview={nutrition}
+        empty={ingredients.length === 0 && sections.every((s) => s.ingredients.length === 0)}
+      />
       <IngredientsEditor
+        rows={ingredients}
+        onRowsChange={setIngredients}
+        newKey={newKey}
+        pathPrefix="ingredients"
+        legend="Składniki"
+        hint={
+          <p className="text-muted max-w-3xl text-sm">
+            Gramy dla bazowej liczby porcji, z przecinkiem, np. 2,5. Miara domowa jest tylko opisem
+            (np. „sztuka”), gramy zostają źródłem prawdy. Zamienniki są tylko do podglądu w
+            aplikacji i nie wchodzą do makro. Brakuje produktu? Dodaj go i opublikuj w{" "}
+            <Link href="/produkty" className="text-ink font-bold underline underline-offset-4">
+              produktach
+            </Link>
+            .
+          </p>
+        }
+        emptyText="Brak składników. Do publikacji potrzebny co najmniej jeden."
         products={form.products}
-        initial={recipe?.ingredients ?? []}
-        baseServings={times.baseServings}
         substituteKcalTolerancePercent={form.substituteKcalTolerancePercent}
         maxIngredients={limits.maxIngredients}
         maxSubstitutes={limits.maxSubstitutes}
@@ -233,6 +297,18 @@ function RecipeFields({
         initial={recipe?.steps ?? []}
         maxRows={limits.maxLines}
         maxLength={limits.lineMaxLength}
+        state={state}
+      />
+      <SectionsEditor
+        sections={sections}
+        onSectionsChange={setSections}
+        newKey={newKey}
+        products={form.products}
+        maxIngredients={limits.maxIngredients}
+        maxSubstitutes={limits.maxSubstitutes}
+        maxLines={limits.maxLines}
+        lineMaxLength={limits.lineMaxLength}
+        substituteKcalTolerancePercent={form.substituteKcalTolerancePercent}
         state={state}
       />
       <LineListEditor

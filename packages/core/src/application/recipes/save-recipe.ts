@@ -14,6 +14,7 @@ import {
   type RecipeId,
   type RecipeIngredientId,
   type RecipeRepository,
+  type RecipeSectionId,
 } from "@sano/domain";
 import { z } from "zod";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
@@ -104,8 +105,13 @@ async function assertProductsAllowed(
   }
 }
 
-/** Wejście formularza → szczegóły domeny. Składniki i zamienniki dostają nowe id przy każdym zapisie. */
-function toDetails(input: z.output<typeof recipeDetailsInput>): RecipeDetails {
+type RecipeFormOutput = z.output<typeof recipeDetailsInput>;
+
+/**
+ * Wejście formularza → szczegóły domeny. Sekcje, składniki i zamienniki dostają nowe id przy
+ * każdym zapisie.
+ */
+function toDetails(input: RecipeFormOutput): RecipeDetails {
   return {
     name: input.name,
     groupIds: input.groupIds as RecipeGroupId[],
@@ -114,17 +120,27 @@ function toDetails(input: z.output<typeof recipeDetailsInput>): RecipeDetails {
     baseServings: Servings.of(input.baseServings),
     steps: input.steps,
     tips: input.tips,
-    ingredients: input.ingredients.map((ingredient) => ({
-      id: randomUUID() as RecipeIngredientId,
-      productId: ingredient.productId as ProductId,
-      grams: Grams.of(ingredient.grams),
-      measureId: ingredient.measureId as HouseholdMeasureId | undefined,
-      substitutes: ingredient.substitutes.map((substitute) => ({
-        id: randomUUID() as IngredientSubstituteId,
-        productId: substitute.productId as ProductId,
-        grams: Grams.of(substitute.grams),
-        measureId: substitute.measureId as HouseholdMeasureId | undefined,
-      })),
+    ingredients: toIngredients(input.ingredients),
+    sections: input.sections.map((section) => ({
+      id: randomUUID() as RecipeSectionId,
+      name: section.name,
+      ingredients: toIngredients(section.ingredients),
+      steps: section.steps,
     })),
   };
+}
+
+function toIngredients(ingredients: RecipeFormOutput["ingredients"]): RecipeDetails["ingredients"] {
+  return ingredients.map((ingredient) => ({
+    id: randomUUID() as RecipeIngredientId,
+    productId: ingredient.productId as ProductId,
+    grams: Grams.of(ingredient.grams),
+    measureId: ingredient.measureId as HouseholdMeasureId | undefined,
+    substitutes: ingredient.substitutes.map((substitute) => ({
+      id: randomUUID() as IngredientSubstituteId,
+      productId: substitute.productId as ProductId,
+      grams: Grams.of(substitute.grams),
+      measureId: substitute.measureId as HouseholdMeasureId | undefined,
+    })),
+  }));
 }

@@ -2,7 +2,7 @@ import type { AmountDto, RecipeIngredientDto } from "@sano/core";
 import { formatIngredientAmount, formatKcal, formatMacro } from "@sano/core/format";
 
 /**
- * Składniki przeliczone na wybraną liczbę porcji. Zamienniki tylko do podglądu,
+ * Składniki jednej części przepisu przeliczone na wybraną liczbę porcji. Zamienniki tylko do podglądu,
  * w natywnym <details> (bez JS), przeliczone tą samą regułą co składnik.
  * Makro składnika zawsze na 100 g (nie zmienia się z porcjami), w stałych kolumnach,
  * żeby składniki dało się porównać wzrokiem w pionie.
@@ -10,7 +10,6 @@ import { formatIngredientAmount, formatKcal, formatMacro } from "@sano/core/form
 export function IngredientList({ ingredients }: { ingredients: RecipeIngredientDto[] }) {
   return (
     <div>
-      <p className="text-muted mb-1 text-sm">Wartości odżywcze składników na 100 g.</p>
       <ul className="divide-line border-line divide-y border-y">
         {ingredients.map((line) => (
           <li key={line.ingredientId} className="py-3">

@@ -4,9 +4,17 @@ import { useRowErrors } from "@sano/ui/form-hooks";
 import { Button, fieldError, type FormState } from "@sano/ui";
 import { useRef, useState } from "react";
 
-interface LineListEditorProps {
-  /** Nazwa pola w `FormData` (powtórzona, kolejność = kolejność wierszy), np. `step`. */
-  name: string;
+/**
+ * Skąd formularz bierze teksty: powtórzone pole `name` w `FormData` (kolejność = kolejność
+ * wierszy, np. `step`) albo `onTextsChange` dla pól bez nazwy (np. kroki sekcji wysyłane w JSON).
+ * `idPrefix` (początek id pól, unikalny na stronie) domyślnie równa się `name`, więc bez nazwy
+ * jest wymagany.
+ */
+type LineListSource =
+  | { name: string; idPrefix?: string; onTextsChange?: undefined }
+  | { name?: undefined; idPrefix: string; onTextsChange: (texts: string[]) => void };
+
+type LineListEditorProps = LineListSource & {
   /** Ścieżka błędów z use case'a, np. `steps` (błąd wiersza: `steps.2`). */
   errorPath: string;
   legend: string;
@@ -20,7 +28,7 @@ interface LineListEditorProps {
   maxRows: number;
   maxLength: number;
   state: FormState;
-}
+};
 
 interface Row {
   key: number;
@@ -33,6 +41,8 @@ interface Row {
  */
 export function LineListEditor({
   name,
+  idPrefix,
+  onTextsChange,
   errorPath,
   legend,
   hint,
@@ -45,7 +55,13 @@ export function LineListEditor({
   state,
 }: LineListEditorProps) {
   const { rowError, markLayoutChanged } = useRowErrors(state);
-  const [rows, setRows] = useState<Row[]>(() => initial.map((text, key) => ({ key, text })));
+  const [rows, setRowsState] = useState<Row[]>(() => initial.map((text, key) => ({ key, text })));
+  // Nowe wiersze liczone w zdarzeniu z `rows` z bieżącego renderu (jedna zmiana na zdarzenie),
+  // żeby od razu powiadomić rodzica tymi samymi wierszami, bez efektu i bez updatera z efektem ubocznym.
+  const setRows = (next: Row[]) => {
+    setRowsState(next);
+    onTextsChange?.(next.map((row) => row.text));
+  };
   // Klucze nowych wierszy (stabilne przy usuwaniu i przesuwaniu); używany tylko w zdarzeniach.
   const nextKey = useRef(initial.length);
   // Nowy wiersz dostaje fokus, żeby od razu pisać (bez szukania pola myszką).
@@ -53,11 +69,9 @@ export function LineListEditor({
 
   const move = (index: number, by: -1 | 1) => {
     markLayoutChanged();
-    setRows((current) => {
-      const next = [...current];
-      [next[index], next[index + by]] = [next[index + by], next[index]];
-      return next;
-    });
+    const next = [...rows];
+    [next[index], next[index + by]] = [next[index + by], next[index]];
+    setRows(next);
   };
 
   const listError = fieldError(state, errorPath);
@@ -69,7 +83,7 @@ export function LineListEditor({
       {rows.length > 0 ? (
         <ol className="flex flex-col gap-3">
           {rows.map((row, index) => {
-            const id = `${name}-${row.key}`;
+            const id = `${idPrefix ?? name}-${row.key}`;
             const error = rowError(`${errorPath}.${index}`);
             const label = itemLabel(index + 1);
             return (
@@ -86,10 +100,8 @@ export function LineListEditor({
                     value={row.text}
                     autoFocus={row.key === focusKey}
                     onChange={(e) =>
-                      setRows((current) =>
-                        current.map((r) =>
-                          r.key === row.key ? { ...r, text: e.target.value } : r,
-                        ),
+                      setRows(
+                        rows.map((r) => (r.key === row.key ? { ...r, text: e.target.value } : r)),
                       )
                     }
                     aria-invalid={error ? true : undefined}
@@ -128,7 +140,7 @@ export function LineListEditor({
                     size="sm"
                     onClick={() => {
                       markLayoutChanged();
-                      setRows((current) => current.filter((r) => r.key !== row.key));
+                      setRows(rows.filter((r) => r.key !== row.key));
                     }}
                     aria-label={`Usuń: ${label.toLowerCase()}`}
                   >
@@ -151,7 +163,7 @@ export function LineListEditor({
             onClick={() => {
               const key = nextKey.current++;
               setFocusKey(key);
-              setRows((current) => [...current, { key, text: "" }]);
+              setRows([...rows, { key, text: "" }]);
             }}
           >
             {addLabel}

@@ -26,6 +26,15 @@ export interface RecipeIngredientDto extends AmountDto {
   substitutes: AmountDto[];
 }
 
+/** Sekcja przepisu (sos, dip…) przeliczona na tę samą liczbę porcji co część główna. */
+export interface RecipeSectionDto {
+  sectionId: string;
+  name: string;
+  ingredients: RecipeIngredientDto[];
+  /** Może być pusta (kroki sekcji są opcjonalne). */
+  steps: string[];
+}
+
 export interface RecipeDetailsDto {
   id: string;
   name: string;
@@ -36,9 +45,13 @@ export interface RecipeDetailsDto {
   totalTimeMinutes: number;
   baseServings: number;
   servings: number;
+  /** Makro na porcję ze wszystkich części (główna i sekcje). */
   nutritionPerServing: NutritionValues;
+  /** Składniki i kroki części głównej. */
   ingredients: RecipeIngredientDto[];
   steps: string[];
+  /** Sekcje po części głównej, w kolejności z admina. */
+  sections: RecipeSectionDto[];
   tips: string[];
 }
 
@@ -54,6 +67,7 @@ export type { RecipeStatus };
 /** Przepis na liście w adminie (wszystkie statusy). */
 export interface AdminRecipeSummaryDto extends RecipeSummaryDto {
   status: RecipeStatus;
+  /** Liczba składników ze wszystkich części (główna i sekcje). */
   ingredientCount: number;
   /** Czy przepis używa zarchiwizowanego produktu (składnik albo zamiennik) do wymiany. */
   hasArchivedProduct: boolean;
@@ -82,6 +96,12 @@ export interface RecipeIngredientEditDto {
   substitutes: RecipeSubstituteEditDto[];
 }
 
+export interface RecipeSectionEditDto {
+  name: string;
+  ingredients: RecipeIngredientEditDto[];
+  steps: string[];
+}
+
 /**
  * Zapisany przepis do formularza admina. Makro na porcję i ostrzeżenia kcal zamienników liczy
  * formularz na bieżąco (`@sano/core/preview`, reguły domeny).
@@ -100,6 +120,8 @@ export interface RecipeEditDto {
   baseServings: number;
   ingredients: RecipeIngredientEditDto[];
   steps: string[];
+  /** Sekcje (sos, dip…) w kolejności. */
+  sections: RecipeSectionEditDto[];
   tips: string[];
   /** Czego brakuje do publikacji, także produkty do wymiany (pusta = gotowy). */
   publicationIssues: string[];

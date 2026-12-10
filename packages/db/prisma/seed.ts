@@ -64,6 +64,15 @@ const products: ProductSeed[] = [
     measures: { szklanka: 180 },
   },
   { name: "Cukinia", kcal: 17, protein: 1.2, fat: 0.3, carbs: 3.1, measures: { sztuka: 300 } },
+  {
+    name: "Jogurt naturalny",
+    kcal: 61,
+    protein: 4.3,
+    fat: 2,
+    carbs: 6.2,
+    measures: { łyżka: 20 },
+  },
+  { name: "Czosnek", kcal: 149, protein: 6.4, fat: 0.5, carbs: 33, measures: { ząbek: 5 } },
 ];
 
 type IngredientSeed = {
@@ -82,6 +91,8 @@ type RecipeSeed = {
   servings: number;
   ingredients: IngredientSeed[];
   steps: string[];
+  /** Dodatkowe części (sos, dip…) z własnymi składnikami i krokami, te same porcje. */
+  sections?: { name: string; ingredients: IngredientSeed[]; steps: string[] }[];
   tips?: string[];
 };
 
@@ -144,7 +155,8 @@ const recipes: RecipeSeed[] = [
   },
   {
     name: "Bulgur z indykiem i cukinią",
-    groups: ["Obiady", "Do 450 kcal"],
+    // Z sosem ok. 500 kcal na porcję, więc bez „Do 450 kcal”.
+    groups: ["Obiady"],
     prep: 15,
     total: 30,
     servings: 2,
@@ -164,6 +176,22 @@ const recipes: RecipeSeed[] = [
       "Indyka pokrój w kostkę i podsmaż na oliwie przez 6–8 minut.",
       "Dodaj pokrojoną cukinię i duś pod przykryciem 5 minut.",
       "Wymieszaj z kaszą i dopraw do smaku.",
+      "Podawaj polane sosem jogurtowym.",
+    ],
+    sections: [
+      {
+        name: "Sos jogurtowy",
+        ingredients: [
+          { product: "Jogurt naturalny", grams: 150, measure: "łyżka" },
+          { product: "Czosnek", grams: 5, measure: "ząbek" },
+          // Oliwa jest też w części głównej: produkt może się powtórzyć w innej części.
+          { product: "Oliwa z oliwek", grams: 5, measure: "łyżeczka" },
+        ],
+        steps: [
+          "Czosnek przeciśnij przez praskę.",
+          "Wymieszaj jogurt z czosnkiem i oliwą, dopraw solą i pieprzem.",
+        ],
+      },
     ],
   },
 ];
@@ -225,8 +253,34 @@ async function main(): Promise<void> {
     groupIds.set(name, created.id);
   }
 
+  /** Wiersze składników jednej części przepisu (`sectionId` null = część główna). */
+  const ingredientRows = (
+    recipeId: string,
+    sectionId: string | null,
+    ingredients: IngredientSeed[],
+  ) =>
+    ingredients.map((ing, position) =>
+      prisma.recipeIngredient.create({
+        data: {
+          recipeId,
+          sectionId,
+          position,
+          productId: id(productIds, ing.product),
+          grams: ing.grams,
+          measureId: ing.measure ? id(measureIds, `${ing.product}/${ing.measure}`) : null,
+          substitutes: {
+            create: (ing.substitutes ?? []).map((s) => ({
+              productId: id(productIds, s.product),
+              grams: s.grams,
+              measureId: s.measure ? id(measureIds, `${s.product}/${s.measure}`) : null,
+            })),
+          },
+        },
+      }),
+    );
+
   for (const r of recipes) {
-    await prisma.recipe.create({
+    const recipe = await prisma.recipe.create({
       data: {
         name: r.name,
         status: "PUBLISHED",
@@ -236,23 +290,15 @@ async function main(): Promise<void> {
         baseServings: r.servings,
         steps: r.steps,
         tips: r.tips ?? [],
-        ingredients: {
-          create: r.ingredients.map((ing, position) => ({
-            position,
-            productId: id(productIds, ing.product),
-            grams: ing.grams,
-            measureId: ing.measure ? id(measureIds, `${ing.product}/${ing.measure}`) : null,
-            substitutes: {
-              create: (ing.substitutes ?? []).map((s) => ({
-                productId: id(productIds, s.product),
-                grams: s.grams,
-                measureId: s.measure ? id(measureIds, `${s.product}/${s.measure}`) : null,
-              })),
-            },
-          })),
-        },
       },
     });
+    await Promise.all(ingredientRows(recipe.id, null, r.ingredients));
+    for (const [position, section] of (r.sections ?? []).entries()) {
+      const created = await prisma.recipeSection.create({
+        data: { recipeId: recipe.id, name: section.name, position, steps: section.steps },
+      });
+      await Promise.all(ingredientRows(recipe.id, created.id, section.ingredients));
+    }
   }
 
   // Profil z szablonem dnia: pora jako przedział, godzina i „dowolna pora dnia” (minuty od północy).

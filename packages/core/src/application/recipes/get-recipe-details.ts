@@ -7,10 +7,11 @@ import {
   type RecipeId,
   type RecipeRepository,
   type ScaledAmount,
+  type ScaledIngredient,
 } from "@sano/domain";
 import { z } from "zod";
 import { NotFoundError } from "../errors";
-import type { AmountDto, RecipeDetailsDto } from "./dto";
+import type { AmountDto, RecipeDetailsDto, RecipeIngredientDto } from "./dto";
 import { loadProductsFor } from "./product-lookup";
 
 export const getRecipeDetailsInput = z.object({
@@ -56,13 +57,23 @@ export class GetRecipeDetails {
       nutritionPerServing: { ...scaled.nutritionPerServing },
       steps: [...recipe.steps],
       tips: [...recipe.tips],
-      ingredients: scaled.ingredients.map((line) => ({
-        ingredientId: line.ingredientId,
-        ...toAmountDto(line),
-        substitutes: line.substitutes.map(toAmountDto),
+      ingredients: scaled.ingredients.map(toIngredientDto),
+      sections: scaled.sections.map((section) => ({
+        sectionId: section.sectionId,
+        name: section.name,
+        ingredients: section.ingredients.map(toIngredientDto),
+        steps: [...section.steps],
       })),
     };
   }
+}
+
+function toIngredientDto(line: ScaledIngredient): RecipeIngredientDto {
+  return {
+    ingredientId: line.ingredientId,
+    ...toAmountDto(line),
+    substitutes: line.substitutes.map(toAmountDto),
+  };
 }
 
 function toAmountDto(amount: ScaledAmount): AmountDto {

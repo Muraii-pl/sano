@@ -6,6 +6,7 @@ export type HouseholdMeasureId = Brand<string, "HouseholdMeasureId">;
 export type MeasureUnitId = Brand<string, "MeasureUnitId">;
 export type RecipeId = Brand<string, "RecipeId">;
 export type RecipeGroupId = Brand<string, "RecipeGroupId">;
+export type RecipeSectionId = Brand<string, "RecipeSectionId">;
 export type RecipeIngredientId = Brand<string, "RecipeIngredientId">;
 export type IngredientSubstituteId = Brand<string, "IngredientSubstituteId">;
 export type DayPlanId = Brand<string, "DayPlanId">;

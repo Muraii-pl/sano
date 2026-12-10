@@ -7,6 +7,7 @@ import {
   type ProductRepository,
   type Recipe,
   type RecipeGroupId,
+  type RecipeIngredient,
   type RecipeGroupRepository,
   type RecipeId,
   type RecipeRepository,
@@ -18,6 +19,7 @@ import type {
   AdminRecipeSummaryDto,
   RecipeEditDto,
   RecipeFormDto,
+  RecipeIngredientEditDto,
   RecipeProductOptionDto,
 } from "./dto";
 import { loadProductsFor } from "./product-lookup";
@@ -64,7 +66,7 @@ export class ListRecipesForAdmin {
       nutritionPerServing: {
         ...scaleRecipe(recipe, recipe.baseServings, products).nutritionPerServing,
       },
-      ingredientCount: recipe.ingredients.length,
+      ingredientCount: recipe.allIngredients().length,
       hasArchivedProduct: recipe
         .referencedProductIds()
         .some((id) => products.get(id)?.status === "ARCHIVED"),
@@ -142,17 +144,13 @@ function toRecipeEditDto(recipe: Recipe, products: readonly Product[]): RecipeEd
     prepTimeMinutes: recipe.prepTimeMinutes,
     totalTimeMinutes: recipe.totalTimeMinutes,
     baseServings: recipe.baseServings.value,
-    ingredients: recipe.ingredients.map((ingredient) => ({
-      productId: ingredient.productId,
-      grams: ingredient.grams.value,
-      measureId: ingredient.measureId,
-      substitutes: ingredient.substitutes.map((substitute) => ({
-        productId: substitute.productId,
-        grams: substitute.grams.value,
-        measureId: substitute.measureId,
-      })),
-    })),
+    ingredients: recipe.ingredients.map(toIngredientEditDto),
     steps: [...recipe.steps],
+    sections: recipe.sections.map((section) => ({
+      name: section.name,
+      ingredients: section.ingredients.map(toIngredientEditDto),
+      steps: [...section.steps],
+    })),
     tips: [...recipe.tips],
     publicationIssues,
     can: {
@@ -161,5 +159,18 @@ function toRecipeEditDto(recipe: Recipe, products: readonly Product[]): RecipeEd
       publish: recipe.status === "DRAFT" && publicationIssues.length === 0,
       archive: recipe.canBeArchived(),
     },
+  };
+}
+
+function toIngredientEditDto(ingredient: RecipeIngredient): RecipeIngredientEditDto {
+  return {
+    productId: ingredient.productId,
+    grams: ingredient.grams.value,
+    measureId: ingredient.measureId,
+    substitutes: ingredient.substitutes.map((substitute) => ({
+      productId: substitute.productId,
+      grams: substitute.grams.value,
+      measureId: substitute.measureId,
+    })),
   };
 }

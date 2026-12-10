@@ -13,7 +13,10 @@ interface RecipeDetailsProps {
   servingsParam: string | string[] | undefined;
 }
 
-/** Ekran przepisu: fakty i makro, licznik porcji, składniki z zamiennikami, kroki i wskazówki. */
+/**
+ * Ekran przepisu: fakty i makro, licznik porcji, składniki z zamiennikami, kroki i wskazówki.
+ * Sekcje (sos, dip…) po części głównej, z podtytułem, w składnikach i w krokach.
+ */
 export async function RecipeDetails({ id, servingsParam }: RecipeDetailsProps) {
   const recipe = await loadRecipe(id, servingsParam);
   return (
@@ -40,14 +43,28 @@ export async function RecipeDetails({ id, servingsParam }: RecipeDetailsProps) {
           <h2 id="recipe-ingredients" className="text-xl font-bold">
             Składniki
           </h2>
+          {/* Jeden licznik porcji dla całego przepisu: sekcje (sos, dip…) przelicza ta sama proporcja. */}
           <ServingsStepper
             recipeId={recipe.id}
             servings={recipe.servings}
             baseServings={recipe.baseServings}
           />
+          <p className="text-muted -mb-3 text-sm">Wartości odżywcze składników na 100 g.</p>
           <IngredientList ingredients={recipe.ingredients} />
+          {recipe.sections.map((section) => (
+            <section
+              key={section.sectionId}
+              aria-labelledby={`ingredients-${section.sectionId}`}
+              className="flex flex-col gap-1"
+            >
+              <h3 id={`ingredients-${section.sectionId}`} className="text-lg font-bold">
+                {section.name}
+              </h3>
+              <IngredientList ingredients={section.ingredients} />
+            </section>
+          ))}
         </section>
-        <RecipeSteps steps={recipe.steps} tips={recipe.tips} />
+        <RecipeSteps steps={recipe.steps} sections={recipe.sections} tips={recipe.tips} />
       </main>
     </>
   );

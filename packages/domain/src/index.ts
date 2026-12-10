@@ -38,6 +38,7 @@ export {
   type RecipeDetails,
   type RecipeStatus,
   type RecipeIngredient,
+  type RecipeSection,
   type IngredientSubstitute,
 } from "./recipes/recipe";
 export {
@@ -74,6 +75,7 @@ export {
   scaleRecipe,
   type ScaledRecipe,
   type ScaledIngredient,
+  type ScaledSection,
   type ScaledAmount,
 } from "./recipes/portion-calculator";
 

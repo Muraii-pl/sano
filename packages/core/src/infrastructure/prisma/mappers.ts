@@ -16,7 +16,9 @@ import {
   type ProductId,
   type RecipeGroupId,
   type RecipeId,
+  type RecipeIngredient,
   type RecipeIngredientId,
+  type RecipeSectionId,
 } from "@sano/domain";
 import type { Prisma } from "@sano/db";
 import { sortByName } from "./sort";
@@ -54,9 +56,12 @@ export function toProduct(record: ProductRecord): Product {
 
 export const recipeInclude = {
   groups: { select: { groupId: true } },
+  // Składniki wszystkich części; `position` liczy się w obrębie części (`sectionId`).
   ingredients: { orderBy: { position: "asc" }, include: { substitutes: true } },
+  sections: { orderBy: { position: "asc" } },
 } satisfies Prisma.RecipeInclude;
 type RecipeRecord = Prisma.RecipeGetPayload<{ include: typeof recipeInclude }>;
+type IngredientRecord = RecipeRecord["ingredients"][number];
 
 export function toRecipe(record: RecipeRecord): Recipe {
   // `restore`: dane z bazy bez reguł zapisu (patrz Recipe.restore).
@@ -73,19 +78,29 @@ export function toRecipe(record: RecipeRecord): Recipe {
     baseServings: Servings.of(record.baseServings),
     steps: record.steps,
     tips: record.tips,
-    ingredients: record.ingredients.map((i) => ({
-      id: i.id as RecipeIngredientId,
-      productId: i.productId as ProductId,
-      grams: Grams.of(i.grams),
-      measureId: (i.measureId ?? undefined) as HouseholdMeasureId | undefined,
-      substitutes: i.substitutes.map((s) => ({
-        id: s.id as IngredientSubstituteId,
-        productId: s.productId as ProductId,
-        grams: Grams.of(s.grams),
-        measureId: (s.measureId ?? undefined) as HouseholdMeasureId | undefined,
-      })),
+    ingredients: record.ingredients.filter((i) => i.sectionId === null).map(toIngredient),
+    sections: record.sections.map((section) => ({
+      id: section.id as RecipeSectionId,
+      name: section.name,
+      steps: section.steps,
+      ingredients: record.ingredients.filter((i) => i.sectionId === section.id).map(toIngredient),
     })),
   });
+}
+
+function toIngredient(i: IngredientRecord): RecipeIngredient {
+  return {
+    id: i.id as RecipeIngredientId,
+    productId: i.productId as ProductId,
+    grams: Grams.of(i.grams),
+    measureId: (i.measureId ?? undefined) as HouseholdMeasureId | undefined,
+    substitutes: i.substitutes.map((s) => ({
+      id: s.id as IngredientSubstituteId,
+      productId: s.productId as ProductId,
+      grams: Grams.of(s.grams),
+      measureId: (s.measureId ?? undefined) as HouseholdMeasureId | undefined,
+    })),
+  };
 }
 
 /** Pora posiłku z kolumn (`timeKind`, `timeFrom`, `timeTo`; null → brak). */

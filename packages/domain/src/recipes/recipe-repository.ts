@@ -18,7 +18,7 @@ export interface RecipeRepository {
   /** Posortowane po nazwie. */
   findAll(filter?: RecipeFilter): Promise<Recipe[]>;
   /**
-   * Zapis całego agregatu (grupy, składniki, zamienniki) w jednej transakcji, bez zdjęcia
+   * Zapis całego agregatu (grupy, sekcje, składniki, zamienniki) w jednej transakcji, bez zdjęcia
    * (`changeImage`).
    * Bez `expected`: nowy przepis. Z nim: zmiana istniejącego, tylko jeśli w bazie nadal ma ten
    * status i (gdy podana) tę wersję (`Recipe.version`), inaczej konflikt: zapis ze starej karty nie

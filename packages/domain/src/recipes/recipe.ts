@@ -7,6 +7,7 @@ import type {
   RecipeGroupId,
   RecipeId,
   RecipeIngredientId,
+  RecipeSectionId,
 } from "../shared/ids";
 import type { Servings } from "../shared/servings";
 import { validImageUrl } from "./recipe-image";
@@ -37,6 +38,20 @@ export interface RecipeIngredient {
 }
 
 /**
+ * Dodatkowa część przepisu z nazwą wpisaną przez admina (np. „Sos czosnkowy”, „Dip”, „Marynata”):
+ * własne składniki i kroki. Gramatury jak w części głównej: dla bazowej liczby porcji przepisu,
+ * więc porcje przeliczają sekcje tą samą proporcją. Makro sekcji wchodzi do makro przepisu.
+ */
+export interface RecipeSection {
+  readonly id: RecipeSectionId;
+  /** Niepusta, unikalna w przepisie bez rozróżniania wielkości liter; bez limitu długości (zaufanie do admina). */
+  readonly name: string;
+  readonly ingredients: readonly RecipeIngredient[];
+  /** Kroki sekcji, opcjonalne (także w opublikowanym przepisie). */
+  readonly steps: readonly string[];
+}
+
+/**
  * Cykl życia przepisu, tylko do przodu: szkic → opublikowany → archiwalny.
  * - Szkic: edytowalny, może być niepełny, niewidoczny w aplikacji, jedyny, który można usunąć.
  * - Opublikowany: widoczny w aplikacji, nadal edytowalny (poprawki treści), ale musi pozostać pełny.
@@ -63,8 +78,13 @@ export interface RecipeDetails {
   readonly prepTimeMinutes: number;
   readonly totalTimeMinutes: number;
   readonly baseServings: Servings;
+  /** Składniki części głównej (bez sekcji). */
   readonly ingredients: readonly RecipeIngredient[];
+  /** Kroki części głównej. */
   readonly steps: readonly string[];
+  /** Dodatkowe części (sos, dip…), w kolejności ustawionej przez admina, po części głównej. */
+  readonly sections: readonly RecipeSection[];
+  /** Wskazówki wspólne dla całego przepisu. */
   readonly tips: readonly string[];
 }
 
@@ -83,7 +103,10 @@ export interface RecipeProps extends RecipeDetails {
   readonly version?: string;
 }
 
-/** Agregat: przepis wraz ze składnikami i ich zamiennikami. Niemutowalny: zmiany zwracają nowy obiekt. */
+/**
+ * Agregat: przepis wraz ze składnikami (część główna i sekcje) i ich zamiennikami. Niemutowalny:
+ * zmiany zwracają nowy obiekt.
+ */
 export class Recipe {
   private constructor(private readonly props: RecipeProps) {}
 
@@ -147,8 +170,17 @@ export class Recipe {
   get baseServings(): Servings {
     return this.props.baseServings;
   }
+  /** Składniki części głównej. Wszystkie części: `allIngredients()`. */
   get ingredients(): readonly RecipeIngredient[] {
     return this.props.ingredients;
+  }
+  get sections(): readonly RecipeSection[] {
+    return this.props.sections;
+  }
+
+  /** Składniki wszystkich części: główna, potem sekcje w kolejności. Z nich liczy się makro. */
+  allIngredients(): readonly RecipeIngredient[] {
+    return [...this.props.ingredients, ...this.props.sections.flatMap((s) => s.ingredients)];
   }
   get steps(): readonly string[] {
     return this.props.steps;
@@ -193,6 +225,11 @@ export class Recipe {
     const issues: string[] = [];
     if (this.props.ingredients.length === 0) issues.push("Dodaj co najmniej jeden składnik");
     if (this.props.steps.length === 0) issues.push("Dodaj co najmniej jeden krok");
+    for (const section of this.props.sections) {
+      if (section.ingredients.length === 0) {
+        issues.push(`Sekcja „${section.name}”: dodaj co najmniej jeden składnik`);
+      }
+    }
     return issues;
   }
 
@@ -250,7 +287,7 @@ export class Recipe {
   referencedProductIds(): ProductId[] {
     return [
       ...new Set(
-        this.props.ingredients.flatMap((i) => [
+        this.allIngredients().flatMap((i) => [
           i.productId,
           ...i.substitutes.map((s) => s.productId),
         ]),
@@ -262,9 +299,14 @@ export class Recipe {
     const issues = this.publicationIssues();
     invariant(
       issues.length === 0,
-      `Przepis „${this.name}” nie jest gotowy do publikacji: ${issues.join(", ").toLowerCase()}`,
+      // Mała litera tylko na początku braku: nazwy (np. sekcji „Dip”) zostają bez zmian.
+      `Przepis „${this.name}” nie jest gotowy do publikacji: ${issues.map(lowerFirst).join(", ")}`,
     );
   }
+}
+
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLocaleLowerCase("pl") + text.slice(1);
 }
 
 /** Sprawdza niezmienniki pól formularza i zwraca je z przyciętymi tekstami. */
@@ -286,13 +328,46 @@ function validDetails(details: RecipeDetails): RecipeDetails {
     details.totalTimeMinutes >= details.prepTimeMinutes,
     "Czas łączny nie może być krótszy niż czas przygotowania",
   );
+  // Id składników i zamienników unikalne w całym przepisie (zapis wstawia je do jednej tabeli).
+  const ids: IngredientIds = { ingredients: new Set(), substitutes: new Set() };
   return {
     ...details,
     name,
-    ingredients: validIngredients(details.ingredients),
+    ingredients: validIngredients(details.ingredients, "Składnik", ids),
     steps: nonEmptyLines(details.steps, (n) => `Krok ${n} nie może być pusty`),
+    sections: validSections(details.sections, ids),
     tips: nonEmptyLines(details.tips, (n) => `Wskazówka ${n} nie może być pusta`),
   };
+}
+
+/**
+ * Sekcje: nazwa niepusta i unikalna w przepisie (bez rozróżniania wielkości liter, „Sos” i „sos”
+ * w jednym przepisie byłyby nieczytelne), unikalne id, składniki i kroki jak w części głównej.
+ * Produkt najwyżej raz w danej części, ale może być i w głównej, i w sosie (np. oliwa).
+ */
+function validSections(sections: readonly RecipeSection[], ids: IngredientIds): RecipeSection[] {
+  const names = new Set<string>();
+  const sectionIds = new Set<RecipeSectionId>();
+  return sections.map((section, index) => {
+    const name = section.name.trim();
+    invariant(name.length > 0, `Sekcja ${index + 1}: nazwa nie może być pusta`);
+    const key = name.toLocaleLowerCase("pl");
+    invariant(!names.has(key), `Sekcja „${name}” jest w przepisie dwa razy`);
+    invariant(!sectionIds.has(section.id), `Sekcja ${index + 1}: powtórzony identyfikator`);
+    names.add(key);
+    sectionIds.add(section.id);
+    return {
+      ...section,
+      name,
+      ingredients: validIngredients(section.ingredients, `Sekcja „${name}”, składnik`, ids),
+      steps: nonEmptyLines(section.steps, (n) => `Sekcja „${name}”, krok ${n} nie może być pusty`),
+    };
+  });
+}
+
+interface IngredientIds {
+  readonly ingredients: Set<RecipeIngredientId>;
+  readonly substitutes: Set<IngredientSubstituteId>;
 }
 
 function assertMinutes(value: number, label: string): void {
@@ -316,19 +391,23 @@ function nonEmptyLines(lines: readonly string[], emptyMessage: (n: number) => st
 }
 
 /**
- * Składniki: dodatnie gramy, każdy produkt raz w przepisie, unikalne id (dwa wiersze z jednym id
- * zlałyby się przy zapisie). Zamienniki: dodatnie gramy, inny produkt niż składnik, każdy raz.
+ * Składniki jednej części: dodatnie gramy, każdy produkt raz w tej części, unikalne id w całym
+ * przepisie (`ids`; dwa wiersze z jednym id zlałyby się przy zapisie). Zamienniki: dodatnie gramy,
+ * inny produkt niż składnik, każdy raz.
  */
-function validIngredients(ingredients: readonly RecipeIngredient[]): RecipeIngredient[] {
+function validIngredients(
+  ingredients: readonly RecipeIngredient[],
+  labelPrefix: string,
+  ids: IngredientIds,
+): RecipeIngredient[] {
   const productIds = new Set<ProductId>();
-  const ingredientIds = new Set<RecipeIngredientId>();
-  const substituteIds = new Set<IngredientSubstituteId>();
+  const { ingredients: ingredientIds, substitutes: substituteIds } = ids;
   return ingredients.map((ingredient, index) => {
-    const label = `Składnik ${index + 1}`;
+    const label = `${labelPrefix} ${index + 1}`;
     invariant(ingredient.grams.value > 0, `${label}: gramatura musi być dodatnia`);
     invariant(
       !productIds.has(ingredient.productId),
-      `${label}: ten sam produkt nie może wystąpić w przepisie dwa razy`,
+      `${label}: ten sam produkt nie może wystąpić w tej części przepisu dwa razy`,
     );
     invariant(!ingredientIds.has(ingredient.id), `${label}: powtórzony identyfikator`);
     productIds.add(ingredient.productId);

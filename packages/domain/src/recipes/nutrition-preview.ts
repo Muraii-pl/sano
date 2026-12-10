@@ -10,8 +10,9 @@ export interface NutritionLine {
 
 /**
  * Makro na porcję z wierszy składników, ta sama reguła co `scaleRecipe` (suma makro składników
- * dla ich gramów, podzielona przez liczbę porcji; zamienniki nie wchodzą). Dla podglądu w trakcie
- * edycji, zanim przepis da się zbudować jako agregat. Bez zaokrągleń.
+ * dla ich gramów, podzielona przez liczbę porcji; zamienniki nie wchodzą). Wiersze ze wszystkich
+ * części przepisu (główna i sekcje). Dla podglądu w trakcie edycji, zanim przepis da się zbudować
+ * jako agregat. Bez zaokrągleń.
  */
 export function nutritionPerServing(lines: readonly NutritionLine[], servings: number): Nutrition {
   const total = lines.reduce(

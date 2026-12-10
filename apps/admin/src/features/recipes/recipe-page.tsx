@@ -126,6 +126,38 @@ function RecipeReadOnly({ form }: { form: RecipeFormDto }) {
           ))}
         </ol>
       </section>
+      {recipe.sections.map((section, sectionIndex) => (
+        // Nazwa jako klucz: unikalna w przepisie (reguła domeny).
+        <section key={section.name} aria-labelledby={`ro-section-${sectionIndex}`}>
+          <h2 id={`ro-section-${sectionIndex}`} className="mb-2 text-lg font-bold">
+            {section.name}
+          </h2>
+          <ol className="list-decimal pl-6">
+            {section.ingredients.map((i) => (
+              <li key={i.productId}>
+                {ingredientLabel(form.products, i)}
+                {i.substitutes.length > 0 ? (
+                  <ul className="text-muted list-disc pl-6 text-sm">
+                    {i.substitutes.map((s) => (
+                      <li key={s.productId}>zamiennik: {ingredientLabel(form.products, s)}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+          {section.steps.length > 0 ? (
+            <>
+              <h3 className="mt-3 mb-1 font-bold">Kroki: {section.name}</h3>
+              <ol className="list-decimal pl-6">
+                {section.steps.map((step, index) => (
+                  <li key={index}>{step}</li>
+                ))}
+              </ol>
+            </>
+          ) : null}
+        </section>
+      ))}
       {recipe.tips.length > 0 ? (
         <section aria-labelledby="ro-tips">
           <h2 id="ro-tips" className="mb-2 text-lg font-bold">

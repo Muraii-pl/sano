@@ -8,24 +8,22 @@ import type {
 } from "@sano/core";
 import { formatGrams, formatKcal, formatMacro, formatPercent } from "@sano/core/format";
 import {
-  previewNutritionPerServing,
   previewSubstituteKcal,
   type NutritionPreview,
   type PreviewAmount,
 } from "@sano/core/preview";
 import { Button, WarningIcon, TextField, fieldError, type FormState } from "@sano/ui";
 import { Combobox, Select } from "@sano/ui/select";
-import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
-interface AmountRow {
+export interface AmountRow {
   key: number;
   productId: string;
   grams: string;
   measureId: string;
 }
 
-interface IngredientRow extends AmountRow {
+export interface IngredientRow extends AmountRow {
   substitutes: AmountRow[];
 }
 
@@ -35,10 +33,23 @@ function toInput(value: number): string {
 }
 
 interface IngredientsEditorProps {
+  /** Wiersze trzyma formularz: makro na porcję liczy ze wszystkich części przepisu. */
+  rows: readonly IngredientRow[];
+  onRowsChange: (rows: IngredientRow[]) => void;
+  /** Klucz nowego wiersza, wspólny licznik formularza (klucze są też w id pól, więc unikalne na stronie). */
+  newKey: () => number;
+  /** Ścieżka listy w błędach use case'a: `ingredients` albo `sections.1.ingredients`. */
+  pathPrefix: string;
+  legend: string;
+  /** Opis pod nagłówkiem (tylko część główna). */
+  hint?: ReactNode;
+  emptyText: string;
+  /**
+   * Poziom nagłówka „Składnik N” (zamiennik o jeden niżej): 3 w części głównej, 4 w karcie
+   * sekcji, która sama ma `h3`, żeby czytnik ekranu widział składniki wewnątrz sekcji.
+   */
+  headingLevel?: 3 | 4;
   products: readonly RecipeProductOptionDto[];
-  initial: readonly RecipeIngredientEditDto[];
-  /** Bieżąca wartość pola „Bazowa liczba porcji” (tekst), do makro na porcję. */
-  baseServings: string;
   /** Limity list z core (po osiągnięciu przycisk „Dodaj” znika). */
   maxIngredients: number;
   maxSubstitutes: number;
@@ -48,31 +59,34 @@ interface IngredientsEditorProps {
 }
 
 /**
- * Składniki z zamiennikami: produkt, gramy (dla bazowej liczby porcji), miara domowa produktu.
- * Cała lista idzie do zapisu jako JSON w ukrytym polu `ingredients` (zagnieżdżona lista), bo
- * zapis zastępuje składniki w całości. Reguły (produkt opublikowany, miara produktu) sprawdza
+ * Składniki jednej części przepisu z zamiennikami: produkt, gramy (dla bazowej liczby porcji),
+ * miara domowa produktu. Formularz wysyła wiersze jako JSON w ukrytym polu (zagnieżdżona lista),
+ * bo zapis zastępuje składniki w całości. Reguły (produkt opublikowany, miara produktu) sprawdza
  * serwer i zwraca błędy ze ścieżkami wierszy.
  */
 export function IngredientsEditor({
+  rows,
+  onRowsChange,
+  newKey,
+  pathPrefix,
+  legend,
+  hint,
+  emptyText,
+  headingLevel = 3,
   products,
-  initial,
-  baseServings,
   maxIngredients,
   maxSubstitutes,
   substituteKcalTolerancePercent,
   state,
 }: IngredientsEditorProps) {
   const { rowError, markLayoutChanged } = useRowErrors(state);
-  const [rows, setRows] = useState<IngredientRow[]>(() => toRows(initial));
-  // Klucze nowych wierszy (stabilne przy usuwaniu i przesuwaniu); używany tylko w zdarzeniach.
-  // Zaczyna za kluczami wierszy początkowych, które `toRows` numeruje od 0.
-  const nextKey = useRef(countRows(initial));
-  const newKey = () => nextKey.current++;
+  const Heading = headingLevel === 3 ? "h3" : "h4";
+  const SubHeading = headingLevel === 3 ? "h4" : "h5";
   // Nowy składnik dostaje fokus na liście produktów, żeby od razu wybierać.
   const [focusKey, setFocusKey] = useState<number | null>(null);
 
   const updateRow = (key: number, change: (row: IngredientRow) => IngredientRow) =>
-    setRows((current) => current.map((row) => (row.key === key ? change(row) : row)));
+    onRowsChange(rows.map((row) => (row.key === key ? change(row) : row)));
 
   const changeIngredient = (key: number, change: Partial<AmountRow>) =>
     updateRow(key, (row) => ({ ...row, ...change }));
@@ -85,39 +99,22 @@ export function IngredientsEditor({
 
   const move = (index: number, by: -1 | 1) => {
     markLayoutChanged();
-    setRows((current) => {
-      const next = [...current];
-      [next[index], next[index + by]] = [next[index + by], next[index]];
-      return next;
-    });
+    const next = [...rows];
+    [next[index], next[index + by]] = [next[index + by], next[index]];
+    onRowsChange(next);
   };
 
-  const listError = fieldError(state, "ingredients");
-  // Podgląd liczy domena (przez `@sano/core/preview`), tutaj tylko wartości wybranych produktów.
-  const amount = (row: AmountRow): PreviewAmount => ({
-    nutritionPer100g: products.find((p) => p.id === row.productId)?.nutritionPer100g,
-    grams: row.grams,
-  });
-  const nutrition = previewNutritionPerServing(rows.map(amount), baseServings);
+  const listError = fieldError(state, pathPrefix);
+  const amount = (row: AmountRow) => previewAmount(products, row);
 
   return (
     <fieldset className="flex flex-col gap-3">
-      <legend className="mb-2 text-lg font-bold">Składniki</legend>
-      <p className="text-muted max-w-3xl text-sm">
-        Gramy dla bazowej liczby porcji, z przecinkiem, np. 2,5. Miara domowa jest tylko opisem (np.
-        „sztuka”), gramy zostają źródłem prawdy. Zamienniki są tylko do podglądu w aplikacji i nie
-        wchodzą do makro. Brakuje produktu? Dodaj go i opublikuj w{" "}
-        <Link href="/produkty" className="text-ink font-bold underline underline-offset-4">
-          produktach
-        </Link>
-        .
-      </p>
-      <input type="hidden" name="ingredients" value={JSON.stringify(rows.map(toInputRow))} />
-      <NutritionSummary preview={nutrition} empty={rows.length === 0} />
+      <legend className="mb-2 text-lg font-bold">{legend}</legend>
+      {hint}
       {rows.length > 0 ? (
         <ol className="flex flex-col gap-4">
           {rows.map((row, index) => {
-            const path = `ingredients.${index}`;
+            const path = `${pathPrefix}.${index}`;
             const label = `Składnik ${index + 1}`;
             return (
               <li
@@ -125,7 +122,7 @@ export function IngredientsEditor({
                 className="border-line bg-sheet rounded-control flex flex-col gap-3 border p-3"
               >
                 <div className="flex items-center justify-between gap-3">
-                  <h3 className="font-bold">{label}</h3>
+                  <Heading className="font-bold">{label}</Heading>
                   <div className="flex gap-1">
                     <Button
                       variant="quiet"
@@ -152,7 +149,7 @@ export function IngredientsEditor({
                       size="sm"
                       onClick={() => {
                         markLayoutChanged();
-                        setRows((current) => current.filter((r) => r.key !== row.key));
+                        onRowsChange(rows.filter((r) => r.key !== row.key));
                       }}
                       aria-label={`Usuń: ${label.toLowerCase()}`}
                     >
@@ -179,7 +176,9 @@ export function IngredientsEditor({
                     return (
                       <div key={substitute.key} className="flex flex-col gap-2">
                         <div className="flex items-center justify-between gap-3">
-                          <h4 className="text-sm font-bold">Zamiennik {subIndex + 1}</h4>
+                          <SubHeading className="text-sm font-bold">
+                            Zamiennik {subIndex + 1}
+                          </SubHeading>
                           <Button
                             variant="quiet"
                             size="sm"
@@ -253,7 +252,7 @@ export function IngredientsEditor({
           })}
         </ol>
       ) : (
-        <p className="text-sm">Brak składników. Do publikacji potrzebny co najmniej jeden.</p>
+        <p className="text-sm">{emptyText}</p>
       )}
       {listError ? <p className="text-margin text-sm font-bold">{listError}</p> : null}
       {rows.length < maxIngredients ? (
@@ -264,8 +263,8 @@ export function IngredientsEditor({
             onClick={() => {
               const key = newKey();
               setFocusKey(key);
-              setRows((current) => [
-                ...current,
+              onRowsChange([
+                ...rows,
                 { key, productId: "", grams: "", measureId: "", substitutes: [] },
               ]);
             }}
@@ -280,16 +279,18 @@ export function IngredientsEditor({
   );
 }
 
-/** Zapisane składniki → wiersze edytora z kluczami 0, 1, 2… (składniki i zamienniki razem). */
-function toRows(initial: readonly RecipeIngredientEditDto[]): IngredientRow[] {
-  let key = 0;
+/** Zapisane składniki → wiersze edytora; klucze ze wspólnego licznika formularza. */
+export function toIngredientRows(
+  initial: readonly RecipeIngredientEditDto[],
+  newKey: () => number,
+): IngredientRow[] {
   return initial.map((ingredient) => ({
-    key: key++,
+    key: newKey(),
     productId: ingredient.productId,
     grams: toInput(ingredient.grams),
     measureId: ingredient.measureId ?? "",
     substitutes: ingredient.substitutes.map((substitute) => ({
-      key: key++,
+      key: newKey(),
       productId: substitute.productId,
       grams: toInput(substitute.grams),
       measureId: substitute.measureId ?? "",
@@ -297,12 +298,19 @@ function toRows(initial: readonly RecipeIngredientEditDto[]): IngredientRow[] {
   }));
 }
 
-function countRows(initial: readonly RecipeIngredientEditDto[]): number {
-  return initial.reduce((sum, ingredient) => sum + 1 + ingredient.substitutes.length, 0);
+/** Podgląd liczy domena (przez `@sano/core/preview`), tutaj tylko wartości wybranego produktu. */
+export function previewAmount(
+  products: readonly RecipeProductOptionDto[],
+  row: AmountRow,
+): PreviewAmount {
+  return {
+    nutritionPer100g: products.find((p) => p.id === row.productId)?.nutritionPer100g,
+    grams: row.grams,
+  };
 }
 
 /** Stan wiersza → wejście use case'a (bez kluczy i ostrzeżeń; liczby jako tekst z formularza). */
-function toInputRow(row: IngredientRow) {
+export function toInputRow(row: IngredientRow) {
   return {
     productId: row.productId,
     grams: row.grams,
@@ -442,10 +450,11 @@ function SubstituteKcalWarning({ check }: { check: SubstituteKcalDto | null }) {
 }
 
 /**
- * Makro na porcję na bieżąco: ta sama reguła co w aplikacji (domena), bez zamienników.
- * Niepełne wiersze są pomijane; bez poprawnej liczby porcji nie ma przez co dzielić.
+ * Makro na porcję na bieżąco ze wszystkich części przepisu (główna i sekcje): ta sama reguła co
+ * w aplikacji (domena), bez zamienników. Niepełne wiersze są pomijane; bez poprawnej liczby porcji
+ * nie ma przez co dzielić.
  */
-function NutritionSummary({
+export function NutritionSummary({
   preview,
   empty,
 }: {
@@ -466,7 +475,7 @@ function NutritionSummary({
       className="border-line flex max-w-2xl flex-col gap-2 border-l-4 py-1 pl-3"
     >
       <h3 id="recipe-nutrition" className="font-bold">
-        Na porcję (bez zamienników)
+        Na porcję (z sekcjami, bez zamienników)
       </h3>
       {preview ? (
         <>

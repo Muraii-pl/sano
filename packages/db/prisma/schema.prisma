@@ -2,8 +2,10 @@
 // Gramatury w gramach, wartości odżywcze na 100 g.
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  /// `partialIndexes`: unikalność produktu w części głównej przepisu (`sectionId` null).
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -99,12 +101,31 @@ model Recipe {
   prepTimeMinutes  Int
   totalTimeMinutes Int
   baseServings     Int
+  /// Kroki części głównej (sekcje mają własne w `RecipeSection.steps`).
   steps            String[]
   tips             String[]
+  /// Składniki wszystkich części; `sectionId` null = część główna.
   ingredients      RecipeIngredient[]
+  /// Dodatkowe części przepisu (sos, dip…) z nazwą wpisaną przez admina.
+  sections         RecipeSection[]
   mealSlots        MealSlot[]
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt
+}
+
+/// Dodatkowa część przepisu (np. „Sos czosnkowy”): własne składniki i kroki, te same porcje.
+model RecipeSection {
+  id          String             @id @default(uuid()) @db.Uuid
+  recipeId    String             @db.Uuid
+  recipe      Recipe             @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  name        String
+  position    Int
+  steps       String[]
+  ingredients RecipeIngredient[]
+
+  /// Cel złożonego klucza obcego składnika: sekcja musi należeć do tego samego przepisu.
+  @@unique([id, recipeId])
+  @@index([recipeId])
 }
 
 /// Składnik przepisu; gramatura dla bazowej liczby porcji przepisu.
@@ -112,6 +133,11 @@ model RecipeIngredient {
   id          String                 @id @default(uuid()) @db.Uuid
   recipeId    String                 @db.Uuid
   recipe      Recipe                 @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  /// Null = część główna przepisu.
+  sectionId   String?                @db.Uuid
+  /// Złożony klucz (sekcja, przepis): składnik nie wskaże sekcji innego przepisu.
+  /// Przy `sectionId` null Postgres klucza nie sprawdza (MATCH SIMPLE), więc część główna działa.
+  section     RecipeSection?         @relation(fields: [sectionId, recipeId], references: [id, recipeId], onDelete: Cascade)
   productId   String                 @db.Uuid
   product     Product                @relation(fields: [productId], references: [id], onDelete: Restrict)
   position    Int
@@ -120,8 +146,12 @@ model RecipeIngredient {
   measure     HouseholdMeasure?      @relation(fields: [measureId], references: [id], onDelete: SetNull)
   substitutes IngredientSubstitute[]
 
-  @@unique([recipeId, productId])
+  /// Produkt raz w danej części: w sekcji przez pierwszy indeks, w części głównej przez drugi,
+  /// częściowy (pierwszy jej nie obejmuje, bo w Postgresie NULL ≠ NULL). Reguła jest też w domenie.
+  @@unique([recipeId, sectionId, productId])
+  @@unique([recipeId, productId], where: { sectionId: null }, map: "RecipeIngredient_main_part_product_key")
   @@index([recipeId])
+  @@index([sectionId])
 }
 
 /// Zamiennik składnika z własną gramaturą (dla bazowej liczby porcji).

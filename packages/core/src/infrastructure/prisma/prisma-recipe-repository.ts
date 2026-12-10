@@ -66,34 +66,56 @@ export class PrismaRecipeRepository implements RecipeRepository {
           : await tx.recipe.create({ data: { id: recipe.id, ...data } }).then(() => ({ count: 1 }));
         if (count === 0) throw changedMeanwhile();
 
-        // Grupy, składniki i zamienniki zastępujemy w całości: nic spoza przepisu nie wskazuje na
-        // ich id (plan dnia wskazuje przepis), a „usuń i wstaw” omija `@@unique([recipeId, productId])`
-        // przy zamianie produktów między wierszami. Zamienniki usuwa kaskada.
+        // Grupy, sekcje, składniki i zamienniki zastępujemy w całości: nic spoza przepisu nie
+        // wskazuje na ich id (plan dnia wskazuje przepis), a „usuń i wstaw” omija unikalność
+        // produktu w części przy zamianie produktów między wierszami. Składniki sekcji
+        // i zamienniki usuwa kaskada (składniki części głównej usuwamy jawnie).
         await tx.recipeGroupMember.deleteMany({ where: { recipeId: recipe.id } });
         await tx.recipeGroupMember.createMany({
           data: recipe.groupIds.map((groupId) => ({ recipeId: recipe.id, groupId })),
         });
+        await tx.recipeSection.deleteMany({ where: { recipeId: recipe.id } });
         await tx.recipeIngredient.deleteMany({ where: { recipeId: recipe.id } });
-        for (const [position, ingredient] of recipe.ingredients.entries()) {
-          await tx.recipeIngredient.create({
-            data: {
-              id: ingredient.id,
-              recipeId: recipe.id,
-              position,
-              productId: ingredient.productId,
-              grams: ingredient.grams.value,
-              measureId: ingredient.measureId ?? null,
-              substitutes: {
-                create: ingredient.substitutes.map((s) => ({
-                  id: s.id,
-                  productId: s.productId,
-                  grams: s.grams.value,
-                  measureId: s.measureId ?? null,
-                })),
-              },
-            },
-          });
-        }
+        await tx.recipeSection.createMany({
+          data: recipe.sections.map((section, position) => ({
+            id: section.id,
+            recipeId: recipe.id,
+            name: section.name,
+            position,
+            steps: [...section.steps],
+          })),
+        });
+        // Dwa zapytania niezależnie od liczby sekcji i składników (id nadaje domena), żeby duży
+        // przepis nie przekroczył limitu czasu interaktywnej transakcji Prisma.
+        const parts = [
+          { sectionId: null, ingredients: recipe.ingredients },
+          ...recipe.sections.map((s) => ({ sectionId: s.id, ingredients: s.ingredients })),
+        ];
+        const rows = parts.flatMap(({ sectionId, ingredients }) =>
+          ingredients.map((ingredient, position) => ({ sectionId, ingredient, position })),
+        );
+        await tx.recipeIngredient.createMany({
+          data: rows.map(({ sectionId, ingredient, position }) => ({
+            id: ingredient.id,
+            recipeId: recipe.id,
+            sectionId,
+            position,
+            productId: ingredient.productId,
+            grams: ingredient.grams.value,
+            measureId: ingredient.measureId ?? null,
+          })),
+        });
+        await tx.ingredientSubstitute.createMany({
+          data: rows.flatMap(({ ingredient }) =>
+            ingredient.substitutes.map((s) => ({
+              id: s.id,
+              recipeIngredientId: ingredient.id,
+              productId: s.productId,
+              grams: s.grams.value,
+              measureId: s.measureId ?? null,
+            })),
+          ),
+        });
       })
       .catch((error: unknown) => {
         // Grupa, produkt albo miara usunięte w międzyczasie (use case sprawdza je wcześniej).
