@@ -1,6 +1,7 @@
 "use client";
 
 import type { RecipeProductOptionDto } from "@sano/core";
+import type { StepsPreview } from "@sano/core/preview";
 import { Button, IDLE, TextField, fieldError, stateTime, type FormState } from "@sano/ui";
 import { useRowErrors } from "@sano/ui/form-hooks";
 import { useState } from "react";
@@ -16,6 +17,11 @@ export interface SectionRow {
   initialSteps: readonly string[];
   /** Bieżące kroki (z `LineListEditor`), do wysłania w JSON. */
   steps: string[];
+  /**
+   * Nazwa sekcji użyta ostatnio w odwołaniach `{Nazwa / …}` (ostatnia niepusta i jednoznaczna):
+   * od niej formularz przepisuje odwołania przy zmianie nazwy.
+   */
+  markupName: string;
 }
 
 interface SectionsEditorProps {
@@ -29,6 +35,12 @@ interface SectionsEditorProps {
   lineMaxLength: number;
   substituteKcalTolerancePercent: number;
   state: FormState;
+  /** Podgląd odwołań w krokach całego przepisu (sekcje po indeksie). */
+  stepsPreview: StepsPreview;
+  /** Rewizja tekstów kroków (zmiana nazwy sekcji w odwołaniach): klucz edytorów kroków. */
+  stepsRevision: number;
+  /** Zmiana nazwy sekcji: formularz przepisuje też odwołania do niej w krokach. */
+  onRename: (key: number, name: string) => void;
 }
 
 /**
@@ -47,6 +59,9 @@ export function SectionsEditor({
   lineMaxLength,
   substituteKcalTolerancePercent,
   state,
+  stepsPreview,
+  stepsRevision,
+  onRename,
 }: SectionsEditorProps) {
   // Po przesunięciu albo usunięciu sekcji numery w ścieżkach błędów (`sections.1…`) wskazywałyby
   // inną sekcję: do następnego zapisu edytory sekcji dostają stan bez błędów.
@@ -131,7 +146,7 @@ export function SectionsEditor({
                   label="Nazwa sekcji"
                   hint="Np. Sos czosnkowy, Dip, Marynata."
                   value={section.name}
-                  onChange={(e) => change(section.key, { name: e.target.value })}
+                  onChange={(e) => onRename(section.key, e.target.value)}
                   error={rowError(`${path}.name`)}
                   autoFocus={section.key === focusKey}
                   autoComplete="off"
@@ -152,11 +167,12 @@ export function SectionsEditor({
                   state={sectionsState}
                 />
                 <LineListEditor
+                  key={stepsRevision}
                   idPrefix={`section-${section.key}-step`}
                   onTextsChange={(steps) => change(section.key, { steps })}
                   errorPath={`${path}.steps`}
                   legend={`Kroki: ${title}`}
-                  hint="Opcjonalne. Numeracja w aplikacji zaczyna się od 1 w każdej sekcji."
+                  hint="Opcjonalne. Numeracja w aplikacji zaczyna się od 1 w każdej sekcji. Odwołania do składników jak w krokach głównych: bez nazwy części wskazują składnik tej sekcji."
                   itemLabel={(n) => `${title}, krok ${n}`}
                   addLabel="Dodaj krok sekcji"
                   emptyText="Brak kroków sekcji."
@@ -164,6 +180,11 @@ export function SectionsEditor({
                   maxRows={maxLines}
                   maxLength={lineMaxLength}
                   state={sectionsState}
+                  stepTools={{
+                    preview: stepsPreview.sections[index] ?? [],
+                    references: stepsPreview.references,
+                    ownPart: index + 1,
+                  }}
                 />
               </li>
             );
@@ -182,7 +203,7 @@ export function SectionsEditor({
             setFocusKey(key);
             onSectionsChange([
               ...sections,
-              { key, name: "", ingredients: [], initialSteps: [], steps: [] },
+              { key, name: "", ingredients: [], initialSteps: [], steps: [], markupName: "" },
             ]);
           }}
         >

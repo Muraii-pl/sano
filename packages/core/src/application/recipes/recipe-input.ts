@@ -1,4 +1,5 @@
 import {
+  MAIN_PART_NAME,
   MAX_RECIPE_MINUTES,
   MAX_SERVINGS,
   RECIPE_LINE_MAX_LENGTH,
@@ -132,6 +133,13 @@ export const recipeDetailsInput = z
     const sectionNames = new Set<string>();
     recipe.sections.forEach((section, index) => {
       const key = section.name.toLocaleLowerCase("pl");
+      if (key === MAIN_PART_NAME.toLocaleLowerCase("pl")) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["sections", index, "name"],
+          message: `Nazwa „${MAIN_PART_NAME}” oznacza w odwołaniach część główną: wybierz inną`,
+        });
+      }
       if (sectionNames.has(key)) {
         ctx.addIssue({
           code: "custom",

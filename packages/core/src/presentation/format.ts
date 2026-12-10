@@ -18,6 +18,11 @@ export function formatGrams(grams: number): string {
   return withUnit(plInteger.format(grams), "g");
 }
 
+/** Gramy z dokładnością do 0,1 g, np. „2,5 g” (admin: ile zostało do opisania w krokach). */
+export function formatGramsPrecise(grams: number): string {
+  return withUnit(plDecimal.format(grams), "g");
+}
+
 export function formatKcal(kcal: number): string {
   return withUnit(plInteger.format(kcal), "kcal");
 }
@@ -101,6 +106,25 @@ export function formatIngredientAmount(
   return measure
     ? `${formatMeasure(measure.quantity, measure.name)} (${formatGrams(grams)})`
     : formatGrams(grams);
+}
+
+/**
+ * Odwołanie do składnika w treści kroku: „oliwa z oliwek (1 x łyżeczka, 5 g)” albo „jogurt (150 g)”.
+ * Nazwa w środku zdania: pierwsza litera mała, ale tylko w zwykłym słowie (druga litera mała);
+ * skrót albo marka („OSM masło”, „UHT”) zostaje bez zmian.
+ */
+export function formatStepReference(
+  productName: string,
+  grams: number,
+  measure?: { name: string; quantity: number },
+): string {
+  const name = /^\p{Lu}\p{Ll}/u.test(productName)
+    ? productName.charAt(0).toLocaleLowerCase("pl") + productName.slice(1)
+    : productName;
+  const amount = measure
+    ? `${formatMeasure(measure.quantity, measure.name)}, ${formatGrams(grams)}`
+    : formatGrams(grams);
+  return `${name} (${amount})`;
 }
 
 /** Minuty od północy → „7:30” (godzina bez zera wiodącego, jak w polskich rozkładach). */

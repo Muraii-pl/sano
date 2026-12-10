@@ -122,7 +122,9 @@ function RecipeReadOnly({ form }: { form: RecipeFormDto }) {
         </h2>
         <ol className="list-decimal pl-6">
           {recipe.steps.map((step, index) => (
-            <li key={index}>{step}</li>
+            <li key={index}>
+              <StepWithReferences step={step} />
+            </li>
           ))}
         </ol>
       </section>
@@ -151,7 +153,9 @@ function RecipeReadOnly({ form }: { form: RecipeFormDto }) {
               <h3 className="mt-3 mb-1 font-bold">Kroki: {section.name}</h3>
               <ol className="list-decimal pl-6">
                 {section.steps.map((step, index) => (
-                  <li key={index}>{step}</li>
+                  <li key={index}>
+                    <StepWithReferences step={step} />
+                  </li>
                 ))}
               </ol>
             </>
@@ -171,6 +175,19 @@ function RecipeReadOnly({ form }: { form: RecipeFormDto }) {
         </section>
       ) : null}
     </div>
+  );
+}
+
+/** Krok w postaci z formularza z wyróżnionymi odwołaniami, np. **{Oliwa z oliwek: 5 g}**. */
+function StepWithReferences({ step }: { step: string }) {
+  // Nieparzyste części podziału to dopasowania grupy, czyli odwołania `{…}`.
+  return step.split(/(\{[^{}]*\})/).map((part, index) =>
+    index % 2 === 1 ? (
+      // Indeks jako klucz: części kroku to statyczna lista.
+      <strong key={index}>{part}</strong>
+    ) : (
+      <span key={index}>{part}</span>
+    ),
   );
 }
 

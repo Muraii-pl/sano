@@ -2,16 +2,23 @@
 
 import { useRowErrors } from "@sano/ui/form-hooks";
 import { Button, fieldError, type FormState } from "@sano/ui";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import {
+  StepPreviewLine,
+  StepReferencePicker,
+  previewVisible,
+  type StepTools,
+} from "./step-reference-picker";
 
 /**
  * Skąd formularz bierze teksty: powtórzone pole `name` w `FormData` (kolejność = kolejność
  * wierszy, np. `step`) albo `onTextsChange` dla pól bez nazwy (np. kroki sekcji wysyłane w JSON).
+ * Pole z nazwą też może powiadamiać o zmianach (`onTextsChange`, np. podgląd kroków).
  * `idPrefix` (początek id pól, unikalny na stronie) domyślnie równa się `name`, więc bez nazwy
  * jest wymagany.
  */
 type LineListSource =
-  | { name: string; idPrefix?: string; onTextsChange?: undefined }
+  | { name: string; idPrefix?: string; onTextsChange?: (texts: string[]) => void }
   | { name?: undefined; idPrefix: string; onTextsChange: (texts: string[]) => void };
 
 type LineListEditorProps = LineListSource & {
@@ -28,6 +35,8 @@ type LineListEditorProps = LineListSource & {
   maxRows: number;
   maxLength: number;
   state: FormState;
+  /** Tylko kroki: podgląd odwołań do składników na żywo i przycisk „Wstaw składnik”. */
+  stepTools?: StepTools;
 };
 
 interface Row {
@@ -53,6 +62,7 @@ export function LineListEditor({
   maxRows,
   maxLength,
   state,
+  stepTools,
 }: LineListEditorProps) {
   const { rowError, markLayoutChanged } = useRowErrors(state);
   const [rows, setRowsState] = useState<Row[]>(() => initial.map((text, key) => ({ key, text })));
@@ -66,6 +76,33 @@ export function LineListEditor({
   const nextKey = useRef(initial.length);
   // Nowy wiersz dostaje fokus, żeby od razu pisać (bez szukania pola myszką).
   const [focusKey, setFocusKey] = useState<number | null>(null);
+  // „Wstaw składnik”: otwarty panel (klucz wiersza) i pola kroków, żeby wstawić w miejscu kursora.
+  const [pickerKey, setPickerKey] = useState<number | null>(null);
+  const textareas = useRef(new Map<number, HTMLTextAreaElement>());
+  // Pola, w których admin już ustawił kursor: tylko w nich zaznaczenie coś znaczy (w polu bez
+  // fokusu przeglądarka może podać 0, czyli początek kroku).
+  const focusedKeys = useRef(new Set<number>());
+  // Po wstawieniu: kursor za znacznikiem, gdy React już wpisze nowy tekst do pola.
+  const [caret, setCaret] = useState<{ key: number; at: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!caret) return;
+    const textarea = textareas.current.get(caret.key);
+    textarea?.focus();
+    textarea?.setSelectionRange(caret.at, caret.at);
+  }, [caret]);
+
+  const insert = (key: number, markup: string) => {
+    const row = rows.find((r) => r.key === key);
+    if (!row) return;
+    // Pole po utracie fokusu pamięta zaznaczenie. Pole, w którym nie było kursora: na koniec kroku.
+    const textarea = focusedKeys.current.has(key) ? textareas.current.get(key) : undefined;
+    const start = textarea?.selectionStart ?? row.text.length;
+    const end = textarea?.selectionEnd ?? start;
+    const text = row.text.slice(0, start) + markup + row.text.slice(end);
+    setRows(rows.map((r) => (r.key === key ? { ...r, text } : r)));
+    setPickerKey(null);
+    setCaret({ key, at: start + markup.length });
+  };
 
   const move = (index: number, by: -1 | 1) => {
     markLayoutChanged();
@@ -86,6 +123,7 @@ export function LineListEditor({
             const id = `${idPrefix ?? name}-${row.key}`;
             const error = rowError(`${errorPath}.${index}`);
             const label = itemLabel(index + 1);
+            const preview = stepTools?.preview[index];
             return (
               <li key={row.key} className="grid grid-cols-[1fr_auto] items-start gap-3">
                 <div className="flex flex-col gap-1">
@@ -93,6 +131,11 @@ export function LineListEditor({
                     {label}
                   </label>
                   <textarea
+                    ref={(element) => {
+                      if (element) textareas.current.set(row.key, element);
+                      else textareas.current.delete(row.key);
+                    }}
+                    onFocus={() => focusedKeys.current.add(row.key)}
                     id={id}
                     name={name}
                     rows={2}
@@ -105,13 +148,48 @@ export function LineListEditor({
                       )
                     }
                     aria-invalid={error ? true : undefined}
-                    aria-describedby={error ? `${id}-error` : undefined}
+                    aria-describedby={
+                      [
+                        error ? `${id}-error` : "",
+                        previewVisible(preview, error) ? `${id}-preview` : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ") || undefined
+                    }
                     className="border-line bg-sheet rounded-control aria-invalid:border-margin w-full min-w-0 resize-y border px-3 py-2 aria-invalid:border-2"
                   />
                   {error ? (
                     <p id={`${id}-error`} className="text-margin text-sm font-bold">
                       {error}
                     </p>
+                  ) : null}
+                  {stepTools ? (
+                    <>
+                      <StepPreviewLine id={`${id}-preview`} preview={preview} serverError={error} />
+                      {pickerKey === row.key ? (
+                        <StepReferencePicker
+                          idPrefix={id}
+                          stepLabel={label}
+                          tools={stepTools}
+                          onInsert={(markup) => insert(row.key, markup)}
+                          onClose={() => {
+                            setPickerKey(null);
+                            textareas.current.get(row.key)?.focus();
+                          }}
+                        />
+                      ) : (
+                        <div>
+                          <Button
+                            variant="quiet"
+                            size="sm"
+                            onClick={() => setPickerKey(row.key)}
+                            aria-label={`${label}: wstaw składnik`}
+                          >
+                            Wstaw składnik
+                          </Button>
+                        </div>
+                      )}
+                    </>
                   ) : null}
                 </div>
                 <div className="mt-6 flex gap-1">

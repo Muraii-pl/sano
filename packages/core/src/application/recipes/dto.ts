@@ -20,6 +20,15 @@ export interface AmountDto {
   nutritionPer100g: NutritionValues;
 }
 
+/**
+ * Fragment kroku: tekst albo odwołanie do składnika (zamiennika) z ilością przeliczoną na
+ * wybraną liczbę porcji, np. „Rozgrzej » oliwa z oliwek (1 x łyżeczka (5 g)) « na patelni”.
+ */
+export type StepSegmentDto = { kind: "text"; text: string } | { kind: "amount"; amount: AmountDto };
+
+/** Krok jako segmenty w kolejności tekstu. */
+export type StepDto = StepSegmentDto[];
+
 export interface RecipeIngredientDto extends AmountDto {
   ingredientId: string;
   /** Zamienniki do podglądu, przeliczone tak samo jak składnik. Nie wchodzą do makro przepisu. */
@@ -32,7 +41,7 @@ export interface RecipeSectionDto {
   name: string;
   ingredients: RecipeIngredientDto[];
   /** Może być pusta (kroki sekcji są opcjonalne). */
-  steps: string[];
+  steps: StepDto[];
 }
 
 export interface RecipeDetailsDto {
@@ -49,7 +58,7 @@ export interface RecipeDetailsDto {
   nutritionPerServing: NutritionValues;
   /** Składniki i kroki części głównej. */
   ingredients: RecipeIngredientDto[];
-  steps: string[];
+  steps: StepDto[];
   /** Sekcje po części głównej, w kolejności z admina. */
   sections: RecipeSectionDto[];
   tips: string[];
@@ -99,6 +108,7 @@ export interface RecipeIngredientEditDto {
 export interface RecipeSectionEditDto {
   name: string;
   ingredients: RecipeIngredientEditDto[];
+  /** Odwołania do składników w postaci z formularza, np. `{Oliwa z oliwek: 5 g}`. */
   steps: string[];
 }
 
@@ -119,6 +129,7 @@ export interface RecipeEditDto {
   totalTimeMinutes: number;
   baseServings: number;
   ingredients: RecipeIngredientEditDto[];
+  /** Odwołania do składników w postaci z formularza, np. `{Oliwa z oliwek: 5 g}`. */
   steps: string[];
   /** Sekcje (sos, dip…) w kolejności. */
   sections: RecipeSectionEditDto[];

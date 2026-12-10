@@ -11,6 +11,7 @@ import type {
 } from "../shared/ids";
 import type { Servings } from "../shared/servings";
 import { validImageUrl } from "./recipe-image";
+import { MAIN_PART_NAME, checkStepReferences } from "./recipe-step";
 
 /**
  * Zamiennik składnika: inny produkt z własną gramaturą dla bazowej liczby porcji.
@@ -80,7 +81,10 @@ export interface RecipeDetails {
   readonly baseServings: Servings;
   /** Składniki części głównej (bez sekcji). */
   readonly ingredients: readonly RecipeIngredient[];
-  /** Kroki części głównej. */
+  /**
+   * Kroki części głównej. Mogą zawierać odwołania do składników z ilością (znaczniki,
+   * `recipe-step.ts`), do dowolnej części przepisu.
+   */
   readonly steps: readonly string[];
   /** Dodatkowe części (sos, dip…), w kolejności ustawionej przez admina, po części głównej. */
   readonly sections: readonly RecipeSection[];
@@ -330,7 +334,7 @@ function validDetails(details: RecipeDetails): RecipeDetails {
   );
   // Id składników i zamienników unikalne w całym przepisie (zapis wstawia je do jednej tabeli).
   const ids: IngredientIds = { ingredients: new Set(), substitutes: new Set() };
-  return {
+  const valid: RecipeDetails = {
     ...details,
     name,
     ingredients: validIngredients(details.ingredients, "Składnik", ids),
@@ -338,6 +342,10 @@ function validDetails(details: RecipeDetails): RecipeDetails {
     sections: validSections(details.sections, ids),
     tips: nonEmptyLines(details.tips, (n) => `Wskazówka ${n} nie może być pusta`),
   };
+  // Odwołania w krokach także w szkicu: to spójność danych, nie kompletność przepisu.
+  const [stepIssue] = checkStepReferences(valid);
+  invariant(stepIssue === undefined, stepIssue?.message ?? "");
+  return valid;
 }
 
 /**
@@ -352,6 +360,10 @@ function validSections(sections: readonly RecipeSection[], ids: IngredientIds): 
     const name = section.name.trim();
     invariant(name.length > 0, `Sekcja ${index + 1}: nazwa nie może być pusta`);
     const key = name.toLocaleLowerCase("pl");
+    invariant(
+      key !== MAIN_PART_NAME.toLocaleLowerCase("pl"),
+      `Sekcja ${index + 1}: nazwa „${MAIN_PART_NAME}” oznacza część główną, wybierz inną`,
+    );
     invariant(!names.has(key), `Sekcja „${name}” jest w przepisie dwa razy`);
     invariant(!sectionIds.has(section.id), `Sekcja ${index + 1}: powtórzony identyfikator`);
     names.add(key);

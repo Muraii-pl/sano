@@ -77,7 +77,22 @@ export {
   type ScaledIngredient,
   type ScaledSection,
   type ScaledAmount,
+  scaleRecipeSteps,
+  type ScaledStep,
+  type ScaledStepSegment,
+  type ScaledSteps,
 } from "./recipes/portion-calculator";
+export {
+  parseStep,
+  stepToText,
+  checkStepReferences,
+  stepReferenceBalance,
+  MAIN_PART_NAME,
+  type StepReferenceBalance,
+  type StepReference,
+  type StepSegment,
+  type StepReferenceIssue,
+} from "./recipes/recipe-step";
 
 // Meal planning
 export {

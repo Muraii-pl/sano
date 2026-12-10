@@ -104,7 +104,7 @@ Testów automatycznych w MVP nie ma (świadoma decyzja): zmiany sprawdza się li
 
 ## Status
 
-MVP działające na domowym serwerze (Docker Compose, dostęp przez Tailscale). Następne w kolejce: tryb offline zapisanego tygodnia z synchronizacją, sekcje przepisu (np. sos) i odwołania do składników w krokach, lista zakupów z planu. Bieżące zadania: [tasks/todo.md](tasks/todo.md).
+MVP działające na domowym serwerze (Docker Compose, dostęp przez Tailscale). Następne w kolejce: tryb offline zapisanego tygodnia z synchronizacją, lista zakupów z planu. Bieżące zadania: [tasks/todo.md](tasks/todo.md).
 
 Projekt powstaje z asystentem AI (Claude Code): instrukcje dla agentów są w plikach `CLAUDE.md`, plan i notatki z sesji w `tasks/`, a review i opisy do nauki robią wyspecjalizowane subagenty.
 

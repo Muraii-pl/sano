@@ -10,6 +10,7 @@ import type {
 import { Nutrition } from "../shared/nutrition";
 import type { Servings } from "../shared/servings";
 import type { Recipe, RecipeIngredient } from "./recipe";
+import { resolveSteps, type ResolvedStepSegment } from "./recipe-step";
 
 /** Ilość produktu przeliczona na porcje: gramy, miara domowa i makro dla tej ilości. */
 export interface ScaledAmount {
@@ -20,6 +21,17 @@ export interface ScaledAmount {
   readonly measureQuantity?: number;
   readonly nutrition: Nutrition;
 }
+
+/**
+ * Fragment kroku po przeliczeniu: tekst albo odwołanie do składnika (zamiennika) z ilością
+ * przeliczoną tą samą proporcją co składniki (miara z wskazanego wiersza).
+ */
+export type ScaledStepSegment =
+  | { readonly kind: "text"; readonly text: string }
+  | { readonly kind: "amount"; readonly amount: ScaledAmount };
+
+/** Krok jako segmenty, w kolejności tekstu. */
+export type ScaledStep = readonly ScaledStepSegment[];
 
 export interface ScaledIngredient extends ScaledAmount {
   readonly ingredientId: RecipeIngredientId;
@@ -32,8 +44,6 @@ export interface ScaledSection {
   readonly sectionId: RecipeSectionId;
   readonly name: string;
   readonly ingredients: readonly ScaledIngredient[];
-  /** Kroki sekcji bez zmian (kroki się nie przeliczają), żeby ekran nie łączył sekcji z przepisem. */
-  readonly steps: readonly string[];
 }
 
 export interface ScaledRecipe {
@@ -71,7 +81,6 @@ export function scaleRecipe(
     sectionId: section.id,
     name: section.name,
     ingredients: scaleIngredients(section.ingredients),
-    steps: section.steps,
   }));
   const totalNutrition = [ingredients, ...sections.map((s) => s.ingredients)]
     .flat()
@@ -82,6 +91,40 @@ export function scaleRecipe(
     sections,
     totalNutrition,
     nutritionPerServing: totalNutrition.scale(1 / servings.value),
+  };
+}
+
+/** Kroki przepisu z odwołaniami przeliczonymi na porcje: część główna i sekcje (po indeksie). */
+export interface ScaledSteps {
+  readonly steps: readonly ScaledStep[];
+  readonly sections: readonly (readonly ScaledStep[])[];
+}
+
+/**
+ * Serwis domenowy: kroki z odwołaniami do składników przeliczone tą samą proporcją co składniki
+ * (`scaleRecipe`), z miarą wskazanego wiersza; reszta jak w `resolveSteps`. Osobno od
+ * `scaleRecipe`, bo kroki czyta tylko ekran przepisu (i podgląd w adminie), a nie plan dnia
+ * ani listy. Odwołanie do produktu spoza katalogu znika z kroku zamiast wyłączać ekran
+ * (przepis odtworzony z bazy bez reguł zapisu). Makro odwołań nie istnieje: to podział ilości,
+ * która już jest w składnikach.
+ */
+export function scaleRecipeSteps(
+  recipe: Recipe,
+  servings: Servings,
+  products: ReadonlyMap<ProductId, Product>,
+): ScaledSteps {
+  const ratio = servings.ratioTo(recipe.baseServings);
+  const resolved = resolveSteps(recipe);
+  const scaleStep = (segments: readonly ResolvedStepSegment[]): ScaledStep =>
+    segments.flatMap((segment): ScaledStepSegment[] => {
+      if (segment.kind === "text") return [segment];
+      const { row, grams } = segment.reference;
+      if (!products.has(row.productId)) return [];
+      return [{ kind: "amount", amount: scaleAmount({ ...row, grams }, ratio, products) }];
+    });
+  return {
+    steps: resolved.steps.map(scaleStep),
+    sections: recipe.sections.map((_, index) => (resolved.sections[index] ?? []).map(scaleStep)),
   };
 }
 

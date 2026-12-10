@@ -2,16 +2,17 @@ import {
   MAX_SERVINGS,
   Servings,
   scaleRecipe,
+  scaleRecipeSteps,
   type ProductRepository,
   type RecipeGroupRepository,
   type RecipeId,
   type RecipeRepository,
-  type ScaledAmount,
   type ScaledIngredient,
 } from "@sano/domain";
 import { z } from "zod";
 import { NotFoundError } from "../errors";
-import type { AmountDto, RecipeDetailsDto, RecipeIngredientDto } from "./dto";
+import { toAmountDto, toStepDto } from "./amount-dto";
+import type { RecipeDetailsDto, RecipeIngredientDto } from "./dto";
 import { loadProductsFor } from "./product-lookup";
 
 export const getRecipeDetailsInput = z.object({
@@ -43,6 +44,7 @@ export class GetRecipeDetails {
     ]);
     const servings = input.servings ? Servings.of(input.servings) : recipe.baseServings;
     const scaled = scaleRecipe(recipe, servings, products);
+    const steps = scaleRecipeSteps(recipe, servings, products);
 
     return {
       id: recipe.id,
@@ -55,14 +57,14 @@ export class GetRecipeDetails {
       baseServings: recipe.baseServings.value,
       servings: servings.value,
       nutritionPerServing: { ...scaled.nutritionPerServing },
-      steps: [...recipe.steps],
+      steps: steps.steps.map(toStepDto),
       tips: [...recipe.tips],
       ingredients: scaled.ingredients.map(toIngredientDto),
-      sections: scaled.sections.map((section) => ({
+      sections: scaled.sections.map((section, index) => ({
         sectionId: section.sectionId,
         name: section.name,
         ingredients: section.ingredients.map(toIngredientDto),
-        steps: [...section.steps],
+        steps: (steps.sections[index] ?? []).map(toStepDto),
       })),
     };
   }
@@ -73,17 +75,5 @@ function toIngredientDto(line: ScaledIngredient): RecipeIngredientDto {
     ingredientId: line.ingredientId,
     ...toAmountDto(line),
     substitutes: line.substitutes.map(toAmountDto),
-  };
-}
-
-function toAmountDto(amount: ScaledAmount): AmountDto {
-  return {
-    productName: amount.product.name,
-    grams: amount.grams.value,
-    measure:
-      amount.measure && amount.measureQuantity !== undefined
-        ? { name: amount.measure.name, quantity: amount.measureQuantity }
-        : undefined,
-    nutritionPer100g: { ...amount.product.nutritionPer100g },
   };
 }

@@ -23,6 +23,7 @@ import type {
   RecipeProductOptionDto,
 } from "./dto";
 import { loadProductsFor } from "./product-lookup";
+import { markupContext, markupParts, stepToMarkup } from "./step-markup";
 
 export const listRecipesForAdminInput = z.object({
   query: z.string().trim().max(100).optional(),
@@ -134,6 +135,10 @@ function toProductOption(product: Product): RecipeProductOptionDto {
 function toRecipeEditDto(recipe: Recipe, products: readonly Product[]): RecipeEditDto {
   const publicationIssues =
     recipe.status === "DRAFT" ? recipePublicationIssues(recipe, products) : [];
+  // Odwołania w krokach z aktualnymi nazwami produktów i sekcji (zmiana nazwy w katalogu nie psuje kroków).
+  const ctx = markupContext(markupParts(recipe.ingredients, recipe.sections), products);
+  const toMarkup = (steps: readonly string[], part: number) =>
+    steps.map((step) => stepToMarkup(step, part, ctx));
   return {
     id: recipe.id,
     name: recipe.name,
@@ -145,11 +150,11 @@ function toRecipeEditDto(recipe: Recipe, products: readonly Product[]): RecipeEd
     totalTimeMinutes: recipe.totalTimeMinutes,
     baseServings: recipe.baseServings.value,
     ingredients: recipe.ingredients.map(toIngredientEditDto),
-    steps: [...recipe.steps],
-    sections: recipe.sections.map((section) => ({
+    steps: toMarkup(recipe.steps, 0),
+    sections: recipe.sections.map((section, index) => ({
       name: section.name,
       ingredients: section.ingredients.map(toIngredientEditDto),
-      steps: [...section.steps],
+      steps: toMarkup(section.steps, index + 1),
     })),
     tips: [...recipe.tips],
     publicationIssues,

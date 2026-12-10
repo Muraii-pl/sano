@@ -4,6 +4,7 @@ import {
   Recipe,
   Servings,
   checkRecipeProducts,
+  checkStepReferences,
   type HouseholdMeasureId,
   type IngredientSubstituteId,
   type ProductId,
@@ -19,6 +20,7 @@ import {
 import { z } from "zod";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import { recipeDetailsInput, type RecipeDetailsInput } from "./recipe-input";
+import { markupContext, markupParts, markupToStep } from "./step-markup";
 
 /** Use case: nowy przepis. Zawsze powstaje jako szkic (może być niepełny), w aplikacji po publikacji. */
 export class CreateRecipe {
@@ -31,7 +33,8 @@ export class CreateRecipe {
   async execute(rawInput: RecipeDetailsInput): Promise<{ id: string }> {
     const input = recipeDetailsInput.parse(rawInput);
     await assertGroupsExist(this.groups, input.groupIds);
-    const recipe = Recipe.draft(randomUUID() as RecipeId, toDetails(input));
+    const details = await toDetails(input, this.products);
+    const recipe = Recipe.draft(randomUUID() as RecipeId, details);
     await assertProductsAllowed(this.products, recipe);
     await this.recipes.save(recipe);
     return { id: recipe.id };
@@ -67,7 +70,7 @@ export class UpdateRecipe {
     // w bazie (wyścig między odczytem a zapisem), tutaj tylko wcześniej i z tym samym komunikatem.
     if (recipe.version !== input.version) throw changedMeanwhile();
     await assertGroupsExist(this.groups, input.groupIds);
-    const updated = recipe.update(toDetails(input));
+    const updated = recipe.update(await toDetails(input, this.products));
     await assertProductsAllowed(this.products, updated, recipe);
     await this.recipes.save(updated, { status: recipe.status, version: input.version });
   }
@@ -109,25 +112,60 @@ type RecipeFormOutput = z.output<typeof recipeDetailsInput>;
 
 /**
  * Wejście formularza → szczegóły domeny. Sekcje, składniki i zamienniki dostają nowe id przy
- * każdym zapisie.
+ * każdym zapisie. Odwołania w krokach (`{Oliwa z oliwek: 5 g}`) zamieniają się na znaczniki
+ * domeny z id produktu i nowym id sekcji (`step-markup.ts`), a ich reguły (ilość, suma) sprawdza
+ * `checkStepReferences`: błędy trafiają do pól kroków, zanim `Recipe.create` rzuci ogólny wyjątek.
  */
-function toDetails(input: RecipeFormOutput): RecipeDetails {
-  return {
+async function toDetails(
+  input: RecipeFormOutput,
+  productRepository: ProductRepository,
+): Promise<RecipeDetails> {
+  const sections = input.sections.map((section) => ({
+    id: randomUUID() as RecipeSectionId,
+    name: section.name,
+    ingredients: toIngredients(section.ingredients),
+    steps: section.steps,
+  }));
+  const ingredients = toIngredients(input.ingredients);
+  const products = await productRepository.findByIds([
+    ...new Set(
+      [ingredients, ...sections.map((s) => s.ingredients)]
+        .flat()
+        .flatMap((i) => [i.productId, ...i.substitutes.map((s) => s.productId)]),
+    ),
+  ]);
+  const ctx = markupContext(markupParts(ingredients, sections), products);
+  const errors: Record<string, string> = {};
+  const convert = (steps: readonly string[], part: number, basePath: string) =>
+    steps.map((step, index) => {
+      const result = markupToStep(step, part, ctx);
+      if (result.ok) return result.text;
+      errors[`${basePath}.${index}`] = result.error;
+      return step;
+    });
+
+  const details: RecipeDetails = {
     name: input.name,
     groupIds: input.groupIds as RecipeGroupId[],
     prepTimeMinutes: input.prepTimeMinutes,
     totalTimeMinutes: input.totalTimeMinutes,
     baseServings: Servings.of(input.baseServings),
-    steps: input.steps,
+    steps: convert(input.steps, 0, "steps"),
     tips: input.tips,
-    ingredients: toIngredients(input.ingredients),
-    sections: input.sections.map((section) => ({
-      id: randomUUID() as RecipeSectionId,
-      name: section.name,
-      ingredients: toIngredients(section.ingredients),
-      steps: section.steps,
+    ingredients,
+    sections: sections.map((section, index) => ({
+      ...section,
+      steps: convert(section.steps, index + 1, `sections.${index}.steps`),
     })),
   };
+  if (Object.keys(errors).length > 0) throw new ValidationError(errors);
+
+  const names = new Map<string, string>(products.map((p) => [p.id, p.name]));
+  for (const issue of checkStepReferences(details, (id) => names.get(id))) {
+    errors[issue.path] ??= issue.message;
+  }
+  if (Object.keys(errors).length > 0) throw new ValidationError(errors);
+  return details;
 }
 
 function toIngredients(ingredients: RecipeFormOutput["ingredients"]): RecipeDetails["ingredients"] {

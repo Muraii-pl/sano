@@ -90,6 +90,11 @@ type RecipeSeed = {
   total: number;
   servings: number;
   ingredients: IngredientSeed[];
+  /**
+   * Kroki; odwołania do składników jak w formularzu admina: `{Produkt}` (reszta), `{Produkt: 5}`
+   * (gramy dla bazowych porcji), `{Sekcja / Produkt: 5}` (inna część; bez nazwy: część kroku,
+   * a `Główna` = część główna). Seed zamienia je na znaczniki domeny (`stepTokens`).
+   */
   steps: string[];
   /** Dodatkowe części (sos, dip…) z własnymi składnikami i krokami, te same porcje. */
   sections?: { name: string; ingredients: IngredientSeed[]; steps: string[] }[];
@@ -173,8 +178,9 @@ const recipes: RecipeSeed[] = [
     ],
     steps: [
       "Bulgur ugotuj zgodnie z instrukcją na opakowaniu.",
-      "Indyka pokrój w kostkę i podsmaż na oliwie przez 6–8 minut.",
-      "Dodaj pokrojoną cukinię i duś pod przykryciem 5 minut.",
+      // Oliwa z części głównej (10 g) dzielona: 5 g do smażenia, reszta (5 g) do cukinii.
+      "Indyka pokrój w kostkę i podsmaż na oliwie: {Oliwa z oliwek: 5}, przez 6–8 minut.",
+      "Dodaj pokrojoną cukinię i resztę oliwy: {Oliwa z oliwek}. Duś pod przykryciem 5 minut.",
       "Wymieszaj z kaszą i dopraw do smaku.",
       "Podawaj polane sosem jogurtowym.",
     ],
@@ -189,7 +195,7 @@ const recipes: RecipeSeed[] = [
         ],
         steps: [
           "Czosnek przeciśnij przez praskę.",
-          "Wymieszaj jogurt z czosnkiem i oliwą, dopraw solą i pieprzem.",
+          "Wymieszaj jogurt z czosnkiem i oliwą: {Oliwa z oliwek: 5}. Dopraw solą i pieprzem.",
         ],
       },
     ],
@@ -279,6 +285,39 @@ async function main(): Promise<void> {
       }),
     );
 
+  /**
+   * Odwołania w krokach seeda (`{Produkt: 5}`, `{Sekcja / Produkt}`) → znaczniki domeny
+   * (`{{p:<produkt>[@<sekcja>][|<gramy>]}}`, packages/domain/src/recipes/recipe-step.ts). Seed nie
+   * korzysta z core (zależności idą core → db), więc tylko prosta zamiana: bez nazwy części
+   * odwołanie wskazuje część kroku. Reguły (suma, reszta) sprawdza domena przy zapisie w adminie.
+   */
+  const stepTokens = (
+    steps: string[],
+    own: string | null,
+    parts: Map<string, { id: string | null; products: Set<string> }>,
+  ): string[] =>
+    steps.map((step) =>
+      step.replace(/\{([^{}]+)\}/g, (_, content: string) => {
+        const [, label = content, grams] = /^(.*?)(?::\s*(\d+(?:[.,]\d+)?))?$/.exec(content) ?? [];
+        const slash = label.indexOf(" / ");
+        const partName = slash >= 0 ? label.slice(0, slash) : null;
+        const product = (slash >= 0 ? label.slice(slash + 3) : label).trim();
+        const part = partName === null ? own : partName === "Główna" ? null : partName;
+        const target = parts.get(part ?? "");
+        const productId = id(productIds, product);
+        if (!target?.products.has(product)) {
+          throw new Error(`Seed: odwołanie {${content}} wskazuje produkt spoza części`);
+        }
+        const section = target.id ? `@${target.id}` : "";
+        const amount = grams ? `|${grams.replace(",", ".")}` : "";
+        return `{{p:${productId}${section}${amount}}}`;
+      }),
+    );
+  const partProducts = (ingredients: IngredientSeed[]) =>
+    new Set(
+      ingredients.flatMap((i) => [i.product, ...(i.substitutes ?? []).map((s) => s.product)]),
+    );
+
   for (const r of recipes) {
     const recipe = await prisma.recipe.create({
       data: {
@@ -288,16 +327,32 @@ async function main(): Promise<void> {
         prepTimeMinutes: r.prep,
         totalTimeMinutes: r.total,
         baseServings: r.servings,
-        steps: r.steps,
+        // Kroki z odwołaniami zapisujemy po sekcjach (znacznik potrzebuje id sekcji).
+        steps: [],
         tips: r.tips ?? [],
       },
     });
     await Promise.all(ingredientRows(recipe.id, null, r.ingredients));
+    // Klucz części: "" = główna, nazwa sekcji = sekcja.
+    const parts = new Map([
+      ["", { id: null as string | null, products: partProducts(r.ingredients) }],
+    ]);
     for (const [position, section] of (r.sections ?? []).entries()) {
       const created = await prisma.recipeSection.create({
-        data: { recipeId: recipe.id, name: section.name, position, steps: section.steps },
+        data: { recipeId: recipe.id, name: section.name, position, steps: [] },
       });
       await Promise.all(ingredientRows(recipe.id, created.id, section.ingredients));
+      parts.set(section.name, { id: created.id, products: partProducts(section.ingredients) });
+    }
+    await prisma.recipe.update({
+      where: { id: recipe.id },
+      data: { steps: stepTokens(r.steps, null, parts) },
+    });
+    for (const section of r.sections ?? []) {
+      await prisma.recipeSection.update({
+        where: { id: parts.get(section.name)!.id! },
+        data: { steps: stepTokens(section.steps, section.name, parts) },
+      });
     }
   }
 

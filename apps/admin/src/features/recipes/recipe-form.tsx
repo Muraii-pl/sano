@@ -3,7 +3,12 @@
 import { submitWithoutReset } from "@sano/ui/form-hooks";
 import type { RecipeFormDto } from "@sano/core";
 import { Button, IDLE, TextField, fieldError, type FormState } from "@sano/ui";
-import { previewNutritionPerServing } from "@sano/core/preview";
+import {
+  MAIN_PART_NAME,
+  previewNutritionPerServing,
+  previewSteps,
+  renamePartInMarkup,
+} from "@sano/core/preview";
 import { MultiSelect } from "@sano/ui/select";
 import Link from "next/link";
 import { useActionState, useMemo, useRef, useState } from "react";
@@ -100,9 +105,17 @@ function toInitialRows(recipe: RecipeFormDto["recipe"]): {
     ingredients: toIngredientRows(section.ingredients, newKey),
     initialSteps: section.steps,
     steps: [...section.steps],
+    markupName: section.name,
   }));
   return { ingredients, sections, nextKey: key };
 }
+
+/** Podpowiedź pod nagłówkiem kroków: składnia odwołań do składników. */
+const STEPS_HINT =
+  "Każdy krok w osobnym wierszu. Do publikacji potrzebny co najmniej jeden. Odwołanie do składnika " +
+  "z ilością: {Oliwa z oliwek: 5 g}; bez ilości to reszta, której nie opisały inne kroki. Składnik " +
+  "z innej części: {Sos jogurtowy / Oliwa z oliwek}, z części głównej: {Główna / …}. " +
+  "Klamry { } zawsze oznaczają odwołanie. Najprościej przyciskiem „Wstaw składnik”.";
 
 /** Liczba do pola tekstowego (puste dla nowego przepisu). */
 function toInput(value: number | undefined): string {
@@ -136,6 +149,65 @@ function RecipeFields({
   const newKey = () => keyCounter.current++;
   const [ingredients, setIngredients] = useState(initialRows.ingredients);
   const [sections, setSections] = useState(initialRows.sections);
+  // Kroki części głównej (pole `step` wysyła je formularz; tu kopia do podglądu odwołań).
+  const [steps, setSteps] = useState<string[]>(() => [...(recipe?.steps ?? [])]);
+  // Rewizja tekstów kroków zmienianych spoza edytora (zmiana nazwy sekcji w odwołaniach): klucz
+  // edytorów kroków, które wtedy startują od nowa z przepisanym tekstem.
+  const [stepsRevision, setStepsRevision] = useState(0);
+  // Odwołania do składników w krokach na żywo: te same zamiany i reguły co zapis. Bez liczenia
+  // przy zmianie pól, które na kroki nie wpływają (nazwa, czasy, grupy).
+  const stepsPreview = useMemo(
+    () =>
+      previewSteps(
+        {
+          ingredients: ingredients.map(toInputRow),
+          steps,
+          sections: sections.map(toSectionInput),
+        },
+        form.products,
+      ),
+    [ingredients, steps, sections, form.products],
+  );
+
+  /**
+   * Nowa nazwa sekcji: odwołania `{Stara / …}` w krokach wszystkich części dostają nową nazwę.
+   * Pomijamy nazwę pustą, zajętą przez inną sekcję i „Główna” (odwołania zostają przy ostatniej
+   * jednoznacznej nazwie, więc pisanie nazwy litera po literze niczego nie gubi).
+   */
+  const renameSection = (key: number, name: string) => {
+    const section = sections.find((s) => s.key === key);
+    if (!section) return;
+    const next = name.trim();
+    const lower = (text: string) => text.trim().toLocaleLowerCase("pl");
+    const taken =
+      lower(next) === lower(MAIN_PART_NAME) ||
+      sections.some((s) => s.key !== key && lower(s.name) === lower(next));
+    const old = section.markupName;
+    if (next === "" || taken || lower(old) === lower(next)) {
+      setSections(sections.map((s) => (s.key === key ? { ...s, name } : s)));
+      return;
+    }
+    const rewrite = (texts: readonly string[]) =>
+      old === "" ? [...texts] : texts.map((t) => renamePartInMarkup(t, old, next));
+    const nextSteps = rewrite(steps);
+    const nextSections = sections.map((s) => {
+      const sectionSteps = rewrite(s.steps);
+      return {
+        ...s,
+        ...(s.key === key ? { name, markupName: next } : {}),
+        steps: sectionSteps,
+        initialSteps: sectionSteps,
+      };
+    });
+    const changed =
+      nextSteps.some((t, i) => t !== steps[i]) ||
+      nextSections.some((s, i) => s.steps.some((t, j) => t !== sections[i]?.steps[j]));
+    setSections(nextSections);
+    if (changed) {
+      setSteps(nextSteps);
+      setStepsRevision((r) => r + 1);
+    }
+  };
   // Makro na porcję ze wszystkich części (sos też się je), liczone przez domenę.
   const nutrition = previewNutritionPerServing(
     [...ingredients, ...sections.flatMap((s) => s.ingredients)].map((row) =>
@@ -287,17 +359,24 @@ function RecipeFields({
       />
 
       <LineListEditor
+        key={`steps-${stepsRevision}`}
         name="step"
+        onTextsChange={setSteps}
         errorPath="steps"
         legend="Kroki"
-        hint="Każdy krok w osobnym wierszu, zwykły tekst. Do publikacji potrzebny co najmniej jeden."
+        hint={STEPS_HINT}
         itemLabel={(n) => `Krok ${n}`}
         addLabel="Dodaj krok"
         emptyText="Brak kroków."
-        initial={recipe?.steps ?? []}
+        initial={steps}
         maxRows={limits.maxLines}
         maxLength={limits.lineMaxLength}
         state={state}
+        stepTools={{
+          preview: stepsPreview.steps,
+          references: stepsPreview.references,
+          ownPart: 0,
+        }}
       />
       <SectionsEditor
         sections={sections}
@@ -310,6 +389,9 @@ function RecipeFields({
         lineMaxLength={limits.lineMaxLength}
         substituteKcalTolerancePercent={form.substituteKcalTolerancePercent}
         state={state}
+        stepsPreview={stepsPreview}
+        stepsRevision={stepsRevision}
+        onRename={renameSection}
       />
       <LineListEditor
         name="tip"
