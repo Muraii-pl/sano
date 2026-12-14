@@ -1,5 +1,12 @@
 # @sano/admin
 
+## 0.3.0
+
+### Minor Changes
+
+- 30699a7: W krokach przepisu można wstawić odwołanie do składnika albo zamiennika z dowolnej części, z ilością albo jako resztę (np. {Oliwa z oliwek: 5 g}), z podglądem na żywo i przyciskiem „Wstaw składnik”.
+- 6c975bc: Przepis może mieć sekcje o dowolnej nazwie (np. sos, dip, marynata) z własnymi składnikami, zamiennikami i krokami; makro na porcję liczy się na żywo ze wszystkich części.
+
 ## 0.2.0
 
 ### Minor Changes
