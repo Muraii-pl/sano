@@ -1,4 +1,6 @@
-# W toku: odwołania do składników w krokach przepisu (plan zaakceptowany 2026-12-10; kroki 1–5 i poprawki z review zrobione)
+# Zakończone: odwołania do składników w krokach przepisu (2026-12-14, commit 30699a7 i opisy po nim)
+
+Plan zaakceptowany 2026-12-10, odpowiedzi w „Odpowiedzi użytkownika”. Wszystkie kroki zrobione, po review i poprawkach, commit 30699a7, opisy w `docs/learning/` (Stan na 30699a7). Kontenery web/admin (7410/7411) mają stary kod: `pnpm docker:up`.
 
 Źródło: „Kolejne zadania” w tym pliku: „W opisie przygotowania zróbmy możliwość dodania »referencji« do składnika (również zamiennika) wraz z ilością, ponieważ niektóre potrawy wykorzystują np. trochę oleju do jednej rzeczy + smażenia”.
 
