@@ -34,6 +34,8 @@ export {
   MAX_RECIPE_MINUTES,
   RECIPE_IMAGE_MAX_BYTES,
   RECIPE_IMAGE_INPUT_TYPES,
+  SHOPPING_LIST_MAX_DAYS,
+  SHOPPING_LIST_MAX_SERVINGS,
 } from "@sano/domain";
 export type * from "./application/recipes/dto";
 export type { ListRecipesInput } from "./application/recipes/list-recipes";

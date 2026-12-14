@@ -7,6 +7,7 @@ import { PrismaProfileRepository } from "./prisma-profile-repository";
 import { PrismaRecipeGroupRepository } from "./prisma-recipe-group-repository";
 import { PrismaRecipeRepository } from "./prisma-recipe-repository";
 import { PrismaSettingsRepository } from "./prisma-settings-repository";
+import { PrismaShoppingListRepository } from "./prisma-shopping-list-repository";
 
 /** Implementacje portów na Prisma. Jedyne miejsce, które łączy porty z konkretnymi klasami. */
 export function createPrismaRepositories(prisma: PrismaClient): Repositories {
@@ -18,5 +19,6 @@ export function createPrismaRepositories(prisma: PrismaClient): Repositories {
     settings: new PrismaSettingsRepository(prisma),
     profiles: new PrismaProfileRepository(prisma),
     dayPlans: new PrismaDayPlanRepository(prisma),
+    shoppingLists: new PrismaShoppingListRepository(prisma),
   };
 }

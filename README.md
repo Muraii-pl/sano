@@ -17,6 +17,7 @@ Domownicy mają profile z celem kcal i stałym układem posiłków (np. śniadan
 - profile domowników z celem kcal i szablonem posiłków (pora, grupa przepisów);
 - tydzień pon–nd z kalendarzem i plan wybranego dnia: wybór przepisu do posiłku tylko z jego grupy, stany Zjedzony / Pomiń z cofnięciem;
 - podsumowanie dnia: spożyte i zaplanowane kalorie na tle celu, tabela makroskładników;
+- lista zakupów z planu: wybrane dni, suma składników po produktach, porcje do kupienia osobno dla każdego przepisu, odhaczanie i udostępnianie innemu domownikowi ze zmianami na żywo;
 - ekran przepisu: zdjęcie, składniki w gramach i miarach domowych przeliczane na wybraną liczbę porcji, zamienniki składników (podgląd), kroki, wskazówki;
 - instalacja na ekranie początkowym telefonu i strona „Brak połączenia” bez sieci.
 
@@ -98,13 +99,13 @@ Testów automatycznych w MVP nie ma (świadoma decyzja): zmiany sprawdza się li
 - [CLAUDE.md](CLAUDE.md): zasady projektu, stack, komendy i workflow (także dla agentów AI); zasady pakietów w ich własnych `CLAUDE.md`.
 - [docs/architecture.md](docs/architecture.md): moduły, model domeny, przeliczanie porcji, przepływ danych, wdrożenie.
 - [docs/conventions.md](docs/conventions.md): konwencje kodu, commitów i wydań.
-- [docs/decisions/](docs/decisions/): ADR, m.in. stack, wdrożenie w Dockerze, theme, fasady core, profile i planowanie, wersjonowanie, granice modułów, zdjęcia, PWA i HTTPS.
+- [docs/decisions/](docs/decisions/): ADR, m.in. stack, wdrożenie w Dockerze, theme, fasady core, profile i planowanie, wersjonowanie, granice modułów, zdjęcia, PWA i HTTPS, lista zakupów.
 - [docs/learning/](docs/learning/README.md): opis aplikacji od strony biznesu i funkcji, z decyzjami, słownikiem i pytaniami na rozmowę.
 - `apps/web/CHANGELOG.md`, `apps/admin/CHANGELOG.md`: historia wersji aplikacji.
 
 ## Status
 
-MVP działające na domowym serwerze (Docker Compose, dostęp przez Tailscale). Następne w kolejce: tryb offline zapisanego tygodnia z synchronizacją, lista zakupów z planu. Bieżące zadania: [tasks/todo.md](tasks/todo.md).
+MVP działające na domowym serwerze (Docker Compose, dostęp przez Tailscale). Następne w kolejce: tryb offline zapisanego tygodnia z synchronizacją. Bieżące zadania: [tasks/todo.md](tasks/todo.md).
 
 Projekt powstaje z asystentem AI (Claude Code): instrukcje dla agentów są w plikach `CLAUDE.md`, plan i notatki z sesji w `tasks/`, a review i opisy do nauki robią wyspecjalizowane subagenty.
 

@@ -95,3 +95,63 @@ export interface WeekDto {
   /** 7 dni od poniedziałku do niedzieli. */
   days: WeekDayDto[];
 }
+
+/** Dostęp profilu do listy zakupów: właściciel albo osoba, której listę udostępniono. */
+export type ShoppingListAccessDto = "OWNER" | "SHARED";
+
+export interface ShoppingRecipeDto {
+  id: string;
+  name: string;
+  /** Zaplanowane posiłki z tym przepisem w dniach listy (domyślne porcje). */
+  plannedMeals: number;
+  /** Porcje do kupienia (ręczne albo `plannedMeals`); 0 = nie kupuję. */
+  servings: number;
+  /** Czy porcje ustawiono ręcznie (wtedy jest „Przywróć”). */
+  overridden: boolean;
+}
+
+export interface ShoppingItemDto {
+  productId: string;
+  name: string;
+  /** Suma gramów, bez zaokrągleń. */
+  grams: number;
+  /** Miara domowa, gdy wszystkie wystąpienia produktu mają tę samą. */
+  measure?: { name: string; quantity: number };
+  checked: boolean;
+  /** Z których przepisów i ile gramów. */
+  sources: { recipeId: string; recipeName: string; grams: number }[];
+}
+
+export interface ShoppingListDto {
+  id: string;
+  access: ShoppingListAccessDto;
+  owner: ProfileSummaryDto;
+  /** Dni listy RRRR-MM-DD, rosnąco. */
+  dates: string[];
+  recipes: ShoppingRecipeDto[];
+  items: ShoppingItemDto[];
+  /** Zaplanowane posiłki bez przepisu w dniach listy (lista jest niepełna). */
+  mealsWithoutRecipe: number;
+  /** Komu udostępniono (pełna lista tylko dla właściciela; dla innych pusta). */
+  sharedWith: ProfileSummaryDto[];
+}
+
+/** Dni do wyboru przy tworzeniu listy albo zmianie dni (opcje z domeny, od wybranego dnia). */
+export interface ShoppingDaysChoiceDto {
+  /** Dzień, od którego liczą się opcje (wybrany w planie, zwykle dziś). */
+  selected: string;
+  week: string[];
+  fortnight: string[];
+  /** Dni do zaznaczenia pojedynczo: ten i następny tydzień. */
+  choosable: string[];
+}
+
+export interface ShoppingListsDto {
+  /** Lista profilu (brak = jeszcze nie utworzona). */
+  own?: ShoppingListDto;
+  /** Listy innych profili udostępnione temu profilowi. */
+  shared: ShoppingListDto[];
+  days: ShoppingDaysChoiceDto;
+  /** Inne profile, którym można udostępnić listę. */
+  otherProfiles: ProfileSummaryDto[];
+}

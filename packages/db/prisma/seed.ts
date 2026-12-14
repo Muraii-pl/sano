@@ -318,6 +318,7 @@ async function main(): Promise<void> {
       ingredients.flatMap((i) => [i.product, ...(i.substitutes ?? []).map((s) => s.product)]),
     );
 
+  const recipeIds = new Map<string, string>();
   for (const r of recipes) {
     const recipe = await prisma.recipe.create({
       data: {
@@ -332,6 +333,7 @@ async function main(): Promise<void> {
         tips: r.tips ?? [],
       },
     });
+    recipeIds.set(r.name, recipe.id);
     await Promise.all(ingredientRows(recipe.id, null, r.ingredients));
     // Klucz części: "" = główna, nazwa sekcji = sekcja.
     const parts = new Map([
@@ -356,45 +358,102 @@ async function main(): Promise<void> {
     }
   }
 
-  // Profil z szablonem dnia: pora jako przedział, godzina i „dowolna pora dnia” (minuty od północy).
-  await prisma.profile.create({
-    data: {
-      name: "Domowy",
-      dailyKcalGoal: 2000,
-      meals: {
-        create: [
-          {
-            position: 1,
-            name: "Śniadanie",
-            timeKind: "RANGE",
-            timeFrom: 7 * 60,
-            timeTo: 9 * 60,
-            groupId: id(groupIds, "Śniadania"),
-          },
-          {
-            position: 2,
-            name: "Obiad",
-            timeKind: "RANGE",
-            timeFrom: 13 * 60,
-            timeTo: 15 * 60,
-            groupId: id(groupIds, "Obiady"),
-          },
-          {
-            position: 3,
-            name: "Przekąska",
-            timeKind: "AT",
-            timeFrom: 16 * 60,
-            groupId: id(groupIds, "Do 450 kcal"),
-          },
-          { position: 4, name: "Kolacja", timeKind: "ANY", groupId: id(groupIds, "Do 450 kcal") },
-        ],
+  // Profile z szablonem dnia: pora jako przedział, godzina i „dowolna pora dnia” (minuty od północy).
+  const template = [
+    {
+      position: 1,
+      name: "Śniadanie",
+      timeKind: "RANGE" as const,
+      timeFrom: 7 * 60,
+      timeTo: 9 * 60,
+      groupId: id(groupIds, "Śniadania"),
+    },
+    {
+      position: 2,
+      name: "Obiad",
+      timeKind: "RANGE" as const,
+      timeFrom: 13 * 60,
+      timeTo: 15 * 60,
+      groupId: id(groupIds, "Obiady"),
+    },
+    {
+      position: 3,
+      name: "Przekąska",
+      timeKind: "AT" as const,
+      timeFrom: 16 * 60,
+      groupId: id(groupIds, "Do 450 kcal"),
+    },
+    {
+      position: 4,
+      name: "Kolacja",
+      timeKind: "ANY" as const,
+      groupId: id(groupIds, "Do 450 kcal"),
+    },
+  ];
+  const home = await prisma.profile.create({
+    data: { name: "Domowy", dailyKcalGoal: 2000, meals: { create: template } },
+  });
+  const second = await prisma.profile.create({
+    data: { name: "Drugi domownik", dailyKcalGoal: 1800, meals: { create: template } },
+  });
+
+  // Plan bieżącego tygodnia profilu „Domowy” (pon–śr) i lista zakupów na cały tydzień.
+  // Kolacja w środę bez przepisu: lista pokaże „posiłek bez przepisu”.
+  const owsianka = id(recipeIds, "Owsianka bananowa z masłem orzechowym");
+  const jajecznica = id(recipeIds, "Jajecznica ze szpinakiem i pomidorem");
+  const bulgur = id(recipeIds, "Bulgur z indykiem i cukinią");
+  const week = currentWeek();
+  const days: (string | null)[][] = [
+    [owsianka, bulgur, null, jajecznica],
+    [jajecznica, bulgur, null, null],
+    [owsianka, bulgur, null, null],
+  ];
+  for (const [index, recipesOfDay] of days.entries()) {
+    await prisma.dayPlan.create({
+      data: {
+        profileId: home.id,
+        date: dateOnly(week[index]!),
+        meals: {
+          create: template.map((meal, position) => ({
+            ...meal,
+            recipeId: recipesOfDay[position] ?? null,
+          })),
+        },
       },
+    });
+  }
+  await prisma.shoppingList.create({
+    data: {
+      profileId: home.id,
+      dates: week.map(dateOnly),
+      // Bulgur na 4 porcje zamiast 3 (posiłków w planie), banan już w domu.
+      servings: { create: [{ recipeId: bulgur, servings: 4 }] },
+      checked: { create: [{ productId: id(productIds, "Banan") }] },
+      sharedWith: { create: [{ profileId: second.id }] },
     },
   });
 
   console.log(
-    `Seed: ${products.length} produktów, ${groups.length} grupy, ${recipes.length} przepisy, 1 profil`,
+    `Seed: ${products.length} produktów, ${groups.length} grupy, ${recipes.length} przepisy, 2 profile, plan 3 dni i lista zakupów`,
   );
+}
+
+/** Bieżący tydzień pon–nd w strefie aplikacji (jak „dziś” w web), daty RRRR-MM-DD. */
+function currentWeek(): string[] {
+  const timeZone = process.env.APP_TIME_ZONE || "Europe/Warsaw";
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+  const date = new Date(`${today}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = new Date(date);
+    day.setUTCDate(date.getUTCDate() + i);
+    return day.toISOString().slice(0, 10);
+  });
+}
+
+/** Data bez godziny dla kolumny `DATE` (północ UTC). */
+function dateOnly(date: string): Date {
+  return new Date(`${date}T00:00:00Z`);
 }
 
 main()

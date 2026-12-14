@@ -6,6 +6,7 @@ import type {
   RecipeGroupRepository,
   RecipeRepository,
   SettingsRepository,
+  ShoppingListRepository,
 } from "@sano/domain";
 
 /**
@@ -20,4 +21,5 @@ export interface Repositories {
   readonly settings: SettingsRepository;
   readonly profiles: ProfileRepository;
   readonly dayPlans: DayPlanRepository;
+  readonly shoppingLists: ShoppingListRepository;
 }

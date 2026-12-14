@@ -12,6 +12,8 @@ krytyczne zamieniaj w hook/test/regułę lintera; nieaktualne usuwaj.
 
 - Zamienniki składników są tylko do podglądu: nie dodawaj ich wyboru ani zapisu w planie dnia. Przeliczaj je na porcje tak samo jak składniki, bo tak zdecydował właściciel produktu (2026-11-26).
 
+- **Funkcje „dla kogo” (udostępnianie, uprawnienia) projektuj pod przyszłe logowanie: wskazuj osobę (profil), nie link z tokenem, a „kto działa” przekazuj do use case'u z warstwy aplikacji (dziś ciasteczko profilu, potem sesja), nigdy z pól formularza; uprawnienia sprawdza domena.** Dlaczego: logowanie kiedyś dojdzie i ma zmienić tylko źródło tożsamości, a nie model i use case'y (uwaga użytkownika przy liście zakupów, 2026-12-14).
+
 ## Narzędzia i środowisko
 
 - Tailwind 4: nie nazywaj własnych `@utility` tak samo jak klasy generowane z tokenów (np. `bg-grid` przy tokenie `--color-grid`), bo token wygrywa po cichu. Używaj prefiksu, np. `notebook-grid` (2026-11-26).

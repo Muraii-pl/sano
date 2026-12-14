@@ -7,6 +7,7 @@ import {
   Product,
   Recipe,
   Servings,
+  ShoppingList,
   type HouseholdMeasureId,
   type DayPlanId,
   type IngredientSubstituteId,
@@ -19,6 +20,7 @@ import {
   type RecipeIngredient,
   type RecipeIngredientId,
   type RecipeSectionId,
+  type ShoppingListId,
 } from "@sano/domain";
 import type { Prisma } from "@sano/db";
 import { sortByName } from "./sort";
@@ -168,4 +170,36 @@ export function toDayPlan(record: DayPlanRecord): DayPlan {
       state: meal.state,
     })),
   });
+}
+
+export const shoppingListInclude = {
+  servings: true,
+  checked: true,
+  sharedWith: true,
+} satisfies Prisma.ShoppingListInclude;
+type ShoppingListRecord = Prisma.ShoppingListGetPayload<{ include: typeof shoppingListInclude }>;
+
+export function toShoppingList(record: ShoppingListRecord): ShoppingList {
+  return ShoppingList.restore({
+    id: record.id as ShoppingListId,
+    ownerId: record.profileId as ProfileId,
+    dates: record.dates.map((date) => date.toISOString().slice(0, 10)),
+    servings: new Map(record.servings.map((s) => [s.recipeId as RecipeId, s.servings] as const)),
+    checked: new Set(record.checked.map((c) => c.productId as ProductId)),
+    sharedWith: new Set(record.sharedWith.map((s) => s.profileId as ProfileId)),
+    version: record.updatedAt.toISOString(),
+  });
+}
+
+/** Wiersze dzieci listy (porcje, odhaczenia, udostępnienia) do `createMany`. */
+export function shoppingListChildren(list: ShoppingList) {
+  return {
+    servings: [...list.servings].map(([recipeId, servings]) => ({
+      listId: list.id,
+      recipeId,
+      servings,
+    })),
+    checked: [...list.checked].map((productId) => ({ listId: list.id, productId })),
+    sharedWith: [...list.sharedWith].map((profileId) => ({ listId: list.id, profileId })),
+  };
 }

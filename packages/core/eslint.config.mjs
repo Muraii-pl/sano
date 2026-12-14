@@ -19,7 +19,7 @@ const packagePatterns = [
 
 /** Baza tylko w infrastrukturze i fasadach. */
 const dbPattern = {
-  regex: "^@sano/db($|/)",
+  regex: "^(@sano/db|pg)($|/)",
   message: "Baza tylko w infrastructure/ (repozytoria) i composition/ (fasady), ADR 004.",
 };
 

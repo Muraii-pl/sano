@@ -1,4 +1,6 @@
 import type { DayPlanDto, ProfileDto } from "@sano/core";
+import { CartIcon, buttonStyles } from "@sano/ui";
+import Link from "next/link";
 import { DaySummary } from "./day-summary";
 import { MealCard } from "./meal-card";
 import { planContextOf } from "./plan-context";
@@ -40,6 +42,10 @@ export function DayPlanView({ profile, day }: { profile: ProfileDto; day: DayPla
           </li>
         ))}
       </ul>
+      <Link href="/zakupy" className={buttonStyles({ variant: "secondary" })}>
+        <CartIcon />
+        Lista zakupów
+      </Link>
     </div>
   );
 }

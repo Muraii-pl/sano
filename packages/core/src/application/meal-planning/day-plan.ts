@@ -24,6 +24,7 @@ import {
 } from "@sano/domain";
 import { z } from "zod";
 import { ConflictError, NotFoundError } from "../errors";
+import { publishAfterSave, type ShoppingListEvents } from "../shopping-list-events";
 import { loadProductsFor } from "../recipes/product-lookup";
 import type { Clock } from "./clock";
 import type { DayPlanDto, WeekDto } from "./dto";
@@ -39,9 +40,11 @@ interface PlanDeps {
   readonly profiles: ProfileRepository;
   readonly dayPlans: DayPlanRepository;
   readonly clock: Clock;
+  /** Zmiana planu zmienia listę zakupów właściciela: sygnał do odświeżenia na żywo. */
+  readonly events: ShoppingListEvents;
 }
 
-async function loadProfile(profiles: ProfileRepository, id: ProfileId): Promise<Profile> {
+export async function loadProfile(profiles: ProfileRepository, id: ProfileId): Promise<Profile> {
   const profile = await profiles.findById(id);
   if (!profile) throw new NotFoundError("Profil", id);
   return profile;
@@ -56,7 +59,7 @@ async function loadDay(deps: PlanDeps, profile: Profile, date: string): Promise<
 }
 
 /** Przepisy (bez usuniętych) i produkty potrzebne do makro podanych planów. */
-async function loadRecipesFor(
+export async function loadRecipesFor(
   plans: readonly DayPlan[],
   recipesRepo: RecipeRepository,
   productsRepo: ProductRepository,
@@ -75,7 +78,7 @@ async function loadRecipesFor(
 }
 
 /** Dzień planu: data kalendarza w zakresie dat planu (domena: `isPlanDate`). */
-const planDate = z.iso.date().refine(isPlanDate, "Data poza zakresem planu");
+export const planDate = z.iso.date().refine(isPlanDate, "Data poza zakresem planu");
 
 /**
  * Co było na ekranie: profil, dzień i wersja szablonu. Zmiana dotyczy dnia z ekranu (nie „dziś”
@@ -106,11 +109,13 @@ async function changeDay(
     }
     try {
       await deps.dayPlans.save(change(plan));
-      return;
     } catch (error) {
       if (attempt === 1 && error instanceof ConflictError) continue;
       throw error;
     }
+    // Po udanym zapisie, poza ponowieniami: lista zakupów profilu liczy się z jego planu.
+    await publishAfterSave(deps.events, [profile.id]);
+    return;
   }
 }
 

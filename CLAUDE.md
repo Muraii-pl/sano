@@ -15,7 +15,7 @@ Inspiracja UX: aplikacja Respo (zrzuty w `docs/reference/screens/`). Bierzemy z 
   - `packages/ui`: wspólny theme „Zeszyt w kratkę” (tokeny Tailwind 4, fonty, komponenty). Patrz ADR 003
 - Baza: PostgreSQL 18. ORM: Prisma 7 (adapter `pg`). Style: Tailwind CSS 4.
 - Menedżer pakietów: pnpm 12 (workspaces). Nie używaj npm ani yarn. Node 24.
-- Uruchomienie: Docker Compose (postgres, migrate, web, admin) na lokalnym serwerze, dostęp tylko po VPN (Tailscale). HTTPS przez `tailscale serve` na hoście: web `https://<host>.ts.net/`, admin `:8443`. Patrz docs/decisions/002-docker-deployment.md i 009-pwa-https.md
+- Uruchomienie: Docker Compose (postgres, migrate, web, admin) na lokalnym serwerze, dostęp tylko po VPN (Tailscale). HTTPS przez `tailscale serve` na hoście: web `https://<host>.ts.net/`, admin `:8443`. Patrz docs/decisions/002-docker-deployment.md i 009-pwa-https.md. Lista zakupów odświeża się na żywo przez SSE i Postgres `LISTEN/NOTIFY` (ADR 010)
 - Next.js 16 różni się od tego, co znasz. Przed pisaniem kodu w aplikacjach czytaj `apps/*/AGENTS.md` i dokumentację w `apps/web/node_modules/next/dist/docs/`.
 
 ## Komendy

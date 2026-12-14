@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarIcon, UserIcon } from "@sano/ui";
+import { CalendarIcon, CartIcon, UserIcon } from "@sano/ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentType, SVGProps } from "react";
@@ -20,6 +20,7 @@ const TABS: readonly Tab[] = [
     icon: CalendarIcon,
     matches: (p) => p === "/" || p.startsWith("/posilek") || p.startsWith("/przepisy"),
   },
+  { href: "/zakupy", label: "Zakupy", icon: CartIcon, matches: (p) => p.startsWith("/zakupy") },
   { href: "/profil", label: "Profil", icon: UserIcon, matches: (p) => p.startsWith("/profil") },
 ];
 

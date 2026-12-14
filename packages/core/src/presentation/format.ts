@@ -196,3 +196,31 @@ export function formatDayHeading(date: string, today: string): string {
   const label = formatDayLabel(date, today);
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
+
+const plDayMonthShort = new Intl.DateTimeFormat("pl-PL", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
+/** „pon. 14 gru” (dzień na liście zakupów i w wyborze dni). */
+export function formatDayShort(date: string): string {
+  return `${formatWeekdayShort(date)}${NBSP}${plDayMonthShort.format(calendarDay(date))}`;
+}
+
+/**
+ * Dni listy zakupów: kolejne jako zakres („pon. 14 gru – nd. 20 gru, 7 dni”), pojedynczy dzień
+ * („śr. 16 gru”), a z przerwami wypisane po kolei („pon. 14 gru, śr. 16 gru”).
+ */
+export function formatShoppingDays(dates: readonly string[]): string {
+  if (dates.length === 0) return "";
+  if (dates.length === 1) return formatDayShort(dates[0]!);
+  const consecutive = dates.every(
+    (date, i) =>
+      i === 0 ||
+      calendarDay(date).getTime() - calendarDay(dates[i - 1]!).getTime() === 24 * 60 * 60 * 1000,
+  );
+  if (!consecutive) return dates.map(formatDayShort).join(", ");
+  const days = formatCount(dates.length, { one: "dzień", few: "dni", many: "dni" });
+  return `${formatDayShort(dates[0]!)} – ${formatDayShort(dates.at(-1)!)}, ${days}`;
+}

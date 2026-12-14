@@ -1,6 +1,7 @@
 /** Zasób nie istnieje. Warstwa UI mapuje go na `notFound()`. */
 /** Zasoby, których może brakować; aplikacja rozpoznaje je po tej wartości, nie po tekście. */
-export type NotFoundResource = "Przepis" | "Profil" | "Produkt" | "Grupa" | "Miara";
+export type NotFoundResource =
+  "Przepis" | "Profil" | "Produkt" | "Grupa" | "Miara" | "Lista zakupów";
 
 export class NotFoundError extends Error {
   constructor(

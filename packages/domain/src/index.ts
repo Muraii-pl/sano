@@ -139,6 +139,26 @@ export {
 } from "./meal-planning/kcal-goal";
 export type { ProfileRepository } from "./meal-planning/profile-repository";
 export type { DayPlanRepository } from "./meal-planning/day-plan-repository";
+export {
+  ShoppingList,
+  SHOPPING_LIST_MAX_DAYS,
+  SHOPPING_LIST_MAX_SERVINGS,
+  SHOPPING_DAYS_OPTIONS,
+  choosableShoppingDays,
+  shoppingDays,
+  type ShoppingDaysOption,
+  type ShoppingListAccess,
+  type ShoppingListProps,
+  type ShoppingListContentsKeys,
+} from "./meal-planning/shopping-list";
+export {
+  buildShoppingList,
+  type ShoppingListContents,
+  type ShoppingRecipe,
+  type ShoppingItem,
+  type ShoppingItemSource,
+} from "./meal-planning/shopping-list-contents";
+export type { ShoppingListRepository } from "./meal-planning/shopping-list-repository";
 
 // Settings
 export { AppSettings, DEFAULT_APP_SETTINGS, type AppSettingsValues } from "./settings/app-settings";

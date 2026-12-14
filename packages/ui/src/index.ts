@@ -24,6 +24,7 @@ export {
   ArrowLeftIcon,
   ArrowRightIcon,
   CalendarIcon,
+  CartIcon,
   CheckIcon,
   ChevronDownIcon,
   SkipIcon,

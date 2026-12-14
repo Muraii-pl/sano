@@ -23,18 +23,19 @@ enum ProductStatus {
 }
 
 model Product {
-  id             String                 @id @default(uuid()) @db.Uuid
-  name           String                 @unique
-  status         ProductStatus          @default(DRAFT)
-  kcalPer100g    Float
-  proteinPer100g Float
-  fatPer100g     Float
-  carbsPer100g   Float
-  measures       HouseholdMeasure[]
-  ingredients    RecipeIngredient[]
-  substitutes    IngredientSubstitute[]
-  createdAt      DateTime               @default(now())
-  updatedAt      DateTime               @updatedAt
+  id                 String                 @id @default(uuid()) @db.Uuid
+  name               String                 @unique
+  status             ProductStatus          @default(DRAFT)
+  kcalPer100g        Float
+  proteinPer100g     Float
+  fatPer100g         Float
+  carbsPer100g       Float
+  measures           HouseholdMeasure[]
+  ingredients        RecipeIngredient[]
+  substitutes        IngredientSubstitute[]
+  shoppingListChecks ShoppingListCheck[]
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
 }
 
 /// Słownik nazw miar domowych (sztuka, łyżka, szklanka). Wagę ma miara produktu, bo zależy od produktu.
@@ -93,24 +94,25 @@ enum RecipeStatus {
 }
 
 model Recipe {
-  id               String              @id @default(uuid()) @db.Uuid
-  name             String
-  status           RecipeStatus        @default(DRAFT)
-  groups           RecipeGroupMember[]
-  imageUrl         String?
-  prepTimeMinutes  Int
-  totalTimeMinutes Int
-  baseServings     Int
+  id                   String               @id @default(uuid()) @db.Uuid
+  name                 String
+  status               RecipeStatus         @default(DRAFT)
+  groups               RecipeGroupMember[]
+  imageUrl             String?
+  prepTimeMinutes      Int
+  totalTimeMinutes     Int
+  baseServings         Int
   /// Kroki części głównej (sekcje mają własne w `RecipeSection.steps`).
-  steps            String[]
-  tips             String[]
+  steps                String[]
+  tips                 String[]
   /// Składniki wszystkich części; `sectionId` null = część główna.
-  ingredients      RecipeIngredient[]
+  ingredients          RecipeIngredient[]
   /// Dodatkowe części przepisu (sos, dip…) z nazwą wpisaną przez admina.
-  sections         RecipeSection[]
-  mealSlots        MealSlot[]
-  createdAt        DateTime            @default(now())
-  updatedAt        DateTime            @updatedAt
+  sections             RecipeSection[]
+  mealSlots            MealSlot[]
+  shoppingListServings ShoppingListRecipe[]
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
 }
 
 /// Dodatkowa część przepisu (np. „Sos czosnkowy”): własne składniki i kroki, te same porcje.
@@ -173,14 +175,18 @@ model IngredientSubstitute {
 
 /// Osoba planująca posiłki, bez logowania (ADR 005). Wybrany profil web trzyma w ciasteczku.
 model Profile {
-  id            String        @id @default(uuid()) @db.Uuid
+  id                  String              @id @default(uuid()) @db.Uuid
   /// Unikalna; bez rozróżniania wielkości liter pilnuje use case.
-  name          String        @unique
-  dailyKcalGoal Int
-  meals         ProfileMeal[]
-  dayPlans      DayPlan[]
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  name                String              @unique
+  dailyKcalGoal       Int
+  meals               ProfileMeal[]
+  dayPlans            DayPlan[]
+  /// Bieżąca lista zakupów profilu (najwyżej jedna).
+  shoppingList        ShoppingList?
+  /// Listy innych profili udostępnione temu profilowi.
+  sharedShoppingLists ShoppingListShare[]
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
 }
 
 /// Pora posiłku: dowolna, o godzinie (`timeFrom`) albo przedział (`timeFrom`–`timeTo`).
@@ -244,6 +250,58 @@ model MealSlot {
   state     MealState    @default(PLANNED)
 
   @@unique([dayPlanId, position])
+}
+
+/// Lista zakupów profilu (właściciela). Zapisuje tylko decyzje użytkownika: dni, ręczne porcje,
+/// odhaczenia i udostępnienie. Pozycje liczy domena z planu właściciela przy każdym odczycie.
+model ShoppingList {
+  id         String               @id @default(uuid()) @db.Uuid
+  /// Właściciel: jedna bieżąca lista na profil.
+  profileId  String               @unique @db.Uuid
+  profile    Profile              @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  /// Dni listy (1–14 bez powtórzeń, pilnuje domena).
+  dates      DateTime[]           @db.Date
+  servings   ShoppingListRecipe[]
+  checked    ShoppingListCheck[]
+  sharedWith ShoppingListShare[]
+  createdAt  DateTime             @default(now())
+  /// Wersja do kontroli równoległych zapisów (każda zmiana listy ją podbija).
+  updatedAt  DateTime             @updatedAt
+}
+
+/// Porcje przepisu ustawione ręcznie na liście (0 = nie kupuję). Brak wiersza = tyle porcji,
+/// ile zaplanowanych posiłków z tym przepisem.
+model ShoppingListRecipe {
+  listId   String       @db.Uuid
+  list     ShoppingList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  recipeId String       @db.Uuid
+  recipe   Recipe       @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  servings Int
+
+  @@id([listId, recipeId])
+  @@index([recipeId])
+}
+
+/// Odhaczony produkt na liście.
+model ShoppingListCheck {
+  listId    String       @db.Uuid
+  list      ShoppingList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  productId String       @db.Uuid
+  product   Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([listId, productId])
+  @@index([productId])
+}
+
+/// Profil, któremu właściciel udostępnił listę (może odhaczać i zmieniać porcje).
+model ShoppingListShare {
+  listId    String       @db.Uuid
+  list      ShoppingList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  profileId String       @db.Uuid
+  profile   Profile      @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@id([listId, profileId])
+  @@index([profileId])
 }
 
 // ---------- Settings ----------
