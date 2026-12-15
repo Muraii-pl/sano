@@ -1,12 +1,12 @@
 # Sano: materiały do nauki
 
-Stan na: 2026-12-14 (commit 30699a7)
+Stan na: 2026-12-15 (commit ab7e135)
 
 Opis aplikacji Sano do nauki przed rozmową rekrutacyjną: po co jest, jak działa i jak o niej opowiedzieć. Opisuje działający kod. Rzeczy, których jeszcze nie ma, są oznaczone „(planowane)”. Historii zmian tu nie ma, jest w `git log` i w `apps/*/CHANGELOG.md`.
 
 ## Sano w 30 sekund
 
-Ułożenie jadłospisu na cały dzień tak, żeby zmieścić się w kaloriach, wymaga liczenia gramatur i makroskładników dla każdego przepisu i każdej liczby porcji. Sano jest dla domowników, którzy planują posiłki na tydzień: każdy ma profil z celem kcal i stałym układem posiłków, a do każdego posiłku wybiera przepis z przypisanej grupy. Aplikacja liczy makro dnia (każdy posiłek to jedna porcja), pokazuje, ile zjedzono i zaplanowano na tle celu, a przy gotowaniu przelicza gramy składników i miary domowe na dowolną liczbę porcji. Wyróżnia ją porządek w danych: gramy jako jedyne źródło prawdy, zamienniki składników tylko do podglądu i katalog produktów z kontrolą spójności kalorii.
+Ułożenie jadłospisu na cały dzień tak, żeby zmieścić się w kaloriach, wymaga liczenia gramatur i makroskładników dla każdego przepisu i każdej liczby porcji. Sano jest dla domowników, którzy planują posiłki na tydzień: każdy ma profil z celem kcal i stałym układem posiłków, a do każdego posiłku wybiera przepis z przypisanej grupy. Aplikacja liczy makro dnia (każdy posiłek to jedna porcja), pokazuje, ile zjedzono i zaplanowano na tle celu, a przy gotowaniu przelicza gramy składników i miary domowe na dowolną liczbę porcji. Z zaplanowanych dni składa też listę zakupów, którą można odhaczać w sklepie i udostępnić drugiej osobie z domu, a zmiany widać u obu na bieżąco. Wyróżnia ją porządek w danych: gramy jako jedyne źródło prawdy, zamienniki składników tylko do podglądu i katalog produktów z kontrolą spójności kalorii.
 
 ## Co czytać i w jakiej kolejności
 
@@ -16,7 +16,7 @@ Ułożenie jadłospisu na cały dzień tak, żeby zmieścić się w kaloriach, w
 | [slownik.md](slownik.md)                             | Pojęcia biznesowe w jednym–dwóch zdaniach                                                                          | Gdy jakieś słowo jest niejasne        |
 | [konteksty/katalog.md](konteksty/katalog.md)         | Produkty i miary: reguły, przypadki użycia, cykl życia, walidacje, ostrzeżenie kcal                                | Po przeglądzie, w dowolnej kolejności |
 | [konteksty/przepisy.md](konteksty/przepisy.md)       | Przepisy, grupy, zamienniki, przeliczanie porcji z przykładem liczbowym                                            | jw.                                   |
-| [konteksty/planowanie.md](konteksty/planowanie.md)   | Profile, szablon posiłków, tydzień, plan dnia, stany posiłku, podsumowanie dnia                                    | jw.                                   |
+| [konteksty/planowanie.md](konteksty/planowanie.md)   | Profile, szablon posiłków, tydzień, plan dnia, stany posiłku, podsumowanie dnia, lista zakupów z planu             | jw.                                   |
 | [konteksty/ustawienia.md](konteksty/ustawienia.md)   | Progi ostrzeżeń kcal zmieniane przez admina                                                                        | jw.                                   |
 | [przekrojowe/interfejs.md](przekrojowe/interfejs.md) | Wygląd „Zeszyt w kratkę”, listy wyboru `Select` / `MultiSelect` / `Combobox`, dostępność                           | Przed pytaniami o frontend            |
 | [przekrojowe/wydania.md](przekrojowe/wydania.md)     | Wersje i changelog aplikacji (Changesets), wydanie krok po kroku                                                   | Przed pytaniami o proces              |

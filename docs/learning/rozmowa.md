@@ -10,7 +10,7 @@ Materiał do powtórki: wypowiedź na 2 minuty, historie w formacie STAR, pytani
 >
 > Druga część to panel do wprowadzania treści: produkty z makro na 100 g, przepisy ze składnikami i zamiennikami. Zadbałem o jakość danych. Gramy są jedynym źródłem prawdy, opublikowanego produktu nie da się edytować, a jeśli kalorie nie zgadzają się z makro, admin dostaje ostrzeżenie. Zamienniki są tylko podpowiedzią, więc plan zawsze ma jedną wartość kalorii.
 >
-> Świadomie odciąłem rzeczy, które nie dawały wartości dla domowników: logowanie (dostęp jest przez VPN), ogólną listę przepisów, losowanie posiłków. Inspirowałem się przepływem z aplikacji Respo, ale bez kopiowania wyglądu i treści. Każda aplikacja ma własną wersję i changelog po polsku, więc wiadomo, co działa na serwerze. Decyzje zapisuję w ADR-ach, a korekty po rozmowach z „właścicielem produktu” w pliku lekcji. Przepis może mieć sekcje, np. sos czy dip, z własnymi składnikami i krokami: jeden licznik porcji przelicza całość, a kalorie sosu wchodzą do planu dnia. W krokach można wskazać, ile danego składnika użyć w tym miejscu (część oliwy do smażenia, reszta do sosu), a aplikacja przelicza to razem z porcjami i pilnuje, żeby kroki nie opisały więcej, niż jest na liście. Przepisy mają zdjęcia potraw, które admin wgrywa, a użytkownik widzi na ekranie przepisu i jako miniatury w planie dnia. Web da się zainstalować na telefonie jak aplikację (ikona, start bez paska przeglądarki); bez sieci pokazuje stronę „Brak połączenia”, bo prawdziwy tryb offline to osobne zadanie. Dalej są tryb offline dla tygodnia i lista zakupów z planu.
+> Świadomie odciąłem rzeczy, które nie dawały wartości dla domowników: logowanie (dostęp jest przez VPN), ogólną listę przepisów, losowanie posiłków. Inspirowałem się przepływem z aplikacji Respo, ale bez kopiowania wyglądu i treści. Każda aplikacja ma własną wersję i changelog po polsku, więc wiadomo, co działa na serwerze. Decyzje zapisuję w ADR-ach, a korekty po rozmowach z „właścicielem produktu” w pliku lekcji. Przepis może mieć sekcje, np. sos czy dip, z własnymi składnikami i krokami: jeden licznik porcji przelicza całość, a kalorie sosu wchodzą do planu dnia. W krokach można wskazać, ile danego składnika użyć w tym miejscu (część oliwy do smażenia, reszta do sosu), a aplikacja przelicza to razem z porcjami i pilnuje, żeby kroki nie opisały więcej, niż jest na liście. Przepisy mają zdjęcia potraw, które admin wgrywa, a użytkownik widzi na ekranie przepisu i jako miniatury w planie dnia. Web da się zainstalować na telefonie jak aplikację (ikona, start bez paska przeglądarki); bez sieci pokazuje stronę „Brak połączenia”, bo prawdziwy tryb offline to osobne zadanie. Z zaplanowanych dni składam listę zakupów: aplikacja liczy ją z planu przy każdym odczycie, więc zmiana planu od razu zmienia listę, a porcje do kupienia ustawiam osobno dla każdego przepisu. Odhaczenia są w bazie, listę mogę udostępnić drugiemu domownikowi i obie osoby widzą zmiany na żywo. Dalej jest tryb offline dla tygodnia.
 
 ## Historie (STAR)
 
@@ -70,6 +70,13 @@ Materiał do powtórki: wypowiedź na 2 minuty, historie w formacie STAR, pytani
 - **Działanie:** porównałem zapis w osobnej strukturze (kroki jako JSON z wiązaniem do wiersza) ze znacznikiem w tekście kroku. Wybrałem znacznik: id wierszy składników zmieniają się przy każdym zapisie, więc wiązania i tak by nie było, a znacznik nie wymaga migracji. Właściciel produktu rozstrzygał cztery sprawy: wskazać można składnik z dowolnej części, pilnujemy sumy odwołań względem gramatury, odwołanie bez ilości to reszta, a wskazówki zostają bez odwołań. Admin nie pisze id, tylko nazwy produktów, ma podgląd kroku na żywo i przycisk „Wstaw składnik” z podpowiedzią „zostało X g”. Review znalazło m.in., że nazwa „Główna” musi być zarezerwowana, bo inaczej sekcja mogłaby się tak nazywać i odwołanie byłoby niejednoznaczne.
 - **Rezultat:** w seedzie oliwa 10 g jest podzielona na 5 g do smażenia indyka i resztę do cukinii, a na 4 porcjach web pokazuje 10 g. Makro bez zmian. Koszt: w krokach nie ma zwykłych nawiasów klamrowych, a zmniejszenie gramatury składnika z odwołaniem blokuje zapis. ([decyzja 16](decyzje.md), `tasks/todo.md`, [przepisy](konteksty/przepisy.md#reguły))
 
+### Historia 9: lista zakupów, którą można wspólnie odhaczać
+
+- **Sytuacja:** z planu na tydzień trzeba było zrobić zakupy, a na sklep często idą dwie osoby. Plan to 1 porcja na posiłek, ale gotuje się zwykle na więcej osób.
+- **Zadanie:** jedna lista produktów z sumą ilości z wybranych dni, z porcjami do kupienia, odhaczaniem i podziałem między dwie osoby, bez rozjeżdżania się z planem.
+- **Działanie:** zaproponowałem odhaczanie w `localStorage`, ale użytkownik to odrzucił: lista ma być na drugim urządzeniu i u drugiej osoby, więc zapis w bazie. Zamiast zapisanej kopii pozycji (snapshot) liczę je z planu przy każdym odczycie, a zapisuję tylko decyzje: dni, ręczne porcje, odhaczenia i udostępnienia. Użytkownik wybrał trzy opcje dni (tydzień, 14 dni, wybrane dni) i porcje osobno dla każdego przepisu. Przy udostępnianiu zwrócił uwagę, że kiedyś dojdzie logowanie, więc zamiast linku z tokenem udostępniam konkretny profil, a „kto działa” przychodzi z warstwy aplikacji, nie z formularza (nowa reguła w lekcjach). Na pytanie o odświeżanie na żywo zapytałem, czy WebSocket, a wybraliśmy SSE: kanał jest potrzebny tylko w jedną stronę, a Next nie obsługuje WebSocketów w Route Handlerach. Review znalazło m.in. brak ponownego łączenia po zerwaniu połączenia z bazą i możliwość ustawienia porcji przepisowi, którego nie ma na liście.
+- **Rezultat:** zakładka „Zakupy”, lista z sumą gramów i źródłem pozycji, porcje −/+ z „Przywróć”, odhaczanie widoczne u drugiej osoby bez przeładowania. Koszt: bez logowania udostępnienie to wygoda, nie zabezpieczenie, „Nowa lista” kasuje poprzednią, a odhaczony produkt zostaje odhaczony mimo zmiany ilości w planie. ([decyzje 17–20](decyzje.md), ADR 010, [planowanie](konteksty/planowanie.md#reguły))
+
 ## Pytania produktowe
 
 1. **Kto jest użytkownikiem?**
@@ -112,7 +119,7 @@ Materiał do powtórki: wypowiedź na 2 minuty, historie w formacie STAR, pytani
     Bezpieczeństwo zależy tylko od VPN, backup bazy ustalony, ale jeszcze niewdrożony, zmiany modelu mogą przeliczać historię, brak testów automatycznych, admin bez logowania jest pod HTTPS dla całego tailnetu, więc trzeba ograniczyć go regułami ACL, a offline działa tylko strona „Brak połączenia” ([przegląd, wdrożenie](przeglad.md#wdrożenie)).
 
 14. **Co dalej?**
-    Tryb offline dla tygodnia (PWA z ikoną i stroną „Brak połączenia” już jest), lista zakupów z planu. Zdjęcia potraw już są, zostaje ich sprzątanie i kopia zapasowa magazynu. Dla admina masowa podmiana archiwalnych produktów ([kierunki rozwoju](otwarte-pytania.md#kierunki-rozwoju)).
+    Tryb offline dla tygodnia (PWA z ikoną i stroną „Brak połączenia” już jest). Lista zakupów z planu już jest, więc dalej to zakupy w sklepie bez zasięgu (offline) i logowanie, które uszczelni udostępnianie. Zdjęcia potraw już są, zostaje ich sprzątanie i kopia zapasowa magazynu. Dla admina masowa podmiana archiwalnych produktów ([kierunki rozwoju](otwarte-pytania.md#kierunki-rozwoju)).
 
 15. **Jak to by się skalowało na więcej użytkowników?**
     Model profilu da się zamienić na konto. Przed wyjściem poza dom potrzebne są logowanie, backup i rozdzielenie ról. Panel admina jest osobną aplikacją, więc można go zabezpieczyć niezależnie.
@@ -150,6 +157,24 @@ Materiał do powtórki: wypowiedź na 2 minuty, historie w formacie STAR, pytani
 26. **Dlaczego odwołanie to tekst w kroku, a nie osobna struktura?**
     Id wierszy składników zmieniają się przy każdym zapisie, więc nawet struktura JSON nie miałaby stałego klucza do wiersza. Znacznik w tekście nie wymaga migracji, a admin i tak widzi zapis z nazwami produktów. Koszt: zwykłe nawiasy klamrowe w krokach są zarezerwowane dla odwołań ([decyzja 16](decyzje.md)).
 
+27. **Jak działa lista zakupów?**
+    Użytkownik wybiera dni (ten tydzień, 14 dni albo pojedyncze dni z tego i następnego tygodnia), a aplikacja sumuje składniki zaplanowanych posiłków z przepisem po produktach i pokazuje, z których przepisów pochodzą. Lista zapisuje tylko decyzje użytkownika: dni, ręczne porcje, odhaczenia i udostępnienia ([decyzje 17 i 18](decyzje.md), [planowanie](konteksty/planowanie.md#reguły)).
+
+28. **Dlaczego pozycje listy nie są zapisane, tylko liczone?**
+    Plan się zmienia, a zapisana kopia rozjeżdżałaby się z nim i trzeba by ją poprawiać ręcznie. Liczone pozycje zmieniają się razem z planem. Koszt: każdy odczyt liczy przepisy od nowa (najwyżej 14 dni po 8 posiłków, co jest tanie), a odhaczony produkt zostaje odhaczony, nawet gdy jego ilość się zmieni ([decyzja 17](decyzje.md)).
+
+29. **Czemu porcje do kupienia ustawia się osobno dla każdego przepisu?**
+    W planie posiłek to 1 porcja, ale gotuje się często na więcej osób, i to różnie dla różnych dań. Domyślnie jest tyle porcji, ile zaplanowanych posiłków, a ręcznie 0–112 (0 = nie kupuję, 112 to 14 dni po 8 posiłków). To niczego nie zmienia w planie ani w makro dnia ([decyzja 18](decyzje.md)).
+
+30. **Dlaczego odhaczenia są w bazie, a udostępnianie wskazuje profil, a nie link?**
+    Pierwsza propozycja to `localStorage`, ale użytkownik chciał widzieć listę na drugim urządzeniu i u drugiej osoby. Link z tokenem działa dla każdego, kto go ma, i po dodaniu logowania trzeba by go wymienić, a udostępnienie profilowi przejdzie na konta bez zmian w domenie. Koszt: bez logowania to wygoda, nie zabezpieczenie ([decyzja 19](decyzje.md), lessons 2026-12-14).
+
+31. **Czemu SSE, a nie WebSocket?**
+    Zmiany idą zwykłymi formularzami, więc kanał jest potrzebny tylko w jedną stronę: serwer mówi „coś się zmieniło”, a strona pobiera listę od nowa. Next nie obsługuje WebSocketów w Route Handlerach, więc wymagałyby własnego serwera albo osobnego kontenera. Odpytywanie co kilka sekund obciążałoby serwer bez potrzeby ([decyzja 20](decyzje.md)).
+
+32. **Co widzi druga osoba, której udostępniłeś listę?**
+    Listę w swojej zakładce „Zakupy” jako „Lista od: …”. Może odhaczać i zmieniać porcje, ale nie zmienia dni ani udostępnienia i nie usuwa listy. Inny profil nie widzi jej wcale, dla niego lista nie istnieje ([planowanie](konteksty/planowanie.md#reguły)).
+
 ### Pytania, na które repo nie odpowiada
 
 Propozycje odpowiedzi zaakceptował właściciel produktu (2026-12-02), więc można ich używać na rozmowie.
@@ -165,6 +190,7 @@ Propozycje odpowiedzi zaakceptował właściciel produktu (2026-12-02), więc mo
 | Co z prywatnością danych (plany jedzenia)?                    | Dane zostają na domowym serwerze, bez zewnętrznych usług. Przy kontach potrzebne będą zasady RODO.                                                                                                                                                                                                                                        |
 | Czy przykładowe przepisy mają zdjęcia?                        | Nie. Seed (`packages/db/prisma/seed.ts`) tworzy przepisy bez zdjęć, więc w świeżej bazie widać grafikę „Brak zdjęcia”. Zdjęcia wgrywa się w adminie, a `pnpm db:seed` czyści bazę, ale nie magazyn.                                                                                                                                       |
 | Czy przykładowe przepisy mają sekcje?                         | Tak, jedna: „Bulgur z indykiem i cukinią” ma „Sos jogurtowy” (z czosnkiem, ok. 500 kcal na porcję z sosem). Reszta przepisów z seeda jest bez sekcji (`packages/db/prisma/seed.ts`). Ten sam przepis pokazuje odwołania w krokach: oliwa 10 g jest podzielona na 5 g do smażenia i resztę (bez podanej ilości), a w sosie jest 5 g oliwy. |
+| Czy seed ma listę zakupów?                                    | Tak, jedną: profil „Domowy” ma listę na bieżący tydzień z bulgurem na 4 porcje zamiast 3, odhaczonym bananem i udostępnieniem drugiemu profilowi (`packages/db/prisma/seed.ts`). Po `pnpm db:seed` profile dostają nowe id.                                                                                                               |
 | Dlaczego Next.js i jeden stack?                               | ADR 001: jeden język i wspólne typy od bazy do UI, brak potrzeby osobnego API.                                                                                                                                                                                                                                                            |
 
 Metryki sukcesu: zob. pytanie 6.
@@ -375,6 +401,35 @@ Metryki sukcesu: zob. pytanie 6.
 57. **Co się dzieje z odwołaniami, gdy admin zmieni nazwę sekcji w formularzu?**
     `renameSection` w `recipe-form.tsx` przepisuje `{Stara / …}` na `{Nowa / …}` we wszystkich krokach (`renamePartInMarkup`, bez rozróżniania wielkości liter, `$` w nazwie nie jest wzorcem), żeby odwołanie nie wskazało innej części ani niczego. Pomija nazwę pustą, zajętą i „Główna”: odwołania zostają przy ostatniej jednoznacznej nazwie (`markupName`), więc pisanie nazwy litera po literze nic nie gubi. Edytor kroków trzyma własny stan wierszy, więc po przepisaniu dostaje nowy `key` (`stepsRevision`) i startuje od nowa. Na zapisie id sekcji i tak są nowe, ale znaczniki powstają dopiero po ich nadaniu, więc się zgadzają.
 
+### Lista zakupów i odświeżanie na żywo
+
+58. **Dlaczego pozycje listy zakupów liczysz przy odczycie, a nie zapisujesz?**
+    Plan się zmienia, a zapisana kopia pozycji rozjeżdżałaby się z nim i każdą poprawkę trzeba by przenosić ręcznie. Zapisuję tylko decyzje użytkownika: dni, ręczne porcje, odhaczenia i udostępnienia (`ShoppingList`, cztery tabele). Pozycje liczy czysta funkcja domeny `buildShoppingList` z planu właściciela, `scaleRecipe` na 1 porcję razy porcje do kupienia. Koszt: każdy odczyt ładuje plany, przepisy i produkty (najwyżej 14 dni × 8 posiłków, jeden odczyt na każde z nich) ([planowanie](konteksty/planowanie.md#pozycje-listy-zakupów-przeliczenie-i-przykład), ADR 010 pkt 2).
+
+59. **Jak sprawdzasz uprawnienia do listy i dlaczego nie w Server Action?**
+    Server Action to publiczny `POST`, więc nie można ufać formularzowi. Akcja bierze profil z ciasteczka (`actions.ts#actor`), nigdy z pola, i przekazuje go do use case'u jako `profileId`. Uprawnienia sprawdza agregat: `accessFor` zwraca `OWNER`, `SHARED` albo `NONE`, a `require` rzuca `DomainError` (np. „Dni listy zmienia tylko jej właściciel”). Lista niedostępna dla profilu jest dla niego nieistniejąca (`NotFoundError` z `findAccessible`), więc odpowiedź nie zdradza, że lista istnieje. Po dodaniu logowania zmieni się tylko źródło profilu (sesja zamiast ciasteczka) ([lessons 2026-12-14](../../tasks/lessons.md), ADR 010 pkt 4).
+
+60. **Dlaczego SSE, a nie WebSocket albo odpytywanie?**
+    Kanał jest potrzebny tylko w jedną stronę: zmiany idą Server Actions, a serwer tylko mówi „odśwież”. Route Handlery Next nie obsługują WebSocketów (trzeba by własnego serwera Node zamiast `server.js` ze standalone albo osobnej usługi), a odpytywanie co kilka sekund obciąża serwer także wtedy, gdy nic się nie zmienia, i daje opóźnienie. Zdarzenie nie niesie danych: strona robi `router.refresh()` i czyta listę od nowa przez use case, z kontrolą dostępu (`features/shopping-list/events-stream.ts`, `live-refresh.tsx`, ADR 010 pkt 6).
+
+61. **Dlaczego Postgres `LISTEN/NOTIFY`, a nie zdarzenia w pamięci procesu?**
+    Pamięć procesu nie działa między procesami: Docker i `pnpm dev` na tej samej bazie albo kilka instancji web nie widziałyby swoich zmian. Baza jest już wspólna dla wszystkich, więc służy jako szyna (`PostgresShoppingListEvents`). Wysyłka to `pg_notify` przez Prisma po udanym zapisie, a słuchanie to jedno osobne połączenie `pg` na proces, bo `LISTEN` wymaga połączenia, które nie wraca do puli. Otwieram je leniwie przy pierwszym subskrybencie, więc `next build` i strony bez listy go nie potrzebują.
+
+62. **Co się dzieje, gdy połączenie słuchacza do bazy się zerwie?**
+    `onLost` czyści klienta i planuje ponowne łączenie z przerwami 2, 4, 8, 15, potem 30 s, dopóki ktoś słucha. Po udanym połączeniu `notifyAll` wysyła sygnał wszystkim subskrybentom, bo zdarzenia z przerwy mogły przepaść, a strony odświeżają się też po ponownym otwarciu `EventSource` (`live-refresh.tsx`). Subskrybent, dla którego nie udało się połączyć, jest wypisywany, więc nie zostaje w pamięci. Błąd wysyłki powiadomienia jest tylko logowany (`publishAfterSave`), bo zapis już się udał.
+
+63. **Po co `origin` w powiadomieniach?**
+    Akcja zmieniająca listę i tak robi `refresh()` w swojej karcie. Gdyby strumień tej samej karty też dostał sygnał, każda zmiana dawałaby dwa pełne odświeżenia. Karta ma identyfikator (`TabOriginProvider`), formularze wysyłają go w `origin`, powiadomienie niesie go w treści (`<profileId>|<origin>`), a strumień z `?karta=` równym `origin` pomija sygnał. Inne karty, także tego samego profilu, odświeżają się normalnie. Identyfikator powstaje po montażu, bo render serwera i hydratacja muszą być takie same, i bez `crypto.randomUUID`, które wymaga HTTPS.
+
+64. **Dlaczego klucz powiadomień to profil, a nie lista?**
+    Lista liczy się z planu właściciela, więc zapis listy i zapis planu dnia właściciela mają ten sam skutek i ten sam sygnał (`changeDay` woła `publishAfterSave`). Odbiorca udostępnienia dostaje sygnał na własnym kanale, gdy listę dostał albo stracił. `WatchShoppingLists` słucha własnego kanału i kanałów właścicieli list udostępnionych, a sygnał na własnym kanale najpierw przelicza, których właścicieli słuchać (nowa subskrypcja przed wypisaniem starej), więc pierwsze udostępnienie też dociera na żywo.
+
+65. **Jak radzisz sobie z dwiema osobami odhaczającymi naraz?**
+    Wersja listy to `updatedAt`, a zapis robi `updateMany where { id, updatedAt }` (`bumpVersion`). Zmiany są bezwzględne („produkt zaznaczony”, „3 porcje”), więc `changeList` ponawia pierwszy `ConflictError` raz na świeżym stanie i zmiana drugiej osoby się nie gubi. Po drugim konflikcie jest komunikat „Lista zakupów zmieniła się w międzyczasie. Odśwież stronę.”. Dzieci listy (porcje, odhaczenia, udostępnienia) zastępuję w całości w transakcji, bo są małe. Odhaczenie jest optymistyczne w UI (`useOptimistic`), a po błędzie wraca stan z serwera.
+
+66. **Czemu miara domowa na liście bywa zaokrąglona, a gramy nie?**
+    Domena liczy ilość miary bez zaokrągleń (`measureQuantity = gramy / waga miary`), a zaokrągla dopiero wyświetlanie: `formatIngredientAmount` z `@sano/core/format`, to samo co na ekranie przepisu. Gramy są całe, a miara do 0,5 i nie mniej niż 0,5 (`formatMeasure`), więc 240 g kaszy przy szklance 180 g to „1,5 x szklanka (240 g)”. Miara jest tylko wtedy, gdy wszystkie wiersze produktu mają tę samą, inaczej same gramy.
+
 ## Ćwiczenia do nauki
 
 ### Przepisy i katalog
@@ -439,3 +494,11 @@ Metryki sukcesu: zob. pytanie 6.
 34. Otwórz `apps/admin/src/features/recipes/recipe-form.tsx#renameSection` i `step-markup.ts#renamePartInMarkup`. Prześledź, co się stanie z krokiem `{Sos jogurtowy / Oliwa z oliwek: 5}`, gdy zmienisz nazwę sekcji na „Sos”, potem na „Główna”, a na końcu skasujesz całą nazwę. Po co jest `markupName` i dlaczego edytor kroków dostaje nowy `key`?
 35. Otwórz `packages/core/src/preview.ts#previewSteps` i `step-reference-picker.tsx`. Przewidź, jak zachowa się „Wstaw składnik” dla sekcji bez nazwy, a jak dla składnika dodanego bez wybranego produktu. Co zrobi pole „Ilość” przy wpisie „5 kg”, „0”, „2,5” i pustym, i co wstawi w każdym przypadku `withAmount`?
 36. Otwórz `packages/domain/src/recipes/recipe-step.ts#parseStep` i `checkStepReferences`. W skrypcie (bez formularza) zbuduj przepis z krokiem zawierającym `{{p:xyz}}` i drugi z ilością zapisaną 400 cyframi. Dlaczego pierwszy jest odrzucany przy zapisie („niepoprawne odwołanie do składnika”), a drugi, choć też zepsuty, nie wywraca odczytu (`Number.isFinite` w `parseStep`)? Co zrobi `scaleRecipeSteps` z przepisem odtworzonym z bazy z odwołaniem do produktu, którego już nie ma w katalogu?
+
+### Lista zakupów
+
+37. Otwórz `packages/domain/src/meal-planning/shopping-list-contents.ts#buildShoppingList` i przelicz ręcznie listę z seeda dla profilu „Domowy” ([planowanie](konteksty/planowanie.md#przykład-z-seeda-lista-profilu-domowy)): ile gramów oliwy z oliwek i z których przepisów, dlaczego pozycja ma miarę „łyżeczka”, ile jest posiłków bez przepisu (21) i skąd ta liczba. Potem sprawdź na `/zakupy` po `pnpm db:seed` jako „Domowy”. Co zmieni się w kaszy bulgur, gdy klikniesz „Przywróć porcje z planu”?
+38. Prześledź, co się stanie, gdy „Drugi domownik” (lista udostępniona) i „Domowy” (właściciel) odhaczą różne produkty w tej samej chwili. Wskaż w `shopping-list.ts#changeList` i `prisma-shopping-list-repository.ts#bumpVersion`, kto dostanie `ConflictError`, co zrobi use case, czy obie zmiany zostaną w bazie i ile razy zostanie wywołana funkcja zmiany. Dlaczego odhaczenie jest bezpieczne do ponowienia, a przepisanie zbioru w całości nie gubi odhaczenia drugiej osoby?
+39. Prześledź sygnał „odhaczono banana” od `setShoppingCheckedAction` do odświeżenia strony u właściciela: `changeList` → `publishAfterSave` → `PostgresShoppingListEvents.publish` → `NOTIFY` → słuchacz → `WatchShoppingLists` → `events-stream.ts` → `LiveRefresh`. Dla każdej karty (inicjatora, właściciela, trzeciej karty inicjatora) napisz, czy odświeży się przez `router.refresh()` z SSE, i wskaż, która linia pomija własny sygnał.
+40. Zrestartuj kontener bazy, gdy otwarta jest strona listy, i przewidź zachowanie na podstawie `postgres-shopping-list-events.ts#open`, `scheduleReconnect`, `notifyAll` i `live-refresh.tsx` (zdarzenie `open`). Co zobaczy użytkownik, gdy ktoś zmieni listę w czasie awarii? Dlaczego subskrybent, któremu nie udało się połączyć, jest wypisywany w `subscribe`?
+41. Wyślij żądanie `setShoppingServingsAction` (np. w narzędziach przeglądarki) z `servings=113`, z `recipeId` przepisu, którego nie ma na liście, i z ciasteczkiem profilu, który nie ma dostępu do listy. Podaj dla każdego przypadku warstwę, która odrzuci żądanie, i komunikat (`setShoppingServingsInput`, `SetShoppingServings`, `findAccessible`). Czemu użytkownik z udostępnieniem nie zmieni dni listy, choć UI mu tej opcji nie pokazuje (`ShoppingList.changeDates`)?
