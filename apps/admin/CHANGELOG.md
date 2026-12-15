@@ -1,5 +1,11 @@
 # @sano/admin
 
+## 0.3.1
+
+### Patch Changes
+
+- 04637d1: Linki do słowników miar, grup i produktów w formularzach otwierają się w nowej karcie, a po powrocie lista wyboru odświeża się bez utraty wpisanych pól.
+
 ## 0.3.0
 
 ### Minor Changes
