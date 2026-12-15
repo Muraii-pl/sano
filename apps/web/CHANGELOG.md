@@ -1,5 +1,11 @@
 # @sano/web
 
+## 0.4.0
+
+### Minor Changes
+
+- ab7e135: Lista zakupów z planu (zakładka „Zakupy”): wybrane dni, suma składników po produktach, porcje do kupienia dla każdego przepisu, odhaczanie i udostępnianie innemu domownikowi ze zmianami na żywo.
+
 ## 0.3.0
 
 ### Minor Changes
