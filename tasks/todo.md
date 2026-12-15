@@ -1,4 +1,4 @@
-# W toku: admin, linki z formularzy bez gubienia pól + S7, S8 z review odwołań (plan zaakceptowany 2026-12-15; kroki 1–4 i poprawki z review zrobione, S7 zamknięte bez zmian; czeka commit i `/opisy`)
+# Zakończone: admin, linki z formularzy bez gubienia pól + S7, S8 z review odwołań (2026-12-15, commit 04637d1 i opisy po nim; S7 zamknięte bez zmian)
 
 Źródło: „Dług techniczny” (linki w formularzach, review ostrzeżenia kcal R1, 2026-12-03) i „Kolejne zadania” (review odwołań S7, S8, 2026-12-10) w tym pliku.
 

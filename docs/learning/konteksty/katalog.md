@@ -35,7 +35,7 @@ Wspólny wzorzec błędów (`toFormError`) jest w [przeglądzie](../przeglad.md#
 
 - Aktor: admin. Cel: dodać składnik bazowy z makro na 100 g.
 - Scenariusz główny:
-  1. `/produkty/nowy`: nazwa, kcal, białko, tłuszcze, węglowodany (przecinek dozwolony: „2,5”), miary ze słownika z wagą. Miara w wierszu to `Select` (placeholder „Wybierz miarę…”). Ostrzeżenie kcal liczy się na żywo jak w UC-A3.
+  1. `/produkty/nowy`: nazwa, kcal, białko, tłuszcze, węglowodany (przecinek dozwolony: „2,5”), miary ze słownika z wagą. Miara w wierszu to `Select` (placeholder „Wybierz miarę…”). Ostrzeżenie kcal liczy się na żywo jak w UC-A3. Pod listą miar jest link „słowniku miar” (`DictionaryLink`, nowa karta): po dodaniu miary i powrocie do karty lista w wierszach odświeża się sama (`loadMeasureUnitsAction`), a wpisane pola zostają ([Linki do słowników](../przekrojowe/interfejs.md#linki-do-słowników-z-formularzy-admina)).
   2. Akcja czyta `measureUnitId`, `measureId` i `measureGrams` przez `formData.getAll` i paruje je po indeksie, więc każdy wiersz musi wysłać wszystkie trzy wartości, także pustą. Wiersz ma własny ukryty `<input name="measureUnitId">` z wartością `row.unitId` albo `""`, gdy nie ma jej w `unitOptions`, a `Select` nie dostaje `name` (`features/products/product-form.tsx`). Powód: `Select` z `name` nie wysyła nic dla wartości spoza listy (np. miara usunięta ze słownika), co przesunęłoby kolejne wiersze. Wiersz z `""` kończy się błędem „Wybierz miarę” przy polu `measures.N.unitId`.
   3. `createProductAction` → `catalog.products.create`: zod, unikalność nazwy, nazwy miar ze słownika, `Product.draft` (pełne niezmienniki), zapis.
   4. `redirect("/produkty/<id>?dodano=1")`.
@@ -139,13 +139,13 @@ Przykłady z seeda (`packages/db/prisma/seed.ts`):
 
 ## Gdzie w kodzie
 
-| Warstwa      | Pliki                                                                                                                                             |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ekrany       | `apps/admin/src/app/produkty/**`, `apps/admin/src/app/miary/page.tsx`, `apps/admin/src/features/products/*`, `apps/admin/src/features/measures/*` |
-| Use case'y   | `packages/core/src/application/catalog/*` (moduł `catalog-module.ts`: `products` 7 operacji, `measureUnits` 4)                                    |
-| Domena       | `packages/domain/src/catalog/product.ts`, `measure-unit.ts`, `kcal-consistency.ts`                                                                |
-| Baza         | `Product`, `HouseholdMeasure`, `MeasureUnit`; `prisma-product-repository.ts`, mapper `toProduct` w `mappers.ts`                                   |
-| Przeglądarka | `previewProductKcal` w `packages/core/src/preview.ts`                                                                                             |
+| Warstwa      | Pliki                                                                                                                                                                                                                                          |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ekrany       | `apps/admin/src/app/produkty/**`, `apps/admin/src/app/miary/page.tsx`, `apps/admin/src/features/products/*`, `apps/admin/src/features/measures/*`, `features/forms/dictionary-link.tsx` (link do słownika miar, odświeżanie listy po powrocie) |
+| Use case'y   | `packages/core/src/application/catalog/*` (moduł `catalog-module.ts`: `products` 7 operacji, `measureUnits` 4)                                                                                                                                 |
+| Domena       | `packages/domain/src/catalog/product.ts`, `measure-unit.ts`, `kcal-consistency.ts`                                                                                                                                                             |
+| Baza         | `Product`, `HouseholdMeasure`, `MeasureUnit`; `prisma-product-repository.ts`, mapper `toProduct` w `mappers.ts`                                                                                                                                |
+| Przeglądarka | `previewProductKcal` w `packages/core/src/preview.ts`                                                                                                                                                                                          |
 
 ## Na rozmowie
 

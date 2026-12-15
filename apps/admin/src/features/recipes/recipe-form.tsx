@@ -102,7 +102,6 @@ export function RecipeForm({ form: pageForm, limits, justCreated = false }: Reci
   );
 }
 
-/** Zapisane składniki i sekcje → wiersze edytorów z kluczami 0, 1, 2… */
 /**
  * Produkt, który wypadł z odświeżonej listy (np. zarchiwizowany w innej karcie), zostaje jako
  * niewybieralny: wiersz, w którym już jest wybrany, dalej pokazuje go z miarą i makro (jak
@@ -123,6 +122,7 @@ function keepMissingProducts(
   };
 }
 
+/** Zapisane składniki i sekcje → wiersze edytorów z kluczami 0, 1, 2… */
 function toInitialRows(recipe: RecipeFormDto["recipe"]): {
   ingredients: IngredientRow[];
   sections: SectionRow[];

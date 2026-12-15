@@ -175,6 +175,9 @@ Materiał do powtórki: wypowiedź na 2 minuty, historie w formacie STAR, pytani
 32. **Co widzi druga osoba, której udostępniłeś listę?**
     Listę w swojej zakładce „Zakupy” jako „Lista od: …”. Może odhaczać i zmieniać porcje, ale nie zmienia dni ani udostępnienia i nie usuwa listy. Inny profil nie widzi jej wcale, dla niego lista nie istnieje ([planowanie](konteksty/planowanie.md#reguły)).
 
+33. **Co się dzieje w adminie, gdy w trakcie wpisywania przepisu brakuje grupy albo produktu?**
+    Link prowadzi do słownika w nowej karcie, więc wpisane pola zostają. Po powrocie do karty lista wyboru odświeża się sama. Wcześniej link w tej samej karcie gubił niezapisane pola. Odświeżam tylko listę, a nie całą stronę, żeby formularz nadal pamiętał wersję przepisu: cudza zmiana kończy się konfliktem przy zapisie, a nie cichym nadpisaniem. ([decyzja 21](decyzje.md))
+
 ### Pytania, na które repo nie odpowiada
 
 Propozycje odpowiedzi zaakceptował właściciel produktu (2026-12-02), więc można ich używać na rozmowie.
@@ -212,7 +215,7 @@ Metryki sukcesu: zob. pytanie 6.
    Sheriff szuka `sheriff.config.ts` w katalogu ostatniego `tsconfig` w łańcuchu `extends`. `packages/core` i `packages/domain` dziedziczą po `tsconfig.base.json`, więc config w pakiecie jest po cichu ignorowany (domyślne ustawienia, zero reguł). Stąd jeden `sheriff.config.ts` w korzeniu z tagami `domain:*`, `core-app:*`, `core:*` (ADR 007).
 
 5. **Dlaczego Sheriff nie zastąpił `no-restricted-imports`?**
-   Nie rozwiązuje importów pakietów workspace: `@sano/domain` czy `@sano/db` trafiają do `unresolvedImports`. Granice kontekstów i warstw wewnątrz pakietu (ścieżki względne) pilnuje Sheriff, a granice między pakietami (domena bez Prisma i Next, `@sano/db` tylko w `infrastructure` i `composition`, zakaz `import()`) zostają przy `packages/*/eslint.config.mjs`.
+   Nie rozwiązuje importów pakietów workspace: `@sano/domain` czy `@sano/db` trafiają do `unresolvedImports`. Granice kontekstów i warstw wewnątrz pakietu (ścieżki względne) pilnuje Sheriff, a granice między pakietami (domena bez Prisma i Next, `@sano/db` tylko w `infrastructure` i `composition`, zakaz `import()`) zostają przy `packages/*/eslint.config.mjs`. Pakiet `packages/db` ma własny config z jedną regułą: `src/` bez `@sano/*`. Domena jest tam tylko devDependency seeda (`checkStepReferences`), bo core zależy od db, a seed ma tych samych reguł odwołań co admin (ADR 007).
 
 6. **Po co `restore` obok `create`?**
    `create` sprawdza pełne reguły zapisu. `restore` (odczyt z bazy) sprawdza tylko to, bez czego obiekt nie ma sensu. Zaostrzenie reguły albo ręczny wpis w bazie nie może więc wyłączyć listy w web, a pełne reguły zadziałają przy następnej edycji (`Product.restore`, `Recipe.restore`, `DayPlan.restore`).
@@ -401,6 +404,17 @@ Metryki sukcesu: zob. pytanie 6.
 57. **Co się dzieje z odwołaniami, gdy admin zmieni nazwę sekcji w formularzu?**
     `renameSection` w `recipe-form.tsx` przepisuje `{Stara / …}` na `{Nowa / …}` we wszystkich krokach (`renamePartInMarkup`, bez rozróżniania wielkości liter, `$` w nazwie nie jest wzorcem), żeby odwołanie nie wskazało innej części ani niczego. Pomija nazwę pustą, zajętą i „Główna”: odwołania zostają przy ostatniej jednoznacznej nazwie (`markupName`), więc pisanie nazwy litera po literze nic nie gubi. Edytor kroków trzyma własny stan wierszy, więc po przepisaniu dostaje nowy `key` (`stepsRevision`) i startuje od nowa. Na zapisie id sekcji i tak są nowe, ale znaczniki powstają dopiero po ich nadaniu, więc się zgadzają.
 
+### Linki do słowników z formularzy
+
+1. **Dlaczego link do słownika otwiera się w nowej karcie, a lista odświeża się sama?**
+   Przejście w tej samej karcie gubiło niezapisane pola formularza. `DictionaryLink` otwiera słownik w nowej karcie, a `useDictionaryOnReturn` po powrocie (`visibilitychange`, `focus`) woła Server Action tylko do odczytu (`loadMeasureUnitsAction`, `loadRecipeOptionsAction`) i podmienia samą listę. Pola, klucz i `version` zostają, więc cudza zmiana przepisu nadal kończy się konfliktem przy zapisie (`apps/admin/src/features/forms/dictionary-link.tsx`, [interfejs](przekrojowe/interfejs.md#linki-do-słowników-z-formularzy-admina)).
+
+2. **Po co flaga `dictionaryOpened` i okno 1000 ms?**
+   Bez flagi każde przełączenie okien wołałoby serwer, a zapis zaraz po powrocie czekałby w kolejce Server Actions na zbędny odczyt. Powrót do karty wysyła `visibilitychange` i `focus` naraz, więc `RETURN_DEDUPE_MS` zostawia jeden odczyt.
+
+3. **Co się stanie z produktem wybranym w składniku, gdy ktoś zarchiwizuje go w drugiej karcie?**
+   `keepMissingProducts` zostawia go na liście jako niewybieralny, wiersz dalej go pokazuje, a zapis zgłosi błąd przy polu (`recipe-form.tsx`).
+
 ### Lista zakupów i odświeżanie na żywo
 
 58. **Dlaczego pozycje listy zakupów liczysz przy odczycie, a nie zapisujesz?**
@@ -502,3 +516,7 @@ Metryki sukcesu: zob. pytanie 6.
 39. Prześledź sygnał „odhaczono banana” od `setShoppingCheckedAction` do odświeżenia strony u właściciela: `changeList` → `publishAfterSave` → `PostgresShoppingListEvents.publish` → `NOTIFY` → słuchacz → `WatchShoppingLists` → `events-stream.ts` → `LiveRefresh`. Dla każdej karty (inicjatora, właściciela, trzeciej karty inicjatora) napisz, czy odświeży się przez `router.refresh()` z SSE, i wskaż, która linia pomija własny sygnał.
 40. Zrestartuj kontener bazy, gdy otwarta jest strona listy, i przewidź zachowanie na podstawie `postgres-shopping-list-events.ts#open`, `scheduleReconnect`, `notifyAll` i `live-refresh.tsx` (zdarzenie `open`). Co zobaczy użytkownik, gdy ktoś zmieni listę w czasie awarii? Dlaczego subskrybent, któremu nie udało się połączyć, jest wypisywany w `subscribe`?
 41. Wyślij żądanie `setShoppingServingsAction` (np. w narzędziach przeglądarki) z `servings=113`, z `recipeId` przepisu, którego nie ma na liście, i z ciasteczkiem profilu, który nie ma dostępu do listy. Podaj dla każdego przypadku warstwę, która odrzuci żądanie, i komunikat (`setShoppingServingsInput`, `SetShoppingServings`, `findAccessible`). Czemu użytkownik z udostępnieniem nie zmieni dni listy, choć UI mu tej opcji nie pokazuje (`ShoppingList.changeDates`)?
+
+### Linki do słowników
+
+42. Otwórz `apps/admin/src/features/forms/dictionary-link.tsx` i `recipe-form.tsx#keepMissingProducts`. Przewidź, co zobaczy admin, gdy w formularzu edycji przepisu kliknie „produktach”, w nowej karcie zarchiwizuje produkt użyty w składniku, wróci do formularza i zapisze. Które zdarzenia wywołają odczyt, ile razy i co zrobi zapis? Co by się zmieniło, gdyby odświeżenie szło przez `refresh()` zamiast Server Action `load`?

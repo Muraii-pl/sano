@@ -108,11 +108,23 @@ Dotyczy list przepisów (`/`, [przepisy, UC-A7](../konteksty/przepisy.md#uc-a7-p
 - Id pól mają przedrostek strony (`recipe-filter-*`, `product-filter-*`), bo Next trzyma poprzednią stronę w DOM (`<Activity>`) i te same id na dwóch stronach wiązałyby etykietę z ukrytym polem.
 - Przed hydratacją lista się nie rozwija (to komponent kliencki), ale formularz wysyła wartości z adresu. Akceptowalne, bo admin to narzędzie desktopowe z JS ([drobne ustalenia](../decyzje.md#drobne-ustalenia)).
 
+## Linki do słowników z formularzy admina
+
+Formularze produktu i przepisu mają linki do słowników: miary (`/miary`, w formularzu produktu), grupy (`/grupy`) i produkty (`/produkty`, w formularzu przepisu). Zwykły `Link` gubił niezapisane pola, więc linki otwierają słownik w nowej karcie (`apps/admin/src/features/forms/dictionary-link.tsx`).
+
+- `DictionaryLink`: `<a target="_blank" rel="noopener">` ze strzałką „↗” (`aria-hidden`) i tekstem „(otwiera się w nowej karcie)” w `sr-only`, żeby czytnik ogłosił nową kartę. Kliknięcie ustawia flagę modułową `dictionaryOpened` (zostaje do przeładowania strony: w drugiej karcie można dodać kilka pozycji i wracać kilka razy).
+- `useDictionaryOnReturn(fromServer, load, merge)`: po powrocie do karty (`visibilitychange`) albo okna (`focus`, słownik w osobnym oknie) woła Server Action `load` i podmienia listę. Odświeża tylko wtedy, gdy kliknięto `DictionaryLink`, a dwa zdarzenia z jednego powrotu (przeglądarka wysyła oba) dają jeden odczyt (`RETURN_DEDUPE_MS` = 1000 ms). Wywołanie idzie w `startTransition`, a obsługa w `useEffectEvent`, więc nasłuch jest podpięty raz. Gdy `fromServer` się zmieni (nowe dane strony po własnym zapisie), lista wraca do danych strony (wzorzec „stan z propsów”). Błąd odczytu jest połykany: zostaje poprzednia lista, a zapis i tak sprawdzi dane.
+- Odświeża się lista, nie strona: ukryte pola, wpisany tekst, klucz formularza (`recipe.version`, `fieldsKey` produktu) i `version` w żądaniu zostają. Gdy ktoś inny zmieni przepis w międzyczasie, nadal skończy się to konfliktem przy zapisie ([UC-A9](../konteksty/przepisy.md#uc-a9-edycja-przepisu)), a nie cichym nadpisaniem.
+- Server Actions tylko do odczytu: `loadMeasureUnitsAction` (`features/products/actions.ts`, `catalog.measureUnits.list`) i `loadRecipeOptionsAction` (`features/recipes/actions.ts`, `recipes.form`, zwraca tylko `groups` i `products`). Nie są nowymi operacjami fasady.
+- `recipe-form.tsx#keepMissingProducts` (`merge` dla przepisu): produkt, który wypadł z odświeżonej listy (np. zarchiwizowany w innej karcie), zostaje jako niewybieralny (`selectable: false`), więc wiersz, w którym już jest wybrany, dalej go pokazuje, a zapis zgłosi go przy polu. Usunięta grupa po prostu znika z wyboru.
+- Wariant `live` ostrzeżenia kcal nie ma linku do ustawień: przejście w tej samej karcie gubiłoby pola, a ustawienia nie są słownikiem odświeżanym po powrocie ([katalog, UC-A3](../konteksty/katalog.md#uc-a3-edycja-szkicu-produktu-i-kontrola-kcal)).
+
 ## Dostępność i język
 
 UI po polsku. Elementy wspólne obu aplikacji:
 
 - `<main id={MAIN_CONTENT_ID}>` i `SkipLink` (przejście do treści), `aria-current` w nawigacji.
+- Link do słownika w nowej karcie (`DictionaryLink`) ma „↗” ukryte przed czytnikiem i tekst „(otwiera się w nowej karcie)” tylko dla niego ([opis](#linki-do-słowników-z-formularzy-admina)).
 - Przycisk z samą ikoną ma `aria-label` (nazwa dla czytnika) i `title` (podpowiedź dla myszy). Ikony SVG są `aria-hidden`.
 - Błąd pola tekstowego (`TextField`) jest powiązany z polem przez `aria-invalid` i `aria-describedby`; komunikat pustego pola wymaganego w listach i błędy akcji (np. pod przyciskami stanu posiłku) mają `role="alert"`; ostrzeżenia na żywo przez stale obecny region `role="status"` ([katalog, UC-A3](../konteksty/katalog.md#uc-a3-edycja-szkicu-produktu-i-kontrola-kcal)).
 
@@ -154,15 +166,16 @@ Czytników ekranu (NVDA, VoiceOver) nie sprawdzano, tylko drzewo dostępności w
 
 ## Gdzie w kodzie
 
-| Co              | Pliki                                                                                                                                                                                                                                                               |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Motyw, fonty    | `packages/ui/src/theme.css`, `docs/decisions/003-ui-theme.md`                                                                                                                                                                                                       |
-| Listy wyboru    | `packages/ui/src/select/*`, wejście `packages/ui/src/select.ts`                                                                                                                                                                                                     |
-| PWA web         | `apps/web/src/app/manifest.ts`, `apps/web/public/sw.js`, `apps/web/src/features/pwa/*`, `apps/web/src/app/offline/page.tsx`, `apps/web/scripts/pwa-icons.mts`, `scripts/https-serve.sh`, `docs/decisions/009-pwa-https.md`                                          |
-| Zdjęcie potrawy | `packages/ui/src/recipe-photo.tsx` (`RecipePhoto`, `PlateIllustration`), `packages/core/src/presentation/recipe-image.ts` (`recipeImageSources`, `RECIPE_IMAGE_CACHE_CONTROL`), `formatMegabytes` i `formatMegapixels` w `packages/core/src/presentation/format.ts` |
-| Strona robocza  | `apps/admin/src/app/komponenty/page.tsx`, `apps/admin/src/features/ui-showcase/*` (`select-showcase.tsx`, `photo-showcase.tsx`)                                                                                                                                     |
-| Filtry          | `apps/admin/src/features/recipes/recipe-filters.tsx`, `apps/admin/src/features/products/product-filters.tsx`                                                                                                                                                        |
-| Zasady pakietu  | `packages/ui/CLAUDE.md`, plan kolejnych komponentów `tasks/ui-backlog.md`                                                                                                                                                                                           |
+| Co                 | Pliki                                                                                                                                                                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Motyw, fonty       | `packages/ui/src/theme.css`, `docs/decisions/003-ui-theme.md`                                                                                                                                                                                                       |
+| Listy wyboru       | `packages/ui/src/select/*`, wejście `packages/ui/src/select.ts`                                                                                                                                                                                                     |
+| PWA web            | `apps/web/src/app/manifest.ts`, `apps/web/public/sw.js`, `apps/web/src/features/pwa/*`, `apps/web/src/app/offline/page.tsx`, `apps/web/scripts/pwa-icons.mts`, `scripts/https-serve.sh`, `docs/decisions/009-pwa-https.md`                                          |
+| Zdjęcie potrawy    | `packages/ui/src/recipe-photo.tsx` (`RecipePhoto`, `PlateIllustration`), `packages/core/src/presentation/recipe-image.ts` (`recipeImageSources`, `RECIPE_IMAGE_CACHE_CONTROL`), `formatMegabytes` i `formatMegapixels` w `packages/core/src/presentation/format.ts` |
+| Strona robocza     | `apps/admin/src/app/komponenty/page.tsx`, `apps/admin/src/features/ui-showcase/*` (`select-showcase.tsx`, `photo-showcase.tsx`)                                                                                                                                     |
+| Linki do słowników | `apps/admin/src/features/forms/dictionary-link.tsx` (`DictionaryLink`, `useDictionaryOnReturn`), `loadMeasureUnitsAction` w `features/products/actions.ts`, `loadRecipeOptionsAction` w `features/recipes/actions.ts`                                               |
+| Filtry             | `apps/admin/src/features/recipes/recipe-filters.tsx`, `apps/admin/src/features/products/product-filters.tsx`                                                                                                                                                        |
+| Zasady pakietu     | `packages/ui/CLAUDE.md`, plan kolejnych komponentów `tasks/ui-backlog.md`                                                                                                                                                                                           |
 
 ## Na rozmowie
 
