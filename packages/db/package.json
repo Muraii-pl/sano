@@ -12,6 +12,7 @@
     "migrate:deploy": "prisma migrate deploy",
     "seed": "prisma db seed",
     "studio": "prisma studio",
+    "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate"
   },
@@ -20,10 +21,13 @@
     "@prisma/client": "7.10.1"
   },
   "devDependencies": {
+    "@sano/domain": "workspace:*",
     "@types/node": "^24",
     "dotenv": "^17",
+    "eslint": "^9.39.5",
     "prisma": "7.10.1",
     "tsx": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "typescript-eslint": "^8.74.0"
   }
 }

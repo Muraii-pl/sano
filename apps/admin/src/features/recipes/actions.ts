@@ -1,7 +1,7 @@
 "use server";
 
 import { type FormState } from "@sano/ui";
-import { ValidationError, type RecipeDetailsInput } from "@sano/core";
+import { ValidationError, type RecipeDetailsInput, type RecipeFormDto } from "@sano/core";
 import { getAdminCore } from "@sano/core/admin";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
@@ -142,4 +142,15 @@ export async function changeRecipeImageAction(
   refresh();
   const message = op === "save" ? "Zapisano zdjęcie." : "Usunięto zdjęcie.";
   return { status: "saved", message, at: Date.now() };
+}
+
+/**
+ * Listy wyboru formularza przepisu (grupy, produkty) po powrocie do karty, np. po dodaniu grupy
+ * albo produktu w nowej karcie (`useDictionaryOnReturn`). Tylko odczyt.
+ */
+export async function loadRecipeOptionsAction(
+  recipeId?: string,
+): Promise<Pick<RecipeFormDto, "groups" | "products">> {
+  const { groups, products } = await getAdminCore().recipes.form.execute({ recipeId });
+  return { groups, products };
 }

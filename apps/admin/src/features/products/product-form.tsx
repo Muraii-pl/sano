@@ -5,9 +5,9 @@ import type { MeasureUnitDto, ProductDetailsDto } from "@sano/core";
 import { previewProductKcal } from "@sano/core/preview";
 import { Button, IDLE, TextField, fieldError, type FormState } from "@sano/ui";
 import { Select } from "@sano/ui/select";
-import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
-import { createProductAction, updateProductAction } from "./actions";
+import { DictionaryLink, useDictionaryOnReturn } from "@/features/forms/dictionary-link";
+import { createProductAction, loadMeasureUnitsAction, updateProductAction } from "./actions";
 import { KcalWarning } from "./kcal-warning";
 
 export interface ProductFormLimits {
@@ -39,6 +39,8 @@ export function ProductForm({
 }: ProductFormProps) {
   const action = product ? updateProductAction.bind(null, product.id) : createProductAction;
   const [state, formAction, pending] = useActionState(action, IDLE);
+  // Słownik miar odświeżany po powrocie do karty (np. po dodaniu miary w nowej karcie).
+  const liveUnits = useDictionaryOnReturn(units, loadMeasureUnitsAction);
 
   return (
     <form
@@ -66,7 +68,7 @@ export function ProductForm({
         product={product}
         state={state}
         limits={limits}
-        units={units}
+        units={liveUnits}
         kcalTolerancePercent={kcalTolerancePercent}
       />
       <div className="flex items-center gap-4">
@@ -188,10 +190,7 @@ function ProductFields({
         <p className="text-muted text-sm">
           Np. „sztuka = 55 g”. W przepisie miara jest tylko opisem, gramy zostają źródłem prawdy.
           Brakuje miary na liście? Dodaj ją w{" "}
-          <Link href="/miary" className="text-ink font-bold underline underline-offset-4">
-            słowniku miar
-          </Link>
-          .
+          <DictionaryLink href="/miary">słowniku miar</DictionaryLink>.
         </p>
         {measures.length > 0 ? (
           <ul className="flex flex-col gap-3">

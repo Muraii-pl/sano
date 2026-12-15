@@ -1,5 +1,15 @@
 // Dane przykładowe do lokalnego developmentu. Przepisy napisane od zera, niekopiowane z innych aplikacji.
 // Idempotentny: czyści przepisy, grupy i produkty, a potem wstawia je od nowa.
+import { randomUUID } from "node:crypto";
+import {
+  Grams,
+  checkStepReferences,
+  type IngredientSubstituteId,
+  type ProductId,
+  type RecipeIngredient,
+  type RecipeIngredientId,
+  type RecipeSectionId,
+} from "@sano/domain";
 import { getPrisma } from "../src/index";
 
 const prisma = getPrisma();
@@ -289,14 +299,16 @@ async function main(): Promise<void> {
    * Odwołania w krokach seeda (`{Produkt: 5}`, `{Sekcja / Produkt}`) → znaczniki domeny
    * (`{{p:<produkt>[@<sekcja>][|<gramy>]}}`, packages/domain/src/recipes/recipe-step.ts). Seed nie
    * korzysta z core (zależności idą core → db), więc tylko prosta zamiana: bez nazwy części
-   * odwołanie wskazuje część kroku. Reguły (suma, reszta) sprawdza domena przy zapisie w adminie.
+   * odwołanie wskazuje część kroku. Reguły (suma, reszta) sprawdza potem domena
+   * (`checkStepReferences`), tak jak przy zapisie w adminie.
    */
   const stepTokens = (
     steps: string[],
     own: string | null,
     parts: Map<string, { id: string | null; products: Set<string> }>,
+    where: (index: number) => string,
   ): string[] =>
-    steps.map((step) =>
+    steps.map((step, index) =>
       step.replace(/\{([^{}]+)\}/g, (_, content: string) => {
         const [, label = content, grams] = /^(.*?)(?::\s*(\d+(?:[.,]\d+)?))?$/.exec(content) ?? [];
         const slash = label.indexOf(" / ");
@@ -304,22 +316,83 @@ async function main(): Promise<void> {
         const product = (slash >= 0 ? label.slice(slash + 3) : label).trim();
         const part = partName === null ? own : partName === "Główna" ? null : partName;
         const target = parts.get(part ?? "");
-        const productId = id(productIds, product);
+        // Najpierw część (z nazwą przepisu i kroku w błędzie), potem id produktu.
         if (!target?.products.has(product)) {
-          throw new Error(`Seed: odwołanie {${content}} wskazuje produkt spoza części`);
+          throw new Error(
+            `Seed: ${where(index)}: odwołanie {${content}} wskazuje produkt spoza części`,
+          );
         }
+        const productId = id(productIds, product);
         const section = target.id ? `@${target.id}` : "";
         const amount = grams ? `|${grams.replace(",", ".")}` : "";
         return `{{p:${productId}${section}${amount}}}`;
       }),
     );
+  // Składniki w kształcie domeny tylko do sprawdzenia odwołań. Id wierszy są sztuczne (typ ich
+  // wymaga), `checkStepReferences` ich nie używa: wiersz wskazuje para część + produkt.
+  const productNames = new Map(
+    [...productIds].map(([name, productId]) => [productId as ProductId, name]),
+  );
+  const domainIngredients = (ingredients: IngredientSeed[]): RecipeIngredient[] =>
+    ingredients.map((ingredient, index) => ({
+      id: `ingredient-${index}` as RecipeIngredientId,
+      productId: id(productIds, ingredient.product) as ProductId,
+      grams: Grams.of(ingredient.grams),
+      substitutes: (ingredient.substitutes ?? []).map((substitute, subIndex) => ({
+        id: `substitute-${index}-${subIndex}` as IngredientSubstituteId,
+        productId: id(productIds, substitute.product) as ProductId,
+        grams: Grams.of(substitute.grams),
+      })),
+    }));
   const partProducts = (ingredients: IngredientSeed[]) =>
     new Set(
       ingredients.flatMap((i) => [i.product, ...(i.substitutes ?? []).map((s) => s.product)]),
     );
 
+  // Najpierw wszystkie przepisy: id sekcji, znaczniki kroków i te same reguły odwołań co przy
+  // zapisie w adminie (suma, reszta, wskazana część). Dopiero potem zapis, żeby błąd w danych
+  // seeda nie zostawił w bazie połowy przepisów (zapisane są wtedy tylko słowniki i produkty).
+  const prepared = recipes.map((r) => {
+    const sections = (r.sections ?? []).map((section) => ({ ...section, id: randomUUID() }));
+    // Klucz części: "" = główna, nazwa sekcji = sekcja.
+    const parts = new Map([
+      ["", { id: null as string | null, products: partProducts(r.ingredients) }],
+      ...sections.map(
+        (section) =>
+          [
+            section.name,
+            { id: section.id as string | null, products: partProducts(section.ingredients) },
+          ] as const,
+      ),
+    ]);
+    const where = (path: string) => (index: number) => `przepis „${r.name}”, ${path}.${index}`;
+    const mainSteps = stepTokens(r.steps, null, parts, where("steps"));
+    const sectionSteps = sections.map((section, index) =>
+      stepTokens(section.steps, section.name, parts, where(`sections.${index}.steps`)),
+    );
+    const issues = checkStepReferences(
+      {
+        ingredients: domainIngredients(r.ingredients),
+        steps: mainSteps,
+        sections: sections.map((section, index) => ({
+          id: section.id as RecipeSectionId,
+          name: section.name,
+          ingredients: domainIngredients(section.ingredients),
+          steps: sectionSteps[index]!,
+        })),
+      },
+      (productId) => productNames.get(productId),
+    );
+    if (issues.length > 0) {
+      throw new Error(
+        `Seed: przepis „${r.name}”: ${issues.map((i) => `${i.path}: ${i.message}`).join("; ")}`,
+      );
+    }
+    return { r, sections, mainSteps, sectionSteps };
+  });
+
   const recipeIds = new Map<string, string>();
-  for (const r of recipes) {
+  for (const { r, sections, mainSteps, sectionSteps } of prepared) {
     const recipe = await prisma.recipe.create({
       data: {
         name: r.name,
@@ -328,33 +401,24 @@ async function main(): Promise<void> {
         prepTimeMinutes: r.prep,
         totalTimeMinutes: r.total,
         baseServings: r.servings,
-        // Kroki z odwołaniami zapisujemy po sekcjach (znacznik potrzebuje id sekcji).
-        steps: [],
+        steps: mainSteps,
         tips: r.tips ?? [],
       },
     });
     recipeIds.set(r.name, recipe.id);
     await Promise.all(ingredientRows(recipe.id, null, r.ingredients));
-    // Klucz części: "" = główna, nazwa sekcji = sekcja.
-    const parts = new Map([
-      ["", { id: null as string | null, products: partProducts(r.ingredients) }],
-    ]);
-    for (const [position, section] of (r.sections ?? []).entries()) {
-      const created = await prisma.recipeSection.create({
-        data: { recipeId: recipe.id, name: section.name, position, steps: [] },
+    // Sekcje z id nadanym wyżej: znaczniki w krokach już na nie wskazują.
+    for (const [position, section] of sections.entries()) {
+      await prisma.recipeSection.create({
+        data: {
+          id: section.id,
+          recipeId: recipe.id,
+          name: section.name,
+          position,
+          steps: sectionSteps[position]!,
+        },
       });
-      await Promise.all(ingredientRows(recipe.id, created.id, section.ingredients));
-      parts.set(section.name, { id: created.id, products: partProducts(section.ingredients) });
-    }
-    await prisma.recipe.update({
-      where: { id: recipe.id },
-      data: { steps: stepTokens(r.steps, null, parts) },
-    });
-    for (const section of r.sections ?? []) {
-      await prisma.recipeSection.update({
-        where: { id: parts.get(section.name)!.id! },
-        data: { steps: stepTokens(section.steps, section.name, parts) },
-      });
+      await Promise.all(ingredientRows(recipe.id, section.id, section.ingredients));
     }
   }
 

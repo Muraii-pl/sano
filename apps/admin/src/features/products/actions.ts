@@ -1,7 +1,7 @@
 "use server";
 
 import { type FormState } from "@sano/ui";
-import { type ProductDetailsInput } from "@sano/core";
+import { type MeasureUnitDto, type ProductDetailsInput } from "@sano/core";
 import { getAdminCore } from "@sano/core/admin";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
@@ -87,4 +87,12 @@ export async function changeProductStatusAction(
   refresh();
   const message = op === "publish" ? "Opublikowano produkt." : "Zarchiwizowano produkt.";
   return { status: "saved", message, at: Date.now() };
+}
+
+/**
+ * Słownik miar do listy wyboru formularza produktu po powrocie do karty, np. po dodaniu miary
+ * w nowej karcie (`useDictionaryOnReturn`). Tylko odczyt.
+ */
+export async function loadMeasureUnitsAction(): Promise<MeasureUnitDto[]> {
+  return getAdminCore().catalog.measureUnits.list.execute();
 }

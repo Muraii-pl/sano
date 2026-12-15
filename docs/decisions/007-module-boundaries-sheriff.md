@@ -24,6 +24,7 @@ ADR 004 podzielił core na warstwy (`application`, `infrastructure`, `compositio
 
 - `pnpm lint` obejmuje `packages/domain` i `packages/core` (typescript-eslint `recommended` + Sheriff + reguły importów). Naruszenie granicy to błąd lintu, a krok nie jest skończony bez czystego lintu.
 - Kierunek apps → core → domain pilnuje dodatkowo pnpm: pakiet nie zaimportuje zależności, której nie ma w swoim `package.json`.
+- Wyjątek (2026-12-15): `@sano/db` ma `@sano/domain` jako devDependency, używaną tylko w seedzie (`prisma/seed.ts`) do sprawdzenia odwołań w krokach tymi samymi regułami co admin (`checkStepReferences`). Kod pakietu (`src/`) domeny nie importuje (pilnuje `no-restricted-imports` w `packages/db/eslint.config.mjs`, `pnpm lint` obejmuje teraz `packages/db`), a domena od niczego nie zależy, więc cyklu nie ma. Seed nie może użyć core, bo core zależy od db.
 - Sheriff to projekt 0.x (w 0.21 zmienił nazwę pakietów z `@softarc/*` na `@sheriff-arch/*`); aktualizacje mogą wymagać zmian w configu.
 - Moduły wewnątrz aplikacji (`features/*` w web i admin) nie są objęte. Można je dodać później tym samym configiem, jeśli aplikacje urosną.
 

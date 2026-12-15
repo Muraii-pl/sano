@@ -10,9 +10,9 @@ import {
   renamePartInMarkup,
 } from "@sano/core/preview";
 import { MultiSelect } from "@sano/ui/select";
-import Link from "next/link";
 import { useActionState, useMemo, useRef, useState } from "react";
-import { createRecipeAction, updateRecipeAction } from "./actions";
+import { DictionaryLink, useDictionaryOnReturn } from "@/features/forms/dictionary-link";
+import { createRecipeAction, loadRecipeOptionsAction, updateRecipeAction } from "./actions";
 import {
   IngredientsEditor,
   NutritionSummary,
@@ -46,10 +46,22 @@ interface RecipeFormProps {
  * Formularz przepisu (tworzenie, edycja szkicu i opublikowanego). Walidacja i reguły są w
  * use case'ach: formularz pokazuje błędy z serwera przy polach (`noValidate`, komunikaty po polsku).
  */
-export function RecipeForm({ form, limits, justCreated = false }: RecipeFormProps) {
-  const recipe = form.recipe;
+export function RecipeForm({ form: pageForm, limits, justCreated = false }: RecipeFormProps) {
+  const recipe = pageForm.recipe;
   const action = recipe ? updateRecipeAction.bind(null, recipe.id) : createRecipeAction;
   const [state, formAction, pending] = useActionState(action, IDLE);
+  // Grupy i produkty odświeżane po powrocie z karty słownika (np. po dodaniu tam produktu);
+  // przepis, jego wersja i klucz pól zostają z danych strony.
+  const pageOptions = useMemo(
+    () => ({ groups: pageForm.groups, products: pageForm.products }),
+    [pageForm.groups, pageForm.products],
+  );
+  const options = useDictionaryOnReturn(
+    pageOptions,
+    () => loadRecipeOptionsAction(recipe?.id),
+    keepMissingProducts,
+  );
+  const form = useMemo(() => ({ ...pageForm, ...options }), [pageForm, options]);
 
   return (
     <form
@@ -91,6 +103,26 @@ export function RecipeForm({ form, limits, justCreated = false }: RecipeFormProp
 }
 
 /** Zapisane składniki i sekcje → wiersze edytorów z kluczami 0, 1, 2… */
+/**
+ * Produkt, który wypadł z odświeżonej listy (np. zarchiwizowany w innej karcie), zostaje jako
+ * niewybieralny: wiersz, w którym już jest wybrany, dalej pokazuje go z miarą i makro (jak
+ * archiwalny produkt zapisanego przepisu), a zapis zgłosi go przy polu. Usunięta grupa po prostu
+ * znika z wyboru.
+ */
+function keepMissingProducts(
+  previous: Pick<RecipeFormDto, "groups" | "products">,
+  next: Pick<RecipeFormDto, "groups" | "products">,
+): Pick<RecipeFormDto, "groups" | "products"> {
+  const ids = new Set(next.products.map((p) => p.id));
+  const missing = previous.products
+    .filter((p) => !ids.has(p.id))
+    .map((p) => ({ ...p, selectable: false }));
+  return {
+    groups: next.groups,
+    products: [...next.products, ...missing].sort((a, b) => a.name.localeCompare(b.name, "pl")),
+  };
+}
+
 function toInitialRows(recipe: RecipeFormDto["recipe"]): {
   ingredients: IngredientRow[];
   sections: SectionRow[];
@@ -262,10 +294,7 @@ function RecipeFields({
           <>
             <p className="text-sm">
               Nie ma jeszcze grup. Dodaj je w{" "}
-              <Link href="/grupy" className="text-ink font-bold underline underline-offset-4">
-                słowniku grup
-              </Link>
-              .
+              <DictionaryLink href="/grupy">słowniku grup</DictionaryLink>.
             </p>
             {/* Bez pola nie ma czego opisać przez `aria-describedby`: błąd ogłaszany od razu. */}
             {groupsError ? (
@@ -344,10 +373,7 @@ function RecipeFields({
             Gramy dla bazowej liczby porcji, z przecinkiem, np. 2,5. Miara domowa jest tylko opisem
             (np. „sztuka”), gramy zostają źródłem prawdy. Zamienniki są tylko do podglądu w
             aplikacji i nie wchodzą do makro. Brakuje produktu? Dodaj go i opublikuj w{" "}
-            <Link href="/produkty" className="text-ink font-bold underline underline-offset-4">
-              produktach
-            </Link>
-            .
+            <DictionaryLink href="/produkty">produktach</DictionaryLink>.
           </p>
         }
         emptyText="Brak składników. Do publikacji potrzebny co najmniej jeden."
