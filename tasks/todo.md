@@ -1,3 +1,13 @@
+# W toku: web, dolne menu tylko przy wybranym profilu (zgłoszenie użytkownika 2026-12-16)
+
+Błąd: dolne menu (Dzień / Zakupy / Profil) było widoczne na liście domowników (`ProfileChooser` na `/`, `/zakupy`, `/profil` bez ciasteczka profilu) i na `/profil/nowy`, a każda zakładka prowadziła z powrotem do wyboru.
+
+- [x] 1. **Menu zależne od profilu:** `features/navigation/main-navigation.tsx` (server, `loadCurrentProfile()`, błąd odczytu → bez menu i `console.error`; odstęp pod paskiem zamiast `pb` na `body`), `TabBar` bez `TabBarLinks`. Changeset patch `@sano/web`.
+- [x] 2. **Poprawki z review:** menu nie w root layoucie, tylko w grupie tras `app/(app)/` (`/`, `/posilek`, `/profil`, `/przepisy`, `/zakupy` przeniesione `git mv`), bo `/offline` musi zostać w pełni statyczna (ADR 009: SW zapisuje jej HTML przy instalacji; z menu w root layoucie czytała ciasteczko i bazę). Bez fallbacku w `<Suspense>`, żeby menu nie migało na wyborze domownika. Strona przepisu bez profilu też jest bez menu (zapisane w changesecie). JSDoc: menu odświeża się tylko po `redirect()`/`refresh()` z akcji profilu. `apps/web/CLAUDE.md` zaktualizowany (grupa tras, ścieżka SSE).
+      Weryfikacja (2026-12-16): `pnpm --filter @sano/web build`: `/offline` znowu ○ (Static, przed poprawką ◐), `x-nextjs-cache: HIT` na `next start`. Playwright (`scratchpad/nav/nav.mjs`, `extra.mjs`, 390 px, `next start` 7420): bez profilu brak menu na `/`, `/zakupy`, `/profil`, `/profil/nowy`, przepisie; po wyborze profilu menu bez przeładowania, `aria-current` na Dzień/Zakupy/Profil; po „Zmień profil” menu znika; `/offline` bez menu także z profilem; konsola bez błędów. SSE `/zakupy/zdarzenia` po przeniesieniu: 401 bez profilu. Uwaga: po przeniesieniu tras typecheck sypał się na starych `.next/dev/types` (usunięty `apps/web/.next/dev`). Lint, typecheck, format.
+- [ ] 3. `/opisy` (ścieżki `apps/web/src/app/…` w `docs/learning/` są teraz `app/(app)/…`; zachowanie menu).
+- Do sprawdzenia na telefonie (ryzyko z review): menu dochodzi strumieniem po odczycie profilu, przy zimnym starcie PWA może się pojawić z opóźnieniem.
+
 # Zakończone: admin, linki z formularzy bez gubienia pól + S7, S8 z review odwołań (2026-12-15, commit 04637d1 i opisy po nim; S7 zamknięte bez zmian)
 
 Źródło: „Dług techniczny” (linki w formularzach, review ostrzeżenia kcal R1, 2026-12-03) i „Kolejne zadania” (review odwołań S7, S8, 2026-12-10) w tym pliku.

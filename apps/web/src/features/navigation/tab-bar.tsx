@@ -26,14 +26,10 @@ const TABS: readonly Tab[] = [
 
 /**
  * Dolny pasek zakładek (menu web). Klient tylko po to, żeby zaznaczyć bieżącą zakładkę.
- * `usePathname()` to dane z żądania: w layoucie w `<Suspense>` z `TabBarLinks` jako fallback.
+ * Renderuje go `MainNavigation` (tylko przy wybranym profilu), już wewnątrz `<Suspense>`.
  */
 export function TabBar() {
-  return <TabBarLinks pathname={usePathname()} />;
-}
-
-/** Same zakładki; `pathname = null` (fallback przed odczytem adresu) = bez zaznaczenia. */
-export function TabBarLinks({ pathname }: { pathname: string | null }) {
+  const pathname = usePathname();
   return (
     <nav
       aria-label="Główne"
@@ -44,7 +40,7 @@ export function TabBarLinks({ pathname }: { pathname: string | null }) {
           <li key={href} className="flex-1">
             <Link
               href={href}
-              aria-current={pathname !== null && matches(pathname) ? "page" : undefined}
+              aria-current={matches(pathname) ? "page" : undefined}
               className="text-muted aria-[current=page]:text-ink flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-bold aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-4"
             >
               <Icon className="text-xl" />
