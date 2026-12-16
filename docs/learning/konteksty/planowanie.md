@@ -66,7 +66,7 @@ Wspólny wzorzec błędów (`toFormError`) jest w [przeglądzie](../przeglad.md#
   - Złe id albo usunięty profil (`NotFoundError` / `ZodError`): ciasteczko nie jest zapisywane i użytkownik wraca na `/`, bez komunikatu błędu.
   - Ciasteczko z nieistniejącym profilem jest traktowane jak brak profilu, bez błędu (`apps/web/src/features/profile/current-profile.ts`).
 - Wynik: ciasteczko `sano-profile` = id profilu (`httpOnly`, `SameSite=Lax`, rok).
-- Gdzie: `apps/web/src/app/page.tsx` → `features/profile/profile-chooser.tsx` → `features/profile/actions.ts#selectProfileAction` → `ListProfiles`, `GetProfile` (`packages/core/src/application/meal-planning/profiles.ts`) → `Profile.restore` (mapper).
+- Gdzie: `apps/web/src/app/(app)/page.tsx` → `features/profile/profile-chooser.tsx` → `features/profile/actions.ts#selectProfileAction` → `ListProfiles`, `GetProfile` (`packages/core/src/application/meal-planning/profiles.ts`) → `Profile.restore` (mapper).
 
 #### UC-W2. Utworzenie profilu
 
@@ -86,7 +86,7 @@ Wspólny wzorzec błędów (`toFormError`) jest w [przeglądzie](../przeglad.md#
   - Zajęta nazwa (bez rozróżniania wielkości liter): „Profil „X” już istnieje” (pole `name`).
   - Zepsuty JSON posiłków: „Nie udało się odczytać posiłków. Odśwież stronę i spróbuj ponownie.”
 - Wynik: wiersze `Profile` + `ProfileMeal` (pozycje 1..N), ciasteczko.
-- Gdzie: `apps/web/src/app/profil/nowy/page.tsx` → `features/profile/profile-form.tsx` (`ProfileFields`, `Select`) → `features/profile/actions.ts#createProfileAction` → `CreateProfile` (`packages/core/src/application/meal-planning/profiles.ts`) → `Profile.create`, `MealTime.of` (`packages/domain/src/meal-planning/profile.ts`, `meal-time.ts`) → `PrismaProfileRepository.save`.
+- Gdzie: `apps/web/src/app/(app)/profil/nowy/page.tsx` → `features/profile/profile-form.tsx` (`ProfileFields`, `Select`) → `features/profile/actions.ts#createProfileAction` → `CreateProfile` (`packages/core/src/application/meal-planning/profiles.ts`) → `Profile.create`, `MealTime.of` (`packages/domain/src/meal-planning/profile.ts`, `meal-time.ts`) → `PrismaProfileRepository.save`.
 
 #### UC-W3. Zmiana profilu: cel kcal i szablon posiłków
 
@@ -103,7 +103,7 @@ Wspólny wzorzec błędów (`toFormError`) jest w [przeglądzie](../przeglad.md#
   - Wersja nieaktualna: „Profil zmienił się w międzyczasie (np. w innej karcie). Odśwież stronę: niezapisane zmiany trzeba będzie wprowadzić ponownie.”
   - Pozostałe jak w UC-W2.
 - Wynik: szablon zastąpiony w całości. **Zapisane dni się nie zmieniają**, bo mają kopię nazwy, pory i grupy. Zmienia się tylko podgląd dni jeszcze niezapisanych.
-- Gdzie: `apps/web/src/app/profil/page.tsx` → `features/profile/actions.ts#updateProfileAction` → `UpdateProfile` → `Profile.update` → `PrismaProfileRepository.save(profile, expectedVersion)`.
+- Gdzie: `apps/web/src/app/(app)/profil/page.tsx` → `features/profile/actions.ts#updateProfileAction` → `UpdateProfile` → `Profile.update` → `PrismaProfileRepository.save(profile, expectedVersion)`.
 
 #### UC-W4. Zmiana profilu (wylogowanie z profilu)
 
@@ -135,7 +135,7 @@ Wspólny wzorzec błędów (`toFormError`) jest w [przeglądzie](../przeglad.md#
   - Posiłek bez przepisu: „Brak przepisu. Wybierz z grupy „X”.”. Gdy grupę usunięto: „Brak przepisu.”. Pominięty bez przepisu: „Pominięty, bez przepisu.”.
   - Przepis archiwalny w zapisanym dniu: „Ten przepis wycofano z aplikacji: zostaje w tym dniu, ale nie da się go wybrać ponownie.”
 - Wynik: brak zmiany stanu.
-- Gdzie: `apps/web/src/app/page.tsx` → `features/day-plan/selected-day.ts`, `week-bar.tsx`, `day-plan-view.tsx`, `meal-card.tsx`, `day-summary.tsx`, `features/nutrition/nutrition-facts.tsx#MacroFacts` → `ResolveDay`, `GetWeek`, `GetDayPlan` (`packages/core/src/application/meal-planning/day-plan.ts`) → `DayPlan.fromTemplate`, `summarizeDay`, `compareWithKcalGoal`, `canMarkEatenOn`, `weekOf` (`packages/domain/src/meal-planning/*`).
+- Gdzie: `apps/web/src/app/(app)/page.tsx` → `features/day-plan/selected-day.ts`, `week-bar.tsx`, `day-plan-view.tsx`, `meal-card.tsx`, `day-summary.tsx`, `features/nutrition/nutrition-facts.tsx#MacroFacts` → `ResolveDay`, `GetWeek`, `GetDayPlan` (`packages/core/src/application/meal-planning/day-plan.ts`) → `DayPlan.fromTemplate`, `summarizeDay`, `compareWithKcalGoal`, `canMarkEatenOn`, `weekOf` (`packages/domain/src/meal-planning/*`).
 
 #### UC-W6. Wybór dnia
 
@@ -170,7 +170,7 @@ Wspólny wzorzec błędów (`toFormError`) jest w [przeglądzie](../przeglad.md#
   - Dwa konflikty zapisu z rzędu: „Plan dnia zmienił się w międzyczasie (np. w innej karcie). Odśwież stronę.”. Pierwszy konflikt jest ponawiany automatycznie.
   - Profil usunięty albo zepsute ciasteczko: przekierowanie na wybór profilu.
 - Wynik: `MealSlot.recipeId` ustawione. Stan: pominięty wraca do zaplanowanego, zjedzony zostaje zjedzony. Kod: `DayPlan.chooseRecipe`.
-- Gdzie: `apps/web/src/app/posilek/[n]/page.tsx` → `features/recipe-choice/recipe-choice.tsx`, `choose-recipe-button.tsx` → `features/day-plan/actions.ts#chooseRecipeAction` → `ChooseMealRecipe` (`packages/core/src/application/meal-planning/day-plan.ts`) → `DayPlan.chooseRecipe` (`packages/domain/src/meal-planning/day-plan.ts`) → `PrismaDayPlanRepository.save`. Pełny przepływ z diagramem w [przeglądzie](../przeglad.md#przepływ-żądania-od-kliknięcia-do-bazy).
+- Gdzie: `apps/web/src/app/(app)/posilek/[n]/page.tsx` → `features/recipe-choice/recipe-choice.tsx`, `choose-recipe-button.tsx` → `features/day-plan/actions.ts#chooseRecipeAction` → `ChooseMealRecipe` (`packages/core/src/application/meal-planning/day-plan.ts`) → `DayPlan.chooseRecipe` (`packages/domain/src/meal-planning/day-plan.ts`) → `PrismaDayPlanRepository.save`. Pełny przepływ z diagramem w [przeglądzie](../przeglad.md#przepływ-żądania-od-kliknięcia-do-bazy).
 
 #### UC-W8. Zmiana liczby porcji posiłku (usunięta)
 
@@ -213,7 +213,7 @@ Wspólne dla wszystkich przypadków poniżej (ADR 010):
 - Aktor: domownik (właściciel listy albo osoba, której ją udostępniono). Cel: zobaczyć, co kupić, na podstawie planu.
 - Warunki wstępne: profil wybrany. Listy nie trzeba mieć: wtedy jest formularz nowej listy.
 - Scenariusz główny:
-  1. `/zakupy` (`apps/web/src/app/zakupy/page.tsx`) woła `loadCurrentProfile()`. Bez profilu pokazuje `ProfileChooser`.
+  1. `/zakupy` (`apps/web/src/app/(app)/zakupy/page.tsx`) woła `loadCurrentProfile()`. Bez profilu pokazuje `ProfileChooser`.
   2. `resolveSelectedDay()` daje dzień wybrany w planie (zwykle dziś), od którego liczą się opcje dni.
   3. `shopping.get` (`GetShoppingLists`): sprawdza, że profil istnieje (`NotFoundError("Profil")` inaczej), potem równolegle czyta własną listę (`findByOwner`), listy udostępnione profilowi (`findSharedWith`) i wszystkie profile (nazwy).
   4. Dla każdej listy `contentsOf` czyta zapisane plany **właściciela listy** w jej dniach (`dayPlans.findInRange`), a dzień bez zapisu zastępuje podglądem z szablonu (`DayPlan.fromTemplate`, nic się nie zapisuje). Ładuje przepisy i produkty (`loadRecipesFor`) i woła domenowe `buildShoppingList` ([przeliczenie](#pozycje-listy-zakupów-przeliczenie-i-przykład)).
@@ -228,7 +228,7 @@ Wspólne dla wszystkich przypadków poniżej (ADR 010):
   - Pozycja z jednego przepisu pokazuje jego nazwę, z kilku: rozwijane „N przepisy” z gramami z każdego (`<details>`, działa bez JS).
   - Właściciel udostępnionej listy zniknął między odczytami: lista jest pomijana (kaskada usunie ją w bazie).
 - Wynik: brak zmiany stanu.
-- Gdzie: `apps/web/src/app/zakupy/page.tsx` → `features/shopping-list/shopping-list-view.tsx` → `getWebCore().shopping.get` → `GetShoppingLists` (`packages/core/src/application/meal-planning/shopping-list.ts`) → `buildShoppingList` (`packages/domain/src/meal-planning/shopping-list-contents.ts`), `shoppingDays`, `choosableShoppingDays` (`shopping-list.ts`).
+- Gdzie: `apps/web/src/app/(app)/zakupy/page.tsx` → `features/shopping-list/shopping-list-view.tsx` → `getWebCore().shopping.get` → `GetShoppingLists` (`packages/core/src/application/meal-planning/shopping-list.ts`) → `buildShoppingList` (`packages/domain/src/meal-planning/shopping-list-contents.ts`), `shoppingDays`, `choosableShoppingDays` (`shopping-list.ts`).
 
 #### UC-W14. Utworzenie listy zakupów („Nowa lista”)
 
@@ -315,14 +315,14 @@ Wspólne dla wszystkich przypadków poniżej (ADR 010):
 - Warunki wstępne: profil wybrany, strona listy otwarta.
 - Scenariusz główny:
   1. `LiveRefresh` (komponent klienta) otwiera `EventSource("/zakupy/zdarzenia?karta=<origin>")` po tym, jak `TabOriginProvider` nada karcie identyfikator.
-  2. Route Handler `GET /zakupy/zdarzenia` (`apps/web/src/app/zakupy/zdarzenia/route.ts`) woła `shoppingEventsResponse`: profil z ciasteczka, sprawdzenie, że istnieje. Brak profilu: odpowiedź 401 „Wybierz profil” (`EventSource` wtedy nie łączy się ponownie).
+  2. Route Handler `GET /zakupy/zdarzenia` (`apps/web/src/app/(app)/zakupy/zdarzenia/route.ts`) woła `shoppingEventsResponse`: profil z ciasteczka, sprawdzenie, że istnieje. Brak profilu: odpowiedź 401 „Wybierz profil” (`EventSource` wtedy nie łączy się ponownie).
   3. Strumień (`text/event-stream`) zaczyna się od `retry: 3000`, potem co 25 s wysyła komentarz `: ping` (żeby proxy `tailscale serve` nie zamknęło ciszy). `shopping.watch` (`WatchShoppingLists`) rejestruje słuchacza, który wysyła `event: change` bez danych.
   4. Przy `change` strona czeka 300 ms (jedno odświeżenie dla serii zmian) i woła `router.refresh()`: Server Component czyta listę od nowa przez UC-W13, z kontrolą dostępu.
   5. Sygnał z tej samej karty (`origin` w powiadomieniu równy `?karta=`) jest pomijany, bo akcja i tak odświeża stronę.
   6. Po zerwaniu połączenia `EventSource` łączy się sam po 3 s i po ponownym otwarciu strona się odświeża (zmiany z przerwy mogły przepaść). Pierwsze otwarcie niczego nie odświeża.
   7. Zamknięcie strony (`abort`) sprząta słuchacza i timer.
 - Wynik: brak zapisu. Szczegóły kanału i ponownego łączenia: [odświeżanie na żywo](#odświeżanie-na-żywo-i-współbieżność-listy).
-- Gdzie: `features/shopping-list/live-refresh.tsx`, `tab-origin.tsx` → `app/zakupy/zdarzenia/route.ts` → `features/shopping-list/events-stream.ts#shoppingEventsResponse` → `WatchShoppingLists` → `PostgresShoppingListEvents` (`packages/core/src/infrastructure/postgres-shopping-list-events.ts`).
+- Gdzie: `features/shopping-list/live-refresh.tsx`, `tab-origin.tsx` → `app/(app)/zakupy/zdarzenia/route.ts` → `features/shopping-list/events-stream.ts#shoppingEventsResponse` → `WatchShoppingLists` → `PostgresShoppingListEvents` (`packages/core/src/infrastructure/postgres-shopping-list-events.ts`).
 
 ## Cykl życia posiłku w planie
 
@@ -495,12 +495,12 @@ Mapper (`mappers.ts#toShoppingList`, `shoppingListChildren`) odtwarza agregat pr
 
 ## Gdzie w kodzie
 
-| Warstwa    | Pliki                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ekrany     | `apps/web/src/app/page.tsx`, `apps/web/src/app/posilek/[n]/page.tsx`, `apps/web/src/app/profil/**`, `apps/web/src/features/day-plan/*`, `apps/web/src/features/profile/*`, `apps/web/src/features/recipe-choice/*`, `apps/web/src/app/zakupy/page.tsx`, `apps/web/src/features/shopping-list/*` (`actions.ts`, `shopping-list-view.tsx`, `shopping-forms.tsx`, `live-refresh.tsx`, `tab-origin.tsx`, `events-stream.ts`), `apps/web/src/app/zakupy/zdarzenia/route.ts`, zakładka w `features/navigation/tab-bar.tsx`, link „Lista zakupów” w `features/day-plan/day-plan-view.tsx` |
-| Use case'y | `packages/core/src/application/meal-planning/profiles.ts`, `day-plan.ts`, `clock.ts`, `shopping-list.ts` (`GetShoppingLists`, `CreateShoppingList`, `ChangeShoppingDays`, `SetShoppingServings`, `ResetShoppingServings`, `SetShoppingChecked`, `ClearShoppingChecked`, `ShareShoppingList`, `DeleteShoppingList`, `WatchShoppingLists`), `packages/core/src/application/shopping-list-events.ts` (port powiadomień); moduł `meal-planning-module.ts`: `profiles` 4 operacje, `day` 5, `shopping` 10                                                                               |
-| Domena     | `packages/domain/src/meal-planning/profile.ts`, `meal-time.ts`, `day-plan.ts`, `day-summary.ts`, `kcal-goal.ts`, `calendar.ts`, `shopping-list.ts` (agregat `ShoppingList`, opcje dni, uprawnienia), `shopping-list-contents.ts` (`buildShoppingList`), `shopping-list-repository.ts` (port)                                                                                                                                                                                                                                                                                       |
-| Baza       | `Profile`, `ProfileMeal`, `DayPlan`, `MealSlot`, `ShoppingList`, `ShoppingListRecipe`, `ShoppingListCheck`, `ShoppingListShare`; `prisma-profile-repository.ts`, `prisma-day-plan-repository.ts`, `prisma-shopping-list-repository.ts`; powiadomienia: `packages/core/src/infrastructure/postgres-shopping-list-events.ts`, `packages/core/src/composition/shopping-list-events.ts`; format: `formatDayShort`, `formatShoppingDays` w `packages/core/src/presentation/format.ts`                                                                                                   |
+| Warstwa    | Pliki                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ekrany     | `apps/web/src/app/(app)/page.tsx`, `apps/web/src/app/(app)/posilek/[n]/page.tsx`, `apps/web/src/app/(app)/profil/**`, `apps/web/src/features/day-plan/*`, `apps/web/src/features/profile/*`, `apps/web/src/features/recipe-choice/*`, `apps/web/src/app/(app)/zakupy/page.tsx`, `apps/web/src/features/shopping-list/*` (`actions.ts`, `shopping-list-view.tsx`, `shopping-forms.tsx`, `live-refresh.tsx`, `tab-origin.tsx`, `events-stream.ts`), `apps/web/src/app/(app)/zakupy/zdarzenia/route.ts`, zakładka w `features/navigation/tab-bar.tsx`, link „Lista zakupów” w `features/day-plan/day-plan-view.tsx` |
+| Use case'y | `packages/core/src/application/meal-planning/profiles.ts`, `day-plan.ts`, `clock.ts`, `shopping-list.ts` (`GetShoppingLists`, `CreateShoppingList`, `ChangeShoppingDays`, `SetShoppingServings`, `ResetShoppingServings`, `SetShoppingChecked`, `ClearShoppingChecked`, `ShareShoppingList`, `DeleteShoppingList`, `WatchShoppingLists`), `packages/core/src/application/shopping-list-events.ts` (port powiadomień); moduł `meal-planning-module.ts`: `profiles` 4 operacje, `day` 5, `shopping` 10                                                                                                             |
+| Domena     | `packages/domain/src/meal-planning/profile.ts`, `meal-time.ts`, `day-plan.ts`, `day-summary.ts`, `kcal-goal.ts`, `calendar.ts`, `shopping-list.ts` (agregat `ShoppingList`, opcje dni, uprawnienia), `shopping-list-contents.ts` (`buildShoppingList`), `shopping-list-repository.ts` (port)                                                                                                                                                                                                                                                                                                                     |
+| Baza       | `Profile`, `ProfileMeal`, `DayPlan`, `MealSlot`, `ShoppingList`, `ShoppingListRecipe`, `ShoppingListCheck`, `ShoppingListShare`; `prisma-profile-repository.ts`, `prisma-day-plan-repository.ts`, `prisma-shopping-list-repository.ts`; powiadomienia: `packages/core/src/infrastructure/postgres-shopping-list-events.ts`, `packages/core/src/composition/shopping-list-events.ts`; format: `formatDayShort`, `formatShoppingDays` w `packages/core/src/presentation/format.ts`                                                                                                                                 |
 
 ## Na rozmowie
 

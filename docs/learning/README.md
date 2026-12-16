@@ -1,6 +1,6 @@
 # Sano: materiały do nauki
 
-Stan na: 2026-12-15 (commit 04637d1)
+Stan na: 2026-12-16 (commit 3f17f59)
 
 Opis aplikacji Sano do nauki przed rozmową rekrutacyjną: po co jest, jak działa i jak o niej opowiedzieć. Opisuje działający kod. Rzeczy, których jeszcze nie ma, są oznaczone „(planowane)”. Historii zmian tu nie ma, jest w `git log` i w `apps/*/CHANGELOG.md`.
 

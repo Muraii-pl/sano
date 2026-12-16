@@ -444,6 +444,9 @@ Metryki sukcesu: zob. pytanie 6.
 66. **Czemu miara domowa na liście bywa zaokrąglona, a gramy nie?**
     Domena liczy ilość miary bez zaokrągleń (`measureQuantity = gramy / waga miary`), a zaokrągla dopiero wyświetlanie: `formatIngredientAmount` z `@sano/core/format`, to samo co na ekranie przepisu. Gramy są całe, a miara do 0,5 i nie mniej niż 0,5 (`formatMeasure`), więc 240 g kaszy przy szklance 180 g to „1,5 x szklanka (240 g)”. Miara jest tylko wtedy, gdy wszystkie wiersze produktu mają tę samą, inaczej same gramy.
 
+67. **Dlaczego dolne menu jest w grupie tras `(app)`, a nie warunkiem w root layoucie?**
+    Menu zależy od ciasteczka profilu, a odczyt ciasteczka w root layoucie czyniłby dynamiczną każdą trasę, także `/offline`, którą service worker zapisuje raz na build (ADR 009). Grupa `(app)` (`apps/web/src/app/(app)/layout.tsx`) nie zmienia adresów, a `/offline` i `/zdjecia` zostają poza nią, więc `/offline` jest znów ○ Static. `MainNavigation` czyta ciasteczko w `<Suspense fallback={null}>`, żeby reszta strony mogła się prerenderować (PPR) i nic nie migało w miejscu menu. Konsekwencja: layout nie renderuje się ponownie przy nawigacji klienckiej, więc menu zmienia się tylko po `redirect()`/`refresh()` w akcjach profilu. Błąd odczytu profilu tylko loguje i ukrywa menu, bo menu to dodatek.
+
 ## Ćwiczenia do nauki
 
 ### Przepisy i katalog
