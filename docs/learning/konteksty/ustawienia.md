@@ -39,12 +39,12 @@ Próg z bazy, który mimo to jest niepoprawny (np. po ręcznym wpisie), wyłącz
 
 ## Gdzie w kodzie
 
-| Warstwa    | Pliki                                                                                       |
-| ---------- | ------------------------------------------------------------------------------------------- |
-| Ekran      | `apps/admin/src/app/ustawienia/page.tsx`, `apps/admin/src/features/settings/*`              |
-| Use case'y | `packages/core/src/application/settings/settings-use-cases.ts` (moduł `settings-module.ts`) |
-| Domena     | `packages/domain/src/settings/app-settings.ts`                                              |
-| Baza       | `AppSetting` (klucz–wartość), `PrismaSettingsRepository`                                    |
+| Warstwa    | Pliki                                                                                                                                                                                         |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ekran      | `apps/admin/src/app/ustawienia/page.tsx`, `apps/admin/src/features/settings/*` (podpowiedź progu z `formatKcalPerGram()`, [katalog](katalog.md#ostrzeżenie-kcal-produktu-nie-blokuje-zapisu)) |
+| Use case'y | `packages/core/src/application/settings/settings-use-cases.ts` (moduł `settings-module.ts`)                                                                                                   |
+| Domena     | `packages/domain/src/settings/app-settings.ts`                                                                                                                                                |
+| Baza       | `AppSetting` (klucz–wartość), `PrismaSettingsRepository`                                                                                                                                      |
 
 ## Na rozmowie
 

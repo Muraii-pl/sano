@@ -128,7 +128,8 @@ Poprawka opublikowanego produktu = nowy produkt + archiwizacja starego (`docs/ar
 ### Ostrzeżenie kcal produktu (nie blokuje zapisu)
 
 - Funkcja: `checkKcalConsistency` (`packages/domain/src/catalog/kcal-consistency.ts`).
-- Wzór: `oczekiwane = 4·B + 9·T + 4·W`, `odchylenie = |kcal − oczekiwane| / oczekiwane`. Zgodne, gdy `|różnica| < 10` kcal (`MIN_KCAL_DIFFERENCE`) **lub** `odchylenie ≤ próg`.
+- Wzór: `oczekiwane = 4·B + 9·T + 4·W` (współczynniki to wyeksportowana stała `KCAL_PER_GRAM` z domeny, ta sama, z której `MAX_KCAL_PER_100G` w `product.ts` liczy się jako `KCAL_PER_GRAM.fat * 100` = 900), `odchylenie = |kcal − oczekiwane| / oczekiwane`. Zgodne, gdy `|różnica| < 10` kcal (`MIN_KCAL_DIFFERENCE`) **lub** `odchylenie ≤ próg`.
+- Tekst „4 kcal/g białka i węglowodanów, 9 kcal/g tłuszczu” w ostrzeżeniu (`kcal-warning.tsx`) i w podpowiedzi progu w ustawieniach buduje `formatKcalPerGram()` (`packages/core/src/presentation/format.ts`) ze stałej `KCAL_PER_GRAM`, więc współczynniki są w jednym miejscu. Funkcja zakłada współczynniki całkowite i najwyżej dwa makro o tej samej wartości.
 - Próg: ustawienie `productKcalTolerancePercent`, domyślnie 15% ([ustawienia](ustawienia.md)).
 - Gdzie widać: formularz produktu na żywo (`previewProductKcal`) i widok do odczytu z zapisanych wartości (UC-A3).
 
@@ -143,7 +144,7 @@ Przykłady z seeda (`packages/db/prisma/seed.ts`):
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Ekrany       | `apps/admin/src/app/produkty/**`, `apps/admin/src/app/miary/page.tsx`, `apps/admin/src/features/products/*`, `apps/admin/src/features/measures/*`, `features/forms/dictionary-link.tsx` (link do słownika miar, odświeżanie listy po powrocie) |
 | Use case'y   | `packages/core/src/application/catalog/*` (moduł `catalog-module.ts`: `products` 7 operacji, `measureUnits` 4)                                                                                                                                 |
-| Domena       | `packages/domain/src/catalog/product.ts`, `measure-unit.ts`, `kcal-consistency.ts`                                                                                                                                                             |
+| Domena       | `packages/domain/src/catalog/product.ts`, `measure-unit.ts`, `kcal-consistency.ts` (`KCAL_PER_GRAM`)                                                                                                                                           |
 | Baza         | `Product`, `HouseholdMeasure`, `MeasureUnit`; `prisma-product-repository.ts`, mapper `toProduct` w `mappers.ts`                                                                                                                                |
 | Przeglądarka | `previewProductKcal` w `packages/core/src/preview.ts`                                                                                                                                                                                          |
 
