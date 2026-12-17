@@ -7,17 +7,20 @@
 ARG NODE_VERSION=24
 ARG PNPM_VERSION=12.23.0
 
-# ---------- base: Node + pnpm ----------
-FROM node:${NODE_VERSION}-bookworm-slim AS base
-ARG PNPM_VERSION
+# ---------- node-openssl: Node + openssl (wspólna podstawa base i migrate) ----------
+FROM node:${NODE_VERSION}-bookworm-slim AS node-openssl
 # openssl: wymagany przez silnik migracji Prismy
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
-    && rm -rf /var/lib/apt/lists/* \
-    && npm install -g pnpm@${PNPM_VERSION}
+    && rm -rf /var/lib/apt/lists/*
+
+# ---------- base: Node + pnpm ----------
+FROM node-openssl AS base
+ARG PNPM_VERSION
+RUN npm install -g pnpm@${PNPM_VERSION}
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /repo
 
-# ---------- deps + kod: cały workspace (dla buildu aplikacji i migracji) ----------
+# ---------- deps + kod: cały workspace (dla buildu aplikacji i deployu `@sano/db`) ----------
 FROM base AS workspace
 COPY . .
 # postinstall w packages/db generuje klienta Prisma. prisma.config.ts wymaga DATABASE_URL
@@ -25,9 +28,26 @@ COPY . .
 # Prawdziwy adres serwisy dostają z docker-compose.yml.
 RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm install --frozen-lockfile
 
+# ---------- db-deploy: sam pakiet @sano/db z własnym node_modules ----------
+# `pnpm deploy` kopiuje pakiet z jego zależnościami (z devDependencies, bo tam jest CLI `prisma`)
+# do /repo/out/db. Skrypty muszą się wykonać: postinstall `@prisma/engines` pobiera silnik migracji,
+# a postinstall pakietu generuje klienta (stąd znów atrapa DATABASE_URL). Katalog jest dwa poziomy
+# pod /repo, bo `prisma generate` czyta tsconfig.json z `extends: ../../tsconfig.base.json`.
+FROM workspace AS db-deploy
+RUN DATABASE_URL=postgresql://build:build@localhost:5432/build \
+    pnpm --filter @sano/db deploy /repo/out/db
+
 # ---------- migrate: jednorazowe `prisma migrate deploy` ----------
-FROM workspace AS migrate
-CMD ["pnpm", "--filter", "@sano/db", "migrate:deploy"]
+# Na czystym Node zamiast całego workspace: obraz ma tylko Prismę, migracje i openssl
+# (wymagany przez silnik migracji). Bez pnpm, CLI Prismy wołamy bezpośrednio, jako użytkownik
+# `node` z obrazu Node (migracja niczego nie zapisuje na dysku).
+# `prisma.config.ts` szuka `../../.env`, czyli tu `/.env`: pliku celowo nie ma, DATABASE_URL
+# przychodzi tylko ze środowiska (docker-compose.yml).
+FROM node-openssl AS migrate
+WORKDIR /db
+COPY --from=db-deploy --chown=node:node /repo/out/db ./
+USER node
+CMD ["node_modules/.bin/prisma", "migrate", "deploy"]
 
 # ---------- build aplikacji ----------
 FROM workspace AS build

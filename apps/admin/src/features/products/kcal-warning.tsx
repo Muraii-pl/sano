@@ -1,5 +1,5 @@
 import type { KcalCheckDto } from "@sano/core";
-import { formatKcal, formatPercent } from "@sano/core/format";
+import { formatKcal, formatKcalPerGram, formatPercent } from "@sano/core/format";
 import Link from "next/link";
 
 const TITLE = "Sprawdź kalorie: nie zgadzają się z makroskładnikami.";
@@ -42,8 +42,8 @@ export function KcalWarning({ check, variant }: KcalWarningProps) {
             {TITLE}
           </p>
           <p className="text-sm">
-            Wpisano {formatKcal(check.enteredKcal)}, a z makro (4 kcal/g białka i węglowodanów, 9
-            kcal/g tłuszczu) wychodzi {formatKcal(check.expectedKcal)}
+            Wpisano {formatKcal(check.enteredKcal)}, a z makro ({formatKcalPerGram()}) wychodzi{" "}
+            {formatKcal(check.expectedKcal)}
             {check.deviation === null ? "" : ` (różnica ${formatPercent(check.deviation)})`}. Próg
             ostrzeżenia: {formatPercent(check.tolerancePercent / 100)}
             {live ? (

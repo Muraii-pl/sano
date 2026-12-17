@@ -1,12 +1,73 @@
-# W toku: web, dolne menu tylko przy wybranym profilu (zgłoszenie użytkownika 2026-12-16)
+# Zakończone: web, dolne menu tylko przy wybranym profilu (zgłoszenie użytkownika 2026-12-16)
 
 Błąd: dolne menu (Dzień / Zakupy / Profil) było widoczne na liście domowników (`ProfileChooser` na `/`, `/zakupy`, `/profil` bez ciasteczka profilu) i na `/profil/nowy`, a każda zakładka prowadziła z powrotem do wyboru.
 
 - [x] 1. **Menu zależne od profilu:** `features/navigation/main-navigation.tsx` (server, `loadCurrentProfile()`, błąd odczytu → bez menu i `console.error`; odstęp pod paskiem zamiast `pb` na `body`), `TabBar` bez `TabBarLinks`. Changeset patch `@sano/web`.
 - [x] 2. **Poprawki z review:** menu nie w root layoucie, tylko w grupie tras `app/(app)/` (`/`, `/posilek`, `/profil`, `/przepisy`, `/zakupy` przeniesione `git mv`), bo `/offline` musi zostać w pełni statyczna (ADR 009: SW zapisuje jej HTML przy instalacji; z menu w root layoucie czytała ciasteczko i bazę). Bez fallbacku w `<Suspense>`, żeby menu nie migało na wyborze domownika. Strona przepisu bez profilu też jest bez menu (zapisane w changesecie). JSDoc: menu odświeża się tylko po `redirect()`/`refresh()` z akcji profilu. `apps/web/CLAUDE.md` zaktualizowany (grupa tras, ścieżka SSE).
       Weryfikacja (2026-12-16): `pnpm --filter @sano/web build`: `/offline` znowu ○ (Static, przed poprawką ◐), `x-nextjs-cache: HIT` na `next start`. Playwright (`scratchpad/nav/nav.mjs`, `extra.mjs`, 390 px, `next start` 7420): bez profilu brak menu na `/`, `/zakupy`, `/profil`, `/profil/nowy`, przepisie; po wyborze profilu menu bez przeładowania, `aria-current` na Dzień/Zakupy/Profil; po „Zmień profil” menu znika; `/offline` bez menu także z profilem; konsola bez błędów. SSE `/zakupy/zdarzenia` po przeniesieniu: 401 bez profilu. Uwaga: po przeniesieniu tras typecheck sypał się na starych `.next/dev/types` (usunięty `apps/web/.next/dev`). Lint, typecheck, format.
-- [ ] 3. `/opisy` (ścieżki `apps/web/src/app/…` w `docs/learning/` są teraz `app/(app)/…`; zachowanie menu).
+- [x] 3. `/opisy` (ścieżki `apps/web/src/app/…` w `docs/learning/` są teraz `app/(app)/…`; zachowanie menu).
+      Zrobione (2026-12-16): commit 0325319 (opis nawigacji, ścieżki `(app)`, pytanie 67 w `rozmowa.md`). Zostało tylko sprawdzenie opóźnienia menu na telefonie.
 - Do sprawdzenia na telefonie (ryzyko z review): menu dochodzi strumieniem po odczycie profilu, przy zimnym starcie PWA może się pojawić z opóźnieniem.
+
+# W toku: drobny dług techniczny: stała kcal w ostrzeżeniu, wspólny `next.config`, lżejszy obraz `migrate` (plan zaakceptowany 2026-12-15, rekomendacje w pytaniach 1–2)
+
+Źródło: „Dług techniczny” w tym pliku (review ostrzeżenia kcal S4 2026-12-03, `next.config.ts` przy trzeciej kopii, obraz `migrate` ~2 GB). Następne zadanie po tym: tryb offline tygodnia (osobny plan i ADR).
+
+## Cel
+
+1. Tekst ostrzeżenia kcal w adminie bierze współczynniki (4 / 9 kcal/g) z tej samej stałej domeny, z której liczy je reguła, więc tekst i obliczenie nie mogą się rozjechać.
+2. Wspólna część `next.config.ts` web i admin jest w jednym miejscu, a każda aplikacja dopisuje tylko swoje różnice.
+3. Obraz `migrate` (dziś 2,07 GB, cały workspace) zawiera tylko to, czego potrzebuje `prisma migrate deploy`.
+
+Bez zmian widocznych dla użytkownika.
+
+## Stan dziś (sprawdzone 2026-12-15)
+
+- `KCAL_PER_GRAM = { protein: 4, fat: 9, carbs: 4 }` jest prywatne w `packages/domain/src/catalog/kcal-consistency.ts`. Tekst „4 kcal/g białka i węglowodanów, 9 kcal/g tłuszczu” jest wpisany w `apps/admin/src/features/products/kcal-warning.tsx` (komponent kliencki, korzysta z `@sano/core/format`).
+- `apps/web/next.config.ts` (52 linie) i `apps/admin/next.config.ts` (48) są wspólne w ~80%: `loadEnvConfig` z roota, wersja z `package.json`, `allowedDevOrigins` (`scripts/dev-origins.ts`), `output: "standalone"`, `outputFileTracingRoot`, `cacheComponents`, `partialPrefetching`, `turbopack` z Tailwind. Web dodaje `APP_BUILD_ID` (ADR 009) i nagłówek `/sw.js`, admin limit `serverActions.bodySizeLimit` (ADR 008). Reguła z długu: wydzielić przy trzeciej kopii (dziś są dwie, pytanie 1).
+- `Dockerfile`: `migrate` to `workspace` (całe repo + `pnpm install` wszystkich pakietów: Next, sharp, AWS SDK, Playwright-zależności narzędzi) + `CMD pnpm --filter @sano/db migrate:deploy`. Do migracji potrzeba tylko: `prisma` CLI (devDependency `@sano/db`), `prisma.config.ts` (importuje `dotenv` i `prisma/config`), `prisma/schema.prisma`, `prisma/migrations/`, silnik schematu Prismy i `openssl`.
+
+## Propozycje
+
+- **P1. Stała kcal:** domena eksportuje `KCAL_PER_GRAM`; `@sano/core/format` dostaje `formatKcalPerGram()` → „4 kcal/g białka i węglowodanów, 9 kcal/g tłuszczu” (łączy makro o tej samej wartości), a `kcal-warning.tsx` wstawia wynik. Tekst na ekranie bez zmian.
+- **P2. Wspólny `next.config`:** `scripts/next-config-base.ts` (obok `dev-origins.ts`, ten sam sposób importu z rozszerzeniem `.ts`) z funkcją `baseNextConfig(appDir)`: env z roota, `APP_VERSION`, origins, standalone i tracing, Cache Components, Partial Prefetching, Turbopack z Tailwind. Aplikacje: `{ ...base, …różnice }` (web: `APP_BUILD_ID`, nagłówek `/sw.js`; admin: limit Server Actions). Komentarze z ADR przy różnicach zostają w aplikacjach.
+- **P3. Obraz `migrate`:** nowy etap `migrate-deps` z `pnpm --filter @sano/db deploy` (z devDependencies, bo `prisma` CLI jest dev) do `/deploy`, a etap `migrate` na czystym `base` kopiuje tylko `/deploy` (pakiet `@sano/db` z jego `node_modules`, `prisma.config.ts`, schemat, migracje). `CMD` bez zmian w działaniu: `prisma migrate deploy`. Cel: poniżej ~600 MB (zostaje silnik Prismy, `typescript`, `tsx`, `eslint` z devDependencies `@sano/db`; da się zejść niżej osobnym `package.json` tylko z `prisma` i `dotenv`, pytanie 2).
+
+## Plan
+
+- [x] 1. **Stała kcal (P1):** eksport `KCAL_PER_GRAM` z domeny, `formatKcalPerGram` w `presentation/format.ts`, użycie w `kcal-warning.tsx`. Weryfikacja: Playwright admin (formularz produktu z kcal niezgodnymi z makro: tekst ostrzeżenia identyczny jak przed zmianą, wariant `live` i na stronie produktu), lint, typecheck.
+      Zrobione (2026-12-15): `KCAL_PER_GRAM` eksportowane z `kcal-consistency.ts` i `index.ts` domeny, `formatKcalPerGram()` w `core/presentation/format.ts` (grupuje makro o tej samej wartości, liczba z „kcal/g” złączona twardą spacją), `kcal-warning.tsx` z formatera. Weryfikacja: `scratchpad/debt/kcal.mjs` (Playwright, formularz nowego produktu, 500 kcal przy makro 1/1/1): tekst w Dockerze (stara wersja, 7411) i na dev (7421) identyczny po ujednoliceniu spacji; lint, typecheck.
+- [x] 2. **Wspólny `next.config` (P2):** `scripts/next-config-base.ts`, oba `next.config.ts` na nim. Weryfikacja: `pnpm build` obu aplikacji, porównanie wyniku `next build` (lista tras, `APP_VERSION` i `APP_BUILD_ID` w kodzie web, nagłówek `Cache-Control: no-cache` dla `/sw.js` na `next start`, upload zdjęcia > 1 MB w adminie na `next start` przechodzi), `pnpm dev` obu aplikacji startuje (allowedDevOrigins, `.env` z roota), lint, typecheck.
+      Zrobione (2026-12-15): `scripts/next-config-base.ts` (`baseNextConfig(appDir, loadEnvConfig)`: env z roota, `APP_VERSION`, `allowedDevOrigins`, standalone i tracing, Cache Components, Partial Prefetching, Turbopack z Tailwind). Bez importów z `next`/`@next/env`, bo pnpm nie wynosi ich do roota i nie rozwiązałyby się z `scripts/`: `loadEnvConfig` przekazuje aplikacja, a typ `NextConfig` sprawdza aplikacja przy rozpakowaniu bazy. Web: `...base`, `env` z `APP_BUILD_ID`, nagłówek `/sw.js`; admin: `...base`, limit `serverActions.bodySizeLimit`. Weryfikacja: `pnpm build` obu aplikacji (standalone `server.js` jest, w bundlu web `sw.js?v=0.4.0-<build>`), `next start` web (7420): `/sw.js` z `Cache-Control: no-cache`; `next start` admin (7422): upload zdjęcia 2,7 MB (`scratchpad/debt/upload.mjs`) przechodzi, zdjęcie testowe usunięte; admin dev (7421) przeładował się po zmianie configu i odpowiada 200; web dev (7423) uruchomiony bez wczytanego `.env` renderuje profile z bazy (env z roota działa); lint, typecheck. Serwery zatrzymane.
+- [x] 3. **Obraz `migrate` (P3):** etapy w `Dockerfile`. Weryfikacja: `docker compose build migrate`, rozmiar obrazu przed/po, `docker compose run --rm migrate` na bazie dev („No pending migrations”), test na pustej bazie (osobny kontener Postgresa w scratchpadzie: wszystkie migracje przechodzą), `pnpm docker:up` całości.
+      Zrobione (2026-12-16): etap `db-deploy` (`FROM workspace`, `pnpm --filter @sano/db deploy /repo/out/db` ze skryptami i atrapą `DATABASE_URL`: postinstall `@prisma/engines` pobiera silnik schematu, postinstall pakietu generuje klienta; katalog dwa poziomy pod `/repo`, bo `tsconfig.json` ma `extends: ../../tsconfig.base.json`, a `prisma generate` go czyta, z `/deploy` błąd „File '../../tsconfig.base.json' not found”). Etap `migrate` na czystym `node:24-bookworm-slim` + `openssl`, bez pnpm (74 MB), `CMD node_modules/.bin/prisma migrate deploy`. `pnpm deploy` działa w pnpm 12 bez `inject-workspace-packages` (lokalnie wolno przez metadane z rejestru, w Dockerze 9 s ze store'u). Rozmiar: 2,07 GB → 836 MB (wariant na `base` z pnpm: 1,01 GB). Więcej się nie da bez zmian w `package.json`: sam obraz Node 333 MB, CLI Prismy z zależnościami (client, studio-core, effect, pglite, engines) ok. 250 MB; typescript/eslint/esbuild z devDependencies to ok. 50–80 MB (wycięcie wymagałoby `prisma` i `dotenv` w `dependencies`). Weryfikacja: `docker compose run --rm migrate` na bazie dev → „No pending migrations to apply” (11 migracji); pusta baza w tymczasowym `postgres:18-alpine` (sieć `sano-migtest`, usunięte po teście) → „All migrations have been successfully applied”, 11 wpisów w `_prisma_migrations`; `pnpm docker:up` → `migrate` i `garage-init` Exited 0, web i admin 200 (obrazy przebudowane z niezacommitowanymi krokami 1–2).
+- [x] 4. **Dokumentacja:** odhaczenie trzech pozycji w „Dług techniczny”, komentarze w `Dockerfile`, ADR 002 (etap `migrate`), `scripts/` w `docs/conventions.md` albo `CLAUDE.md`, jeśli opisują `next.config`. Bez changesetu (bez zmian dla użytkownika; `pnpm changeset add --empty`, jeśli `release:status` się upomni). Potem `/review`, poprawki, commit (na prośbę), `/opisy`.
+      Zrobione (2026-12-17): w „Dług techniczny” odhaczone trzy pozycje (kcal, `next.config`, obraz `migrate`); ADR 002 (obraz `migrate` z `pnpm deploy` na czystym Node, „Do ustalenia” zamknięte z rozmiarem i powodem, by nie schodzić niżej); ADR 006 (`APP_VERSION` przez `scripts/next-config-base.ts`); `docs/conventions.md` → „Struktura plików” (co jest w bazie `next.config`, dlaczego `loadEnvConfig` z parametru); komentarze w `Dockerfile` przy etapach `db-deploy` i `migrate`. Bez changesetu: `release:status` pokazuje tylko wcześniejszy `humble-crabs-punch.md` (web patch, poprawka menu z innej sesji). `pnpm format:check` czysty. Dalej: `/review`, poprawki, commit (na prośbę), `/opisy`.
+      Review (2026-12-17, subagent `reviewer`): bez błędów, 7 ryzyk, 7 uwag stylu. Poprawione według rekomendacji: R1 podpowiedź progu w `settings-form.tsx` z `formatKcalPerGram()`, `MAX_KCAL_PER_100G = KCAL_PER_GRAM.fat * 100`; R2 `migrate` jako użytkownik `node` (`COPY --chown`, `USER node`); R3 komentarz, że `/.env` celowo nie istnieje; R4 `"sideEffects": false` w `@sano/domain` (zysk ok. 0,3 KB w web i adminie; komunikaty domeny w kliencie admina były już wcześniej przez `recipe-image.ts` w `@sano/core/format`); R5 JSDoc bazy `next.config` o płytkim łączeniu; S1 komentarz etapu `workspace`; S2 wspólny etap `node-openssl` dla `base` i `migrate`; S3 kolejność eksportów; S4 komentarz stałej; S5 założenia w JSDoc `formatKcalPerGram`; S7 jedna liczba w ADR 002. Zostają: R6 (lint `scripts/`), R7 (cache warstwy deploy), S6 (`docs/learning` → `/opisy`). Weryfikacja: lint, typecheck, format; `pnpm build` przed i po `sideEffects`; `next start` admina: podpowiedź w `/ustawienia` „(4 kcal/g białka i węglowodanów, 9 kcal/g tłuszczu)”; obraz `migrate` 836 MB, `uid=1000(node)`, baza dev „No pending migrations”, pusta baza „All migrations have been successfully applied”; `pnpm docker:up`: web i admin 200, tekst w ustawieniach w kontenerze ten sam.
+
+## Pliki
+
+- `packages/domain/src/catalog/kcal-consistency.ts`, `packages/domain/src/index.ts`, `packages/core/src/presentation/format.ts`, `apps/admin/src/features/products/kcal-warning.tsx`
+- `scripts/next-config-base.ts` (nowy), `apps/web/next.config.ts`, `apps/admin/next.config.ts`
+- `Dockerfile` (ewentualnie `.dockerignore`)
+- `tasks/todo.md`, `docs/decisions/002-docker-deployment.md`, ewentualnie `docs/conventions.md`
+
+## Ryzyka
+
+- **`next.config` poza katalogiem aplikacji:** Next 16 ładuje `next.config.ts` natywnie przez Node (bez bundlera), import `scripts/*.ts` działa już dla `dev-origins.ts`, więc ten sam wzorzec. Trzeba sprawdzić, że `import.meta.dirname` w bazie wskazuje właściwy katalog aplikacji (przekazywany parametrem, nie liczony w `scripts/`).
+- **`pnpm deploy` w pnpm 12:** dla pakietów workspace może wymagać `inject-workspace-packages=true` albo `--legacy`; `postinstall` (`prisma generate`) przy deployu potrzebuje atrapy `DATABASE_URL` jak dziś. `@sano/domain` (devDependency `@sano/db` od S8) trafi do deployu jako kopia: niegroźne, ale do sprawdzenia rozmiaru.
+- **Silnik Prismy:** `migrate deploy` potrzebuje silnika schematu dla platformy obrazu (debian bookworm, openssl 3); deploy instaluje go tak samo jak dziś install.
+- **Stała kcal w kliencie:** `@sano/core/format` trafia do bundla przeglądarki, więc importuje z domeny tylko stałą (domena jest czysta, bez serwerowych zależności).
+
+## Weryfikacja
+
+- Playwright admin (ostrzeżenie kcal), `pnpm build`, `next start` obu aplikacji, `docker compose build`/`run` dla `migrate`, migracje na pustej bazie.
+- `pnpm lint`, `pnpm typecheck`, `pnpm format:check`.
+
+## Pytania
+
+1. **`next.config`:** (a) **wydzielić teraz** (rekomendacja: wybrałeś to z listy długu, a dwie kopie już się rozjeżdżają w komentarzach); (b) zostawić do trzeciej kopii, jak mówi wpis w długu.
+2. **Obraz `migrate`:** (a) **`pnpm deploy` pakietu `@sano/db`** (rekomendacja: bez nowego pliku zależności, rozmiar ok. kilkuset MB); (b) osobny minimalny `package.json` tylko z `prisma` i `dotenv` w etapie Dockera (mniejszy obraz, ale druga lista wersji do pilnowania przy aktualizacji Prismy).
 
 # Zakończone: admin, linki z formularzy bez gubienia pól + S7, S8 z review odwołań (2026-12-15, commit 04637d1 i opisy po nim; S7 zamknięte bez zmian)
 
@@ -1688,10 +1749,10 @@ Weryfikacja: lint i typecheck czyste, `next build` bez dostępu do bazy, `docker
 ## Dług techniczny
 
 - [x] (2026-12-15, nowa karta + odświeżenie listy po powrocie, plan „linki z formularzy”) Admin: linki wyprowadzające z formularzy gubią niezapisane pola: `/miary` w `product-form.tsx`, `/grupy` w `recipe-form.tsx`, `/produkty` w `ingredients-editor.tsx`. Do wyboru: nowa karta (`target="_blank" rel="noopener"`) albo sam tekst (review ostrzeżenia kcal, R1, 2026-12-03).
-- [ ] Po MVP: tekst „4 kcal/g białka i węglowodanów, 9 kcal/g tłuszczu” w `kcal-warning.tsx` powtarza `KCAL_PER_GRAM` z domeny; wyeksportować stałą i składać tekst z niej (review S4, 2026-12-03).
-- [ ] Obraz `migrate` ~2 GB: odchudzić (np. `pnpm deploy` tylko `@sano/db`)
+- [x] Po MVP: tekst „4 kcal/g białka i węglowodanów, 9 kcal/g tłuszczu” w `kcal-warning.tsx` powtarza `KCAL_PER_GRAM` z domeny; wyeksportować stałą i składać tekst z niej (review S4, 2026-12-03). Zrobione 2026-12-15: `formatKcalPerGram()` w `@sano/core/format`.
+- [x] Obraz `migrate` ~2 GB: odchudzić (np. `pnpm deploy` tylko `@sano/db`). Zrobione 2026-12-16: 836 MB (ADR 002)
 - [x] Sprawdzić migracje na pustej bazie: `prisma migrate reset` 2026-11-30, wszystkie 4 migracje i seed przechodzą
-- [ ] `next.config.ts` zduplikowany w web i admin: wydzielić przy trzeciej kopii (`globals.css` już wspólny przez `@sano/ui`)
+- [x] `next.config.ts` zduplikowany w web i admin: wydzielić przy trzeciej kopii (`globals.css` już wspólny przez `@sano/ui`). Zrobione 2026-12-15 wcześniej, przy dwóch kopiach: `scripts/next-config-base.ts`
 - [ ] Zdjęcia: sprzątanie osieroconych plików w buckecie (po nieudanym usunięciu i po `pnpm db:seed`, który czyści bazę, ale nie bucket): skrypt, który listuje bucket i usuwa nazwy bazowe, na które nie wskazuje żaden przepis (review zdjęć R9, 2026-12-09).
 - [ ] Zdjęcia, na później (uwaga użytkownika 2026-12-09): przemyśleć optymalizację przechowywania zdjęć na własnym serwerze (np. miejsce na dysku, mniej wersji, jakość WebP, AVIF). Zostajemy przy Garage.
 - [ ] Zdjęcia, opcjonalnie: wycięcie `sharp` z obrazu web (`outputFileTracingExcludes`), web go nie ładuje, a pliki zajmują miejsce (krok 9 zdjęć).

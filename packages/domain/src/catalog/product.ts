@@ -1,4 +1,5 @@
 import { invariant } from "../shared/domain-error";
+import { KCAL_PER_GRAM } from "./kcal-consistency";
 import type { Grams } from "../shared/grams";
 import type { HouseholdMeasureId, MeasureUnitId, ProductId } from "../shared/ids";
 import type { Nutrition, NutritionValues } from "../shared/nutrition";
@@ -22,8 +23,8 @@ export const PRODUCT_STATUSES = ["DRAFT", "PUBLISHED", "ARCHIVED"] as const;
 export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
 
 export const PRODUCT_NAME_MAX_LENGTH = 100;
-/** Najwięcej kcal w 100 g: czysty tłuszcz (9 kcal/g). */
-export const MAX_KCAL_PER_100G = 900;
+/** Najwięcej kcal w 100 g: czysty tłuszcz (900). */
+export const MAX_KCAL_PER_100G = KCAL_PER_GRAM.fat * 100;
 
 /** Pola, które admin ustawia w formularzu (bez id i statusu). */
 export interface ProductDetails {

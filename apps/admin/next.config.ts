@@ -1,47 +1,15 @@
 import { loadEnvConfig } from "@next/env";
 import type { NextConfig } from "next";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 // Rozszerzenie `.ts`: Node 24 ładuje `next.config.ts` natywnie (bez bundlera).
-import { devOrigins } from "../../scripts/dev-origins.ts";
-
-// Monorepo: wspólny `.env` leży w roocie repo, a Next.js sam czyta tylko katalog aplikacji.
-// W Dockerze zmienne przychodzą ze środowiska kontenera, a brak pliku nie jest błędem.
-// forceReload: Next wczytał już env z katalogu aplikacji, a bez tej flagi zwróciłby to z cache.
-loadEnvConfig(
-  path.resolve(import.meta.dirname, "../.."),
-  process.env.NODE_ENV !== "production",
-  undefined,
-  true,
-);
-
-// Wersja aplikacji (ADR 006): z własnego package.json, podbijana przez `pnpm release:version`.
-// `env` wpisuje ją do kodu w czasie buildu, więc w runtime nie czytamy pliku.
-const { version } = JSON.parse(
-  readFileSync(path.resolve(import.meta.dirname, "package.json"), "utf8"),
-) as { version: string };
+import { baseNextConfig } from "../../scripts/next-config-base.ts";
 
 const nextConfig: NextConfig = {
-  env: { APP_VERSION: version },
-  // Dev z 127.0.0.1, LAN/VPN i Tailscale (scripts/dev-origins.ts).
-  allowedDevOrigins: devOrigins(),
-  // Docker: samodzielny serwer; tracing od roota monorepo, żeby objąć packages/*.
-  output: "standalone",
-  outputFileTracingRoot: path.resolve(import.meta.dirname, "../.."),
+  // Wspólne z web: env z roota, wersja, standalone, Cache Components, Turbopack.
+  ...baseNextConfig(import.meta.dirname, loadEnvConfig),
   // Zdjęcie potrawy (do 10 MB, RECIPE_IMAGE_MAX_BYTES) idzie Server Action. Limit obejmuje
   // wszystkie akcje panelu; admin jest tylko w VPN (ADR 008).
   experimental: {
     serverActions: { bodySizeLimit: "11mb" },
-  },
-  cacheComponents: true,
-  partialPrefetching: true,
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
   },
 };
 

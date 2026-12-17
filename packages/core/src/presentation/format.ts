@@ -1,3 +1,5 @@
+import { KCAL_PER_GRAM } from "@sano/domain";
+
 /**
  * Formatowanie liczb do wyświetlania, wspólne dla web i admin.
  * To jedyne miejsce, w którym zaokrąglamy wartości (docs/architecture.md#przeliczanie-porcji).
@@ -223,4 +225,24 @@ export function formatShoppingDays(dates: readonly string[]): string {
   if (!consecutive) return dates.map(formatDayShort).join(", ");
   const days = formatCount(dates.length, { one: "dzień", few: "dni", many: "dni" });
   return `${formatDayShort(dates[0]!)} – ${formatDayShort(dates.at(-1)!)}, ${days}`;
+}
+
+/** Nazwy makroskładników w dopełniaczu, w kolejności tekstu. */
+const MACRO_GENITIVE = { protein: "białka", carbs: "węglowodanów", fat: "tłuszczu" } as const;
+
+/**
+ * Współczynniki z reguły kcal produktu (`KCAL_PER_GRAM` z domeny) jako tekst ostrzeżenia:
+ * „4 kcal/g białka i węglowodanów, 9 kcal/g tłuszczu”. Makro z tą samą wartością w jednej grupie.
+ * Zakłada współczynniki całkowite (Atwater: 4/9/4) i najwyżej dwa makro w grupie; inne wartości
+ * wymagałyby ułamków w tekście i łączenia „a, b i c”.
+ */
+export function formatKcalPerGram(): string {
+  const groups = new Map<number, string[]>();
+  for (const macro of Object.keys(MACRO_GENITIVE) as (keyof typeof MACRO_GENITIVE)[]) {
+    const factor = KCAL_PER_GRAM[macro];
+    groups.set(factor, [...(groups.get(factor) ?? []), MACRO_GENITIVE[macro]]);
+  }
+  return [...groups]
+    .map(([factor, names]) => `${plInteger.format(factor)}${NBSP}kcal/g ${names.join(" i ")}`)
+    .join(", ");
 }

@@ -1,8 +1,8 @@
 import { invariant } from "../shared/domain-error";
 import type { NutritionValues } from "../shared/nutrition";
 
-/** Współczynniki Atwatera: kcal na gram makroskładnika. */
-const KCAL_PER_GRAM = { protein: 4, fat: 9, carbs: 4 } as const;
+/** Współczynniki Atwatera: kcal na gram makroskładnika (też w tekstach admina, przez `formatKcalPerGram` w `@sano/core/format`). */
+export const KCAL_PER_GRAM = { protein: 4, fat: 9, carbs: 4 } as const;
 
 /**
  * Poniżej tej różnicy nie ostrzegamy, nawet gdy procentowo jest duża: przy warzywach (np. 17 vs 13 kcal)

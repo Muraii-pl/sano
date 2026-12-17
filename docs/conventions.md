@@ -19,6 +19,7 @@ Wpisuj tylko to, co faktycznie obowiązuje.
 - `apps/*/src/app/`: tylko trasy (page, layout, not-found). Komponenty i ładowanie danych w `apps/*/src/features/<obszar>/`.
 - `packages/core/src/application/<kontekst>/`: use case'y; `infrastructure/prisma/`: repozytoria i mappery.
 - `packages/domain/src/<kontekst>/`: encje, value objects, serwisy, porty.
+- `apps/*/next.config.ts`: tylko różnice aplikacji. Część wspólna (`.env` z roota, `APP_VERSION`, standalone, Cache Components, Turbopack z Tailwind) jest w `scripts/next-config-base.ts`. Ten plik nie importuje `next` ani `@next/env`, bo pnpm nie udostępnia ich w roocie, więc `loadEnvConfig` przekazuje aplikacja.
 - Server Actions: `apps/*/src/features/<obszar>/actions.ts`. Wspólne elementy formularzy: stan `FormState`, pola i hooki w `@sano/ui` (`@sano/ui/form-hooks`), mapowanie błędów use case'a na stan (`toFormError`) w `apps/*/src/features/forms/action-result.ts`.
 
 ## UI

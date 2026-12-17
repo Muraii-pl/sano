@@ -21,6 +21,7 @@ export { MeasureUnit, MEASURE_NAME_MAX_LENGTH } from "./catalog/measure-unit";
 export type { MeasureUnitRepository } from "./catalog/measure-unit-repository";
 export {
   checkKcalConsistency,
+  KCAL_PER_GRAM,
   MIN_KCAL_DIFFERENCE,
   type KcalConsistency,
 } from "./catalog/kcal-consistency";
