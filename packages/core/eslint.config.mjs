@@ -65,7 +65,7 @@ export default defineConfig([
   },
   // Formatery i podgląd trafiają do komponentów klienckich: nic serwerowego.
   {
-    files: ["src/presentation/**/*.ts", "src/format.ts", "src/preview.ts"],
+    files: ["src/presentation/**/*.ts", "src/format.ts", "src/preview.ts", "src/offline.ts"],
     rules: {
       "no-restricted-imports": [
         "error",

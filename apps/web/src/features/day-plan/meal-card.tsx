@@ -1,18 +1,14 @@
 import type { MealDto } from "@sano/core";
 import { formatKcal, formatMealTime, recipeImageSources } from "@sano/core/format";
-import { CheckIcon, RecipePhoto, SkipIcon, SwapIcon, buttonStyles } from "@sano/ui";
-import Link from "next/link";
+import { CheckIcon, RecipePhoto, SkipIcon } from "@sano/ui";
+import type { ReactNode } from "react";
+import { AppLink } from "@/features/navigation/app-link";
 import { MacroFacts } from "@/features/nutrition/nutrition-facts";
-import { MealStateButtons } from "./meal-state-buttons";
-import type { PlanContext } from "./plan-context";
 
 interface MealCardProps {
-  plan: PlanContext;
   meal: MealDto;
-  /** Czy posiłki tego dnia można oznaczyć jako zjedzone (dziś i wstecz). */
-  canMarkEaten: boolean;
-  /** Id podpowiedzi przy zablokowanym Zjedzony (jedna na dzień). */
-  eatenHintId: string;
+  /** Linia akcji pod posiłkiem (Zmień / Pomiń / Zjedzony): online z akcjami serwera, offline z kolejką. */
+  actions: ReactNode;
 }
 
 /**
@@ -23,11 +19,10 @@ interface MealCardProps {
  * - pusty posiłek: pole „Wybierz przepis” z nazwą grupy (bez losowania, ADR 005);
  * - akcje w jednej linii: Zmień / Pomiń / Zjedzony.
  * Zjedzony i pominięty są zwinięte: makro pod „Makroskładniki” (natywne `<details>`, bez stanu
- * w kliencie). Wybór przepisu: `/posilek/N`.
+ * w kliencie). Widok wspólny dla online i offline (ADR 011): bez akcji serwera i bez `next/link`.
  */
-export function MealCard({ plan, meal, canMarkEaten, eatenHintId }: MealCardProps) {
+export function MealCard({ meal, actions }: MealCardProps) {
   const headingId = `meal-${meal.position}`;
-  const chooseHref = `/posilek/${meal.position}`;
   const skipped = meal.state === "SKIPPED";
   const collapsed = meal.state !== "PLANNED";
   const recipe = meal.recipe;
@@ -49,21 +44,21 @@ export function MealCard({ plan, meal, canMarkEaten, eatenHintId }: MealCardProp
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-3">
             {/* Miniatura dla myszy i dotyku; czytnik i klawiatura mają link z nazwą obok. */}
-            <Link href={`/przepisy/${recipe.id}?porcje=1`} tabIndex={-1} aria-hidden="true">
+            <AppLink href={`/przepisy/${recipe.id}?porcje=1`} tabIndex={-1} aria-hidden="true">
               <RecipePhoto
                 source={recipe.imageUrl ? recipeImageSources(recipe.imageUrl, "thumb") : undefined}
                 size="thumb"
                 className={skipped ? "grayscale" : ""}
               />
-            </Link>
-            <Link
+            </AppLink>
+            <AppLink
               href={`/przepisy/${recipe.id}?porcje=1`}
               className={`min-w-0 flex-1 font-bold underline-offset-4 hover:underline ${
                 skipped ? "text-muted line-through" : "text-ink"
               }`}
             >
               {recipe.name}
-            </Link>
+            </AppLink>
             {meal.nutrition ? (
               <span
                 className={`font-display shrink-0 text-lg font-bold whitespace-nowrap ${
@@ -104,35 +99,7 @@ export function MealCard({ plan, meal, canMarkEaten, eatenHintId }: MealCardProp
         </details>
       ) : null}
 
-      <MealStateButtons
-        plan={plan}
-        position={meal.position}
-        mealName={meal.name}
-        state={meal.state}
-        hasRecipe={recipe !== undefined}
-        canMarkEaten={canMarkEaten}
-        eatenHintId={eatenHintId}
-        leading={
-          recipe ? (
-            <Link
-              href={chooseHref}
-              aria-label={`${meal.name}: zmień przepis`}
-              className={buttonStyles({ variant: "secondary", size: "fill" })}
-            >
-              <SwapIcon />
-              Zmień
-            </Link>
-          ) : (
-            <Link
-              href={chooseHref}
-              aria-label={`${meal.name}: wybierz przepis`}
-              className={buttonStyles({ size: "fill" })}
-            >
-              Wybierz przepis
-            </Link>
-          )
-        }
-      />
+      {actions}
     </article>
   );
 }

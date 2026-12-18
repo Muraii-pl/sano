@@ -7,7 +7,7 @@ import { ProfileChooser } from "@/features/profile/profile-chooser";
 import { LiveRefresh } from "@/features/shopping-list/live-refresh";
 import { TabOriginProvider } from "@/features/shopping-list/tab-origin";
 import { DaysForm } from "@/features/shopping-list/shopping-forms";
-import { ShoppingListView } from "@/features/shopping-list/shopping-list-view";
+import { OnlineShoppingList } from "@/features/shopping-list/online-shopping-list";
 
 /**
  * Lista zakupów z planu (decyzje 2026-12-14): własna lista profilu i listy udostępnione mu przez
@@ -48,7 +48,7 @@ async function Shopping() {
           {data.own ? (
             // Klucz z id listy: po „Nowa lista” formularze i rozwinięte sekcje wracają do stanu
             // początkowego zamiast zostawać ze starym wyborem.
-            <ShoppingListView
+            <OnlineShoppingList
               key={data.own.id}
               list={data.own}
               days={data.days}
@@ -67,7 +67,7 @@ async function Shopping() {
             </section>
           )}
           {data.shared.map((list) => (
-            <ShoppingListView
+            <OnlineShoppingList
               key={list.id}
               list={list}
               days={data.days}

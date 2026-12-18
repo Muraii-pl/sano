@@ -1,6 +1,7 @@
 import type { Repositories } from "../repositories";
 import type { ShoppingListEvents } from "../shopping-list-events";
 import type { Clock } from "./clock";
+import { GetOfflineSnapshot, SyncOfflineChanges } from "./offline";
 import { CreateProfile, GetProfile, ListProfiles, UpdateProfile } from "./profiles";
 import { ChangeMealState, ChooseMealRecipe, GetDayPlan, GetWeek, ResolveDay } from "./day-plan";
 import {
@@ -78,5 +79,32 @@ export function createShopping(
     share: new ShareShoppingList(deps),
     delete: new DeleteShoppingList(deps),
     watch: new WatchShoppingLists(deps),
+  };
+}
+
+/**
+ * Kontekst planowania: tryb offline tygodnia (ADR 011). Składa use case'y planu dnia i listy
+ * zakupów, więc dostaje gotowe moduły zamiast tworzyć je drugi raz.
+ */
+export function createOffline(
+  { recipes, products, recipeGroups }: Pick<Repositories, "recipes" | "products" | "recipeGroups">,
+  clock: Clock,
+  day: ReturnType<typeof createDayPlanning>,
+  shopping: ReturnType<typeof createShopping>,
+) {
+  return {
+    snapshot: new GetOfflineSnapshot({
+      clock,
+      week: day.week,
+      day: day.get,
+      shopping: shopping.get,
+      recipes,
+      products,
+      recipeGroups,
+    }),
+    sync: new SyncOfflineChanges({
+      changeMealState: day.changeState,
+      setShoppingChecked: shopping.setChecked,
+    }),
   };
 }

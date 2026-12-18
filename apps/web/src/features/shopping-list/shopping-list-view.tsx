@@ -1,34 +1,28 @@
-import {
-  SHOPPING_LIST_MAX_SERVINGS,
-  type ProfileSummaryDto,
-  type ShoppingDaysChoiceDto,
-  type ShoppingItemDto,
-  type ShoppingListDto,
-} from "@sano/core";
+import type { ShoppingItemDto, ShoppingListDto, ShoppingRecipeDto } from "@sano/core";
 import { formatCount, formatGrams, formatShoppingDays } from "@sano/core/format";
 import type { ReactNode } from "react";
-import { clearShoppingCheckedAction, deleteShoppingListAction } from "./actions";
-import {
-  DaysForm,
-  ItemToggle,
-  ListActionButton,
-  ServingsControl,
-  ShareForm,
-} from "./shopping-forms";
 
 /**
- * Jedna lista zakupów: dni, przepisy z porcjami, produkty do odhaczenia. Właściciel ma też
- * zmianę dni, udostępnianie, „Nowa lista” i usunięcie (osoba z udostępnieniem tylko odhacza
- * i zmienia porcje; reguły w domenie, tu tylko to, co pokazać).
+ * Jedna lista zakupów: dni, przepisy z porcjami, produkty do odhaczenia. Widok wspólny dla online
+ * i offline (ADR 011): przełączniki pozycji, porcje, „Wyczyść zaznaczenia” i narzędzia
+ * właściciela (zmiana dni, udostępnianie, „Nowa lista”, usunięcie) podaje opakowanie.
  */
 export function ShoppingListView({
   list,
-  days,
-  otherProfiles,
+  item: renderItem,
+  recipe: renderRecipe,
+  clearChecked,
+  ownerTools,
 }: {
   list: ShoppingListDto;
-  days: ShoppingDaysChoiceDto;
-  otherProfiles: readonly ProfileSummaryDto[];
+  /** Przełącznik pozycji (odhaczona / nie). */
+  item: (item: ShoppingItemDto) => ReactNode;
+  /** Przepis z porcjami do kupienia. */
+  recipe: (recipe: ShoppingRecipeDto) => ReactNode;
+  /** „Wyczyść zaznaczenia”, pokazane tylko przy odhaczonych pozycjach. */
+  clearChecked?: ReactNode;
+  /** Narzędzia właściciela pod listą (osoba z udostępnieniem ich nie widzi). */
+  ownerTools?: ReactNode;
 }) {
   const headingId = `list-${list.id}`;
   const owner = list.access === "OWNER";
@@ -79,21 +73,13 @@ export function ShoppingListView({
               <ul className="divide-line border-line divide-y border-y">
                 {list.items.map((item) => (
                   <li key={item.productId} className="py-1">
-                    <ItemToggle listId={list.id} item={item} />
+                    {renderItem(item)}
                     <Sources item={item} />
                   </li>
                 ))}
               </ul>
             )}
-            {checked > 0 ? (
-              <ListActionButton
-                action={clearShoppingCheckedAction}
-                listId={list.id}
-                variant="quiet"
-              >
-                Wyczyść zaznaczenia
-              </ListActionButton>
-            ) : null}
+            {checked > 0 ? clearChecked : null}
           </section>
 
           <section aria-labelledby={`${headingId}-recipes`} className="flex flex-col gap-2">
@@ -103,11 +89,7 @@ export function ShoppingListView({
             <ul className="divide-line border-line divide-y border-y">
               {list.recipes.map((recipe) => (
                 <li key={recipe.id} className="py-3">
-                  <ServingsControl
-                    listId={list.id}
-                    recipe={recipe}
-                    maxServings={SHOPPING_LIST_MAX_SERVINGS}
-                  />
+                  {renderRecipe(recipe)}
                 </li>
               ))}
             </ul>
@@ -115,40 +97,7 @@ export function ShoppingListView({
         </>
       )}
 
-      {owner ? (
-        <div className="flex flex-col gap-3">
-          <Disclosure summary="Zmień dni">
-            {/* Klucz ze stanu z serwera: formularz z wartością początkową wraca do niej po zmianie
-                listy (np. „Nowa lista”, zmiana przez drugą osobę), zamiast pokazywać stary wybór. */}
-            <DaysForm
-              key={`${list.id}:${list.dates.join()}`}
-              mode="change"
-              days={days}
-              listId={list.id}
-              currentDates={list.dates}
-            />
-          </Disclosure>
-          <Disclosure summary="Udostępnij">
-            <ShareForm
-              key={`${list.id}:${list.sharedWith.map((p) => p.id).join()}`}
-              listId={list.id}
-              profiles={otherProfiles}
-              sharedWith={list.sharedWith}
-            />
-          </Disclosure>
-          <Disclosure summary="Nowa lista">
-            <p className="text-sm">
-              Nowa lista zastąpi tę: znikną odhaczenia, ręczne porcje i udostępnienie.
-            </p>
-            <DaysForm mode="replace" days={days} />
-          </Disclosure>
-          <Disclosure summary="Usuń listę">
-            <ListActionButton action={deleteShoppingListAction} listId={list.id} variant="danger">
-              Usuń listę zakupów
-            </ListActionButton>
-          </Disclosure>
-        </div>
-      ) : null}
+      {owner ? ownerTools : null}
     </section>
   );
 }
@@ -174,7 +123,8 @@ function Sources({ item }: { item: ShoppingItemDto }) {
   );
 }
 
-function Disclosure({ summary, children }: { summary: string; children: ReactNode }) {
+/** Rozwijana sekcja narzędzi listy (natywne `<details>`, bez JS). */
+export function Disclosure({ summary, children }: { summary: string; children: ReactNode }) {
   return (
     <details className="border-line rounded-control border">
       <summary className="flex min-h-11 cursor-pointer items-center px-4 font-bold">

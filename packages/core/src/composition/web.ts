@@ -1,6 +1,7 @@
 import { zonedClock } from "../application/meal-planning/clock";
 import {
   createDayPlanning,
+  createOffline,
   createProfiles,
   createShopping,
 } from "../application/meal-planning/meal-planning-module";
@@ -18,7 +19,7 @@ const DEFAULT_TIME_ZONE = "Europe/Warsaw";
 
 /**
  * Fasada aplikacji użytkownika: odczyt opublikowanych przepisów i grup oraz planowanie posiłków
- * (profile, plan dnia, lista zakupów; zapis tylko w tym kontekście, ADR 005). Bez katalogu, zarządzania
+ * (profile, plan dnia, lista zakupów, tryb offline; zapis tylko w tym kontekście, ADR 005). Bez katalogu, zarządzania
  * przepisami i ustawień: nie ma ich w typie fasady i nie są ładowane. Importy fasady admina
  * blokuje ESLint w web.
  */
@@ -29,12 +30,16 @@ export function createWebCore(
   timeZone = DEFAULT_TIME_ZONE,
 ) {
   const clock = zonedClock(timeZone);
+  const day = createDayPlanning(repositories, clock, events);
+  const shopping = createShopping(repositories, clock, events);
   return {
     recipes: createPublishedRecipes(repositories, images),
     recipeGroups: createRecipeGroupsReading(repositories),
     profiles: createProfiles(repositories),
-    day: createDayPlanning(repositories, clock, events),
-    shopping: createShopping(repositories, clock, events),
+    day,
+    shopping,
+    /** Tryb offline tygodnia: migawka i synchronizacja kolejki (ADR 011). */
+    offline: createOffline(repositories, clock, day, shopping),
   };
 }
 

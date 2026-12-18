@@ -1,16 +1,19 @@
 /*
  * Service worker aplikacji web (PWA, ADR 009). Pisany ręcznie, bez biblioteki: robi niewiele.
- * - Strony (nawigacje) zawsze z sieci. Bez sieci: zapisana strona `/offline` („Brak połączenia”).
- *   Planu ani przepisów nie trzymamy w cache, więc nigdy nie pokazujemy nieaktualnych danych.
- *   Plan offline to osobne zadanie (tryb offline tygodnia).
+ * - Strony (nawigacje) zawsze z sieci. Bez sieci: zapisana strona `/offline` pod adresem, o który
+ *   prosił użytkownik. Jej widok offline (ADR 011) sam rysuje plan, przepis albo listę zakupów
+ *   z danych w IndexedDB. SW nie trzyma stron ani danych: migawkę i kolejkę zmian zapisuje
+ *   i wysyła strona (`/offline/dane`, `/offline/zmiany` nie przechodzą przez SW).
  *   „Bez sieci” to też: brak odpowiedzi w NETWORK_TIMEOUT_MS (uśpiony serwer, telefon czeka
  *   na timeout TCP) i 502/503/504 od `tailscale serve`, gdy kontener web nie działa.
  * - Przy instalacji zapisuje `/offline` z jej zasobami (`/_next/static/…` z HTML: JS, CSS, fonty
  *   z preloadu; fonty z `url(…)` w CSS) i ikony, żeby strona offline wyglądała jak aplikacja.
- *   Te pliki mają hash w nazwie, więc podajemy je z cache.
+ *   Te pliki mają hash w nazwie, więc podajemy je z cache. Widok offline nie ładuje kodu
+ *   dynamicznie (`import()`), więc wszystko, czego potrzebuje, jest w HTML strony.
  * - Wersja w adresie (`/sw.js?v=<wersja>-<build>`, rejestracja w `features/pwa`): każdy build
  *   = nowy SW i nowy cache, a stare cache usuwa `activate`. `skipWaiting` + `clients.claim`:
- *   nowy SW przejmuje strony od razu (nie ma danych offline, które mogłyby się rozjechać).
+ *   nowy SW przejmuje strony od razu. Dane offline są poza cache SW (IndexedDB, z wersją formatu
+ *   `OFFLINE_SCHEMA_VERSION`), więc nowy build ich nie kasuje, a kolejka zmian wysyła się dalej.
  * Wyłącznik awaryjny: podmienić ten plik na wersję, która w `activate` woła
  * `self.registration.unregister()` i usuwa cache.
  */

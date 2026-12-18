@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./format": "./src/format.ts",
     "./preview": "./src/preview.ts",
+    "./offline": "./src/offline.ts",
     "./web": "./src/web.ts",
     "./admin": "./src/admin.ts"
   },

@@ -227,6 +227,19 @@ export function formatShoppingDays(dates: readonly string[]): string {
   return `${formatDayShort(dates[0]!)} – ${formatDayShort(dates.at(-1)!)}, ${days}`;
 }
 
+// Bez `timeZone`: chwila w strefie urządzenia (widok offline, przeglądarka użytkownika).
+const plDateTimeShort = new Intl.DateTimeFormat("pl-PL", {
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** „17.12, 14:05” (z kiedy są dane trybu offline). `iso` to chwila, np. `fetchedAt` migawki. */
+export function formatDateTimeShort(iso: string): string {
+  return plDateTimeShort.format(new Date(iso));
+}
+
 /** Nazwy makroskładników w dopełniaczu, w kolejności tekstu. */
 const MACRO_GENITIVE = { protein: "białka", carbs: "węglowodanów", fat: "tłuszczu" } as const;
 

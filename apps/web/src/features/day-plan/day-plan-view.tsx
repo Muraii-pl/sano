@@ -1,19 +1,34 @@
-import type { DayPlanDto, ProfileDto } from "@sano/core";
+import type { DayPlanDto, MealDto } from "@sano/core";
 import { CartIcon, buttonStyles } from "@sano/ui";
-import Link from "next/link";
+import type { ReactNode } from "react";
+import { AppLink } from "@/features/navigation/app-link";
 import { DaySummary } from "./day-summary";
 import { MealCard } from "./meal-card";
-import { planContextOf } from "./plan-context";
+
+/** Id wspólnej podpowiedzi dla zablokowanych przycisków Zjedzony (bez spacji: `aria-describedby`). */
+const EATEN_HINT_ID = "eaten-hint";
+
+/** Co linia akcji posiłku dostaje od widoku dnia. */
+export interface MealActionsContext {
+  /** Czy posiłki tego dnia można oznaczyć jako zjedzone (dziś i wstecz). */
+  canMarkEaten: boolean;
+  /** Id podpowiedzi przy zablokowanym Zjedzony (jedna na dzień). */
+  eatenHintId: string;
+}
 
 /**
  * Plan wybranego dnia: podsumowanie kcal i posiłki w kolejności. Bez numerów na marginesie
  * (decyzja użytkownika 2026-12-02): posiłek rozpoznaje się po nazwie i porze.
+ * Widok wspólny dla online i offline (ADR 011): akcje posiłków podaje opakowanie (`mealActions`).
  */
-/** Id wspólnej podpowiedzi dla zablokowanych przycisków Zjedzony (bez spacji: `aria-describedby`). */
-const EATEN_HINT_ID = "eaten-hint";
-
-export function DayPlanView({ profile, day }: { profile: ProfileDto; day: DayPlanDto }) {
-  const plan = planContextOf(profile.id, day);
+export function DayPlanView({
+  day,
+  mealActions,
+}: {
+  day: DayPlanDto;
+  mealActions: (meal: MealDto, context: MealActionsContext) => ReactNode;
+}) {
+  const context = { canMarkEaten: day.canMarkEaten, eatenHintId: EATEN_HINT_ID };
   // Jedna podpowiedź na dzień zamiast przy każdym posiłku (czytnik i ekran dostają ją raz).
   const showEatenHint = !day.canMarkEaten && day.meals.some((m) => m.recipe);
   return (
@@ -33,19 +48,14 @@ export function DayPlanView({ profile, day }: { profile: ProfileDto; day: DayPla
       <ul aria-label="Posiłki" className="divide-line flex flex-col divide-y">
         {day.meals.map((meal) => (
           <li key={meal.position} className="py-5 first:pt-0 last:pb-0">
-            <MealCard
-              plan={plan}
-              meal={meal}
-              canMarkEaten={day.canMarkEaten}
-              eatenHintId={EATEN_HINT_ID}
-            />
+            <MealCard meal={meal} actions={mealActions(meal, context)} />
           </li>
         ))}
       </ul>
-      <Link href="/zakupy" className={buttonStyles({ variant: "secondary" })}>
+      <AppLink href="/zakupy" className={buttonStyles({ variant: "secondary" })}>
         <CartIcon />
         Lista zakupów
-      </Link>
+      </AppLink>
     </div>
   );
 }

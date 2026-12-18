@@ -7,15 +7,12 @@ import type {
   ShoppingRecipeDto,
 } from "@sano/core";
 import {
-  formatCount,
   formatDayOfMonth,
   formatDayShort,
-  formatIngredientAmount,
-  formatServings,
   formatShoppingDays,
   formatWeekdayShort,
 } from "@sano/core/format";
-import { CheckIcon, IDLE, buttonStyles, fieldError, type FormState } from "@sano/ui";
+import { IDLE, buttonStyles, fieldError, type FormState } from "@sano/ui";
 import { submitWithoutReset } from "@sano/ui/form-hooks";
 import { MultiSelect, Select } from "@sano/ui/select";
 import { useActionState, useId, useOptimistic, useState, type ReactNode } from "react";
@@ -26,6 +23,7 @@ import {
   setShoppingServingsAction,
   shareShoppingListAction,
 } from "./actions";
+import { ItemCheckButton, ServingsFields } from "./shopping-items";
 import { OriginField } from "./tab-origin";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
@@ -48,34 +46,13 @@ export function ItemToggle({ listId, item }: { listId: string; item: ShoppingIte
     setChecked(data.get("checked") === "true");
     return setShoppingCheckedAction(prev, data);
   }, IDLE);
-  const amount = formatIngredientAmount(item.grams, item.measure);
   return (
     <form action={formAction} onSubmit={submitWithoutReset(formAction)}>
       <input type="hidden" name="listId" value={listId} />
       <OriginField />
       <input type="hidden" name="productId" value={item.productId} />
       <input type="hidden" name="checked" value={String(!checked)} />
-      <button
-        type="submit"
-        aria-pressed={checked}
-        aria-busy={pending || undefined}
-        className="hover:bg-ink-soft rounded-control flex min-h-11 w-full items-start gap-3 px-1 py-2 text-left"
-      >
-        <span
-          aria-hidden="true"
-          className={`rounded-check mt-0.5 flex size-6 shrink-0 items-center justify-center border-2 ${
-            checked ? "border-ink bg-ink text-paper" : "border-ink bg-sheet"
-          }`}
-        >
-          {checked ? <CheckIcon /> : null}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
-          <span className={`font-bold ${checked ? "text-muted line-through" : ""}`}>
-            {item.name}
-          </span>
-          <span className={checked ? "text-muted line-through" : "text-graphite"}>{amount}</span>
-        </span>
-      </button>
+      <ItemCheckButton item={item} checked={checked} busy={pending} />
       <FormError state={state} />
     </form>
   );
@@ -92,27 +69,9 @@ export function ServingsControl({
 }: {
   listId: string;
   recipe: ShoppingRecipeDto;
-  /** `SHOPPING_LIST_MAX_SERVINGS` z serwera (`@sano/core` nie trafia do klienta). */
   maxServings: number;
 }) {
   const [state, formAction, pending] = useActionState(setShoppingServingsAction, IDLE);
-  const step = (target: number, label: string, sign: string) => (
-    <button
-      type="submit"
-      name="servings"
-      value={target}
-      disabled={pending || target < 0 || target > maxServings}
-      aria-label={`${recipe.name}: ${label} (${formatServings(target)})`}
-      className={buttonStyles({ variant: "secondary", size: "icon" })}
-    >
-      <span aria-hidden="true">{sign}</span>
-    </button>
-  );
-  const meals = formatCount(recipe.plannedMeals, {
-    one: "posiłek",
-    few: "posiłki",
-    many: "posiłków",
-  });
   return (
     <form
       action={formAction}
@@ -122,34 +81,7 @@ export function ServingsControl({
       <input type="hidden" name="listId" value={listId} />
       <OriginField />
       <input type="hidden" name="recipeId" value={recipe.id} />
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-bold">{recipe.name}</p>
-          <p className="text-muted text-sm">
-            {recipe.overridden ? `Z planu: ${meals}` : `${meals} w planie`}
-            {recipe.servings === 0 ? ". Nie kupuję" : ""}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {step(recipe.servings - 1, "mniej porcji", "−")}
-          <output className="font-display min-w-8 text-center text-xl font-bold">
-            <span aria-hidden="true">{recipe.servings}</span>
-            <span className="sr-only">{formatServings(recipe.servings)}</span>
-          </output>
-          {step(recipe.servings + 1, "więcej porcji", "+")}
-        </div>
-      </div>
-      {recipe.overridden ? (
-        <button
-          type="submit"
-          name="reset"
-          value="true"
-          disabled={pending}
-          className={buttonStyles({ variant: "quiet", className: "self-start" })}
-        >
-          Przywróć porcje z planu ({recipe.plannedMeals})
-        </button>
-      ) : null}
+      <ServingsFields recipe={recipe} maxServings={maxServings} disabled={pending} />
       <FormError state={state} />
     </form>
   );

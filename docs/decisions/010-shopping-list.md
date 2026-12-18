@@ -28,6 +28,8 @@ Użytkownik planuje posiłki na tydzień i chce z planu zrobić zakupy: jedną l
 - Service worker nie przechwytuje `/zakupy/zdarzenia` (przechwytuje tylko nawigacje i pliki statyczne, ADR 009).
 - Testy w Playwright nie mogą czekać na `networkidle`, bo strona listy ma stale otwarte połączenie.
 
+- Tryb offline (ADR 011): bez sieci lista jest widoczna z migawki na urządzeniu i można ją odhaczać (kolejka, potem `shopping.setChecked`). Porcje, dni, udostępnianie i usuwanie listy tylko online, bo pozycje liczy serwer z planu.
+
 ## Rozważane alternatywy
 
 - **Lista jako zapisana kopia pozycji (snapshot przy tworzeniu):** odrzucona. Rozjeżdżałaby się z planem, a każdą zmianę planu trzeba by przenosić ręcznie.

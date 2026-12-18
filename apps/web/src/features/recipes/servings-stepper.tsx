@@ -1,7 +1,7 @@
-import { MAX_SERVINGS } from "@sano/core";
 import { formatServings } from "@sano/core/format";
+import { MAX_SERVINGS } from "@sano/core/offline";
 import { buttonStyles } from "@sano/ui";
-import Link from "next/link";
+import { AppLink } from "@/features/navigation/app-link";
 
 interface ServingsStepperProps {
   recipeId: string;
@@ -11,8 +11,9 @@ interface ServingsStepperProps {
 
 /**
  * Licznik porcji „− N +” z zalecaną liczbą porcji (bazową z przepisu), gdy jest
- * większa niż 1. Zwykłe linki do `?porcje=N`: przeliczenie robi serwer (domena),
- * działa bez JS. `replace` nie zaśmieca historii, `scroll={false}` nie przewija na górę.
+ * większa niż 1. Zwykłe linki do `?porcje=N`: online przeliczenie robi serwer (domena),
+ * działa bez JS; offline ta sama domena w przeglądarce (ADR 011). `replace` nie zaśmieca
+ * historii, `scroll={false}` nie przewija na górę.
  */
 export function ServingsStepper({ recipeId, servings, baseServings }: ServingsStepperProps) {
   return (
@@ -63,7 +64,7 @@ function StepLink({
     );
   }
   return (
-    <Link
+    <AppLink
       href={`/przepisy/${recipeId}?porcje=${target}`}
       replace
       scroll={false}
@@ -71,6 +72,6 @@ function StepLink({
       className={className}
     >
       {sigil}
-    </Link>
+    </AppLink>
   );
 }

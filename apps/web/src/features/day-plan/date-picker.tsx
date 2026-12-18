@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef } from "react";
-import { selectDayAction } from "./actions";
+import type { SelectDay } from "./week-bar";
 
 interface DatePickerProps {
+  action: SelectDay;
   selected: string;
   /** Zakres dat planu z core (`MIN_PLAN_DATE`, `MAX_PLAN_DATE`). */
   min: string;
@@ -15,10 +16,10 @@ interface DatePickerProps {
  * dzień od razu; wpisywanie z klawiatury daje po drodze lata typu 0002 albo 0202 (poza zakresem),
  * więc te nie wysyłają formularza. Bez JS zostaje przycisk „Pokaż”.
  */
-export function DatePicker({ selected, min, max }: DatePickerProps) {
+export function DatePicker({ action, selected, min, max }: DatePickerProps) {
   const form = useRef<HTMLFormElement>(null);
   return (
-    <form ref={form} action={selectDayAction} className="flex items-center gap-1">
+    <form ref={form} action={action} className="flex items-center gap-1">
       <label className="sr-only" htmlFor="plan-date">
         Wybierz dzień z kalendarza
       </label>

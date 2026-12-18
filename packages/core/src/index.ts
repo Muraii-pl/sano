@@ -59,6 +59,7 @@ export type {
   RenameRecipeGroupInput,
 } from "./application/recipes/recipe-groups";
 export type * from "./application/meal-planning/dto";
+export type * from "./application/meal-planning/offline-dto";
 export type { ProfileDetailsInput } from "./application/meal-planning/profile-input";
 export type { UpdateProfileInput } from "./application/meal-planning/profiles";
 /** Wartości odżywcze w DTO (kcal, białko, tłuszcze, węglowodany). */

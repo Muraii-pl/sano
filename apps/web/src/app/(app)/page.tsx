@@ -2,7 +2,8 @@ import { formatDayHeading } from "@sano/core/format";
 import { getWebCore } from "@sano/core/web";
 import { MAIN_CONTENT_ID, NotebookHeader } from "@sano/ui";
 import { Suspense } from "react";
-import { DayPlanView } from "@/features/day-plan/day-plan-view";
+import { selectDayAction } from "@/features/day-plan/actions";
+import { OnlineDayPlan } from "@/features/day-plan/online-day-plan";
 import { resolveSelectedDay } from "@/features/day-plan/selected-day";
 import { WeekBar } from "@/features/day-plan/week-bar";
 import { loadCurrentProfile } from "@/features/profile/current-profile";
@@ -46,8 +47,8 @@ async function Home() {
         id={MAIN_CONTENT_ID}
         className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-6"
       >
-        <WeekBar week={week} />
-        <DayPlanView profile={profile} day={day} />
+        <WeekBar week={week} selectDay={selectDayAction} />
+        <OnlineDayPlan profile={profile} day={day} />
       </main>
     </>
   );

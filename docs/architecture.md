@@ -2,19 +2,19 @@
 
 ## Przegląd
 
-Monorepo w jednym stacku: Next.js (App Router) + TypeScript, bez osobnego backendu. `apps/web` to aplikacja użytkownika (mobile-first). To PWA (ADR 009): manifest, ikony i ręczny service worker, który bez sieci pokazuje stronę „Brak połączenia”. Docelowo działa także offline dla zapisanego tygodnia i synchronizuje zmiany z bazą po powrocie sieci (osobne zadanie, tasks/todo.md). `apps/admin` to panel do zarządzania przepisami, składnikami, zamiennikami i grupami. Obie aplikacje czytają i zapisują dane w PostgreSQL po stronie serwera (Server Components / Server Actions) przez fasady `packages/core` (`getWebCore()`, `getAdminCore()`, ADR 004); tylko core korzysta z klienta Prisma z `packages/db`. Przeliczanie porcji i makroskładników to czysta logika w `packages/domain`. Całość działa w Docker Compose na lokalnym serwerze, dostępnym tylko przez VPN.
+Monorepo w jednym stacku: Next.js (App Router) + TypeScript, bez osobnego backendu. `apps/web` to aplikacja użytkownika (mobile-first). To PWA (ADR 009): manifest, ikony i ręczny service worker, który bez sieci podaje stronę `/offline`. Ta rysuje plan dwóch tygodni, przepisy z planu i listy zakupów z danych zapisanych na urządzeniu, a zmiany zrobione offline (stan posiłku, odhaczenia) wysyła po powrocie sieci (ADR 011). `apps/admin` to panel do zarządzania przepisami, składnikami, zamiennikami i grupami. Obie aplikacje czytają i zapisują dane w PostgreSQL po stronie serwera (Server Components / Server Actions) przez fasady `packages/core` (`getWebCore()`, `getAdminCore()`, ADR 004); tylko core korzysta z klienta Prisma z `packages/db`. Przeliczanie porcji i makroskładników to czysta logika w `packages/domain`. Całość działa w Docker Compose na lokalnym serwerze, dostępnym tylko przez VPN.
 
 ## Moduły
 
-| Katalog                             | Odpowiedzialność                                                                                                                                                                                                     |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`                          | Next.js (PWA, ADR 009): profil (ciasteczko, cel kcal, szablon posiłków), tydzień pon–nd z kalendarzem i plan wybranego dnia, wybór przepisu do posiłku przez grupy, szczegóły przepisu z podglądem zamienników       |
-| `apps/admin`                        | Next.js: CRUD przepisów, składników (produktów), zamienników i grup oraz upload zdjęć potraw (ADR 008). MVP bez logowania                                                                                            |
-| `packages/core`                     | Wspólny backend: use case'y w modułach kontekstów (application), repozytoria Prisma (infrastructure), fasady `@sano/core/web` i `@sano/core/admin` (ADR 004), `@sano/core/format` i `@sano/core/preview` dla klienta |
-| `packages/domain`                   | Domena DDD: konteksty catalog, recipes, meal-planning; value objects; serwis `scaleRecipe`; porty repozytoriów                                                                                                       |
-| `packages/db`                       | Schemat Prisma, migracje, klient, seed                                                                                                                                                                               |
-| `packages/ui`                       | Wspólny theme (tokeny Tailwind 4, fonty) i komponenty bez stanu; ADR 003                                                                                                                                             |
-| `docker-compose.yml` + `Dockerfile` | Kontenery: postgres, migrate, web, admin                                                                                                                                                                             |
+| Katalog                             | Odpowiedzialność                                                                                                                                                                                                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/web`                          | Next.js (PWA, ADR 009): profil (ciasteczko, cel kcal, szablon posiłków), tydzień pon–nd z kalendarzem i plan wybranego dnia, wybór przepisu do posiłku przez grupy, szczegóły przepisu z podglądem zamienników                                                     |
+| `apps/admin`                        | Next.js: CRUD przepisów, składników (produktów), zamienników i grup oraz upload zdjęć potraw (ADR 008). MVP bez logowania                                                                                                                                          |
+| `packages/core`                     | Wspólny backend: use case'y w modułach kontekstów (application), repozytoria Prisma (infrastructure), fasady `@sano/core/web` i `@sano/core/admin` (ADR 004), `@sano/core/format`, `@sano/core/preview` i `@sano/core/offline` (tryb offline, ADR 011) dla klienta |
+| `packages/domain`                   | Domena DDD: konteksty catalog, recipes, meal-planning; value objects; serwis `scaleRecipe`; porty repozytoriów                                                                                                                                                     |
+| `packages/db`                       | Schemat Prisma, migracje, klient, seed                                                                                                                                                                                                                             |
+| `packages/ui`                       | Wspólny theme (tokeny Tailwind 4, fonty) i komponenty bez stanu; ADR 003                                                                                                                                                                                           |
+| `docker-compose.yml` + `Dockerfile` | Kontenery: postgres, migrate, web, admin                                                                                                                                                                                                                           |
 
 ## Model domeny (wstępny)
 
@@ -67,6 +67,7 @@ Wyprowadzony z wymagań i zrzutów w `docs/reference/screens/`. Nazwy encji mog�
 - Na ekranie przepisu pokazujemy makro **na jedną porcję**.
 - Ekran przepisu startuje od bazowej liczby porcji. Gdy jest większa niż 1, licznik porcji stale pokazuje „Zalecana liczba porcji: N” (decyzja 2026-12-03), także po zmianie −/+: przepis rozpisany na kilka porcji (np. danie robione dla kilku osób) nie musi dać się sensownie zrobić w jednej.
 - W planie dnia posiłek = 1 porcja przepisu (`summarizeDay` z `MEAL_SERVINGS`). Zmiana porcji na ekranie przepisu (`?porcje=N`) przelicza tylko gramy do przygotowania i niczego nie zapisuje w planie.
+- Tryb offline (ADR 011): porcje przepisu przelicza ta sama domena w przeglądarce (`offlineRecipeDetails` w `@sano/core/offline`, na danych przepisu i produktów z migawki), a sumy dnia po zmianie stanu offline ta sama reguła co serwer (`totalsByState`, z której korzysta `summarizeDay`). Online porcje dalej liczy serwer.
 - Lista zakupów: przepis przeliczony na 1 porcję (`MEAL_SERVINGS`) i pomnożony przez porcje z listy (liczba zaplanowanych posiłków albo ręczne), bez `Servings`, bo porcji może być więcej niż 20 (`buildShoppingList`). Gramy sumowane po produkcie, miara domowa z sumy gramów.
 - **Podgląd w formularzu admina (decyzja 2026-11-30): na żywo**, w trakcie edycji. Te same reguły domeny (`nutritionPerServing`, `checkSubstituteKcal`) przez klienckie wejście `@sano/core/preview`, które tylko zamienia tekst z pól na liczby. Niepełne wiersze są pomijane z informacją.
 - Zaokrąglamy dopiero przy wyświetlaniu, nigdy w trakcie obliczeń.
@@ -78,6 +79,7 @@ Osobnego serwisu API nie ma (ADR 001). Każda aplikacja to jeden proces Next.js 
 ```
 przeglądarka: komponenty klienckie (formularze, edytor składników)
    │            podgląd na żywo: @sano/core/preview → domena (bez danych z bazy)
+   │            tryb offline (web): migawka i kolejka w IndexedDB, @sano/core/offline → domena
    │  HTML (Server Components) / POST (Server Action)
    ▼
 serwer Next.js (apps/web, apps/admin): strona albo akcja, tylko wejście/wyjście
@@ -91,9 +93,10 @@ packages/domain (reguły, przeliczenia)   infrastructure/prisma → PostgreSQL
 
 - Odczyt: Server Component → fasada → use case → repozytorium → PostgreSQL. Obliczenia przez `packages/domain`.
 - Zapis: formularz / komponent kliencki → Server Action (publiczny endpoint `POST`) → fasada → use case (walidacja zod, reguły domeny) → repozytorium.
-- Route Handlers tylko tam, gdzie potrzebny jest zwykły endpoint HTTP. Dziś dwa: `GET /zdjecia/[plik]` w web i adminie, plik zdjęcia potrawy z magazynu S3 z `Cache-Control: immutable` (ADR 008), oraz `GET /zakupy/zdarzenia` w web, strumień SSE ze zdarzeniem `change` dla listy zakupów (ADR 010). Upload zdjęcia idzie Server Action, nie Route Handlerem. Service worker (`public/sw.js`) nie ma własnych endpointów: strony bierze z sieci, a bez sieci podaje zapisaną `/offline` (ADR 009).
+- Route Handlers tylko tam, gdzie potrzebny jest zwykły endpoint HTTP. Dziś: `GET /zdjecia/[plik]` w web i adminie, plik zdjęcia potrawy z magazynu S3 z `Cache-Control: immutable` (ADR 008), `GET /zakupy/zdarzenia` w web, strumień SSE ze zdarzeniem `change` dla listy zakupów (ADR 010), oraz w web `GET /offline/dane` (migawka) i `POST /offline/zmiany` (kolejka zmian) trybu offline (ADR 011). Upload zdjęcia idzie Server Action, nie Route Handlerem. Service worker (`public/sw.js`) nie ma własnych endpointów: strony bierze z sieci, a bez sieci podaje zapisaną `/offline` (ADR 009).
 - Admin to osobna aplikacja i osobny kontener, więc da się go zabezpieczyć niezależnie od web.
-  TODO: autoryzacja (użytkownicy i admin), dane planu offline w PWA (tryb offline tygodnia).
+- Tryb offline tygodnia (ADR 011): `GET /offline/dane` w web zwraca migawkę JSON (plan 14 dni, przepisy z planu, listy zakupów) dla profilu z ciasteczka, a klient trzyma ją w IndexedDB. Bez sieci strona `/offline` rysuje z niej dzień, przepis (porcje przez `@sano/core/offline` → domena) i listę. Zmiany offline (stan posiłku, odhaczenia) czekają w kolejce na urządzeniu, widok pokazuje migawkę z nałożoną kolejką (`withOfflineChanges`), a po powrocie sieci kolejka idzie `POST /offline/zmiany` (use case `offline.sync`) przez te same use case'y co online. Route Handler, nie Server Action, bo kolejkę wysyła też widok offline podany pod dowolnym adresem.
+  TODO: autoryzacja (użytkownicy i admin).
 
 ## Wdrożenie
 

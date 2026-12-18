@@ -32,6 +32,7 @@ export const config: SheriffConfig = {
     "core-admin": "./packages/core/src/admin.ts",
     "core-format": "./packages/core/src/format.ts",
     "core-preview": "./packages/core/src/preview.ts",
+    "core-offline": "./packages/core/src/offline.ts",
     "core-index": "./packages/core/src/index.ts",
   },
   // Moduły nie mają plików `index.ts`: modułem jest katalog.
@@ -48,7 +49,7 @@ export const config: SheriffConfig = {
   },
   depRules: {
     // Pliki poza modułami: wejścia pakietów (`src/index.ts`, `web.ts`, `admin.ts`, `format.ts`,
-    // `preview.ts`). Wejście nie sięga do infrastruktury: tylko przez fasadę (composition).
+    // `preview.ts`, `offline.ts`). Wejście nie sięga do infrastruktury: tylko przez fasadę (composition).
     root: ["noTag", "domain:*", "core-app:*", "core:composition", "core:presentation"],
     noTag: ["noTag", "domain:*", "core-app:*", "core:composition", "core:presentation"],
 

@@ -1,4 +1,4 @@
-import { MAX_PLAN_DATE, MIN_PLAN_DATE, type WeekDto } from "@sano/core";
+import type { WeekDto } from "@sano/core";
 import {
   formatDayOfMonth,
   formatDayTitle,
@@ -6,25 +6,35 @@ import {
   formatKcalValue,
   formatWeekdayShort,
 } from "@sano/core/format";
+import { MAX_PLAN_DATE, MIN_PLAN_DATE } from "@sano/core/offline";
 import { ArrowLeftIcon, ArrowRightIcon, buttonStyles } from "@sano/ui";
-import { selectDayAction } from "./actions";
 import { DatePicker } from "./date-picker";
+
+/** Wybór dnia z pola `date` formularza: online Server Action, offline zmiana dnia w widoku. */
+export type SelectDay = (formData: FormData) => void | Promise<void>;
 
 /**
  * Pasek tygodnia pon–nd (planowanie na cały tydzień): wybrany dzień, dziś, zaplanowane kcal
  * i znacznik dni z przepisem; strzałki tydzień wcześniej / później, „Dziś” i kalendarz z dowolną
- * datą. Każdy przycisk to formularz `selectDayAction`, więc działa też bez JS.
+ * datą. Każdy przycisk to formularz z `selectDay` (online `selectDayAction`, działa też bez JS).
+ * Widok wspólny dla online i offline (ADR 011).
  */
-export function WeekBar({ week }: { week: WeekDto }) {
+export function WeekBar({ week, selectDay }: { week: WeekDto; selectDay: SelectDay }) {
   return (
     <nav aria-label="Dzień planu" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <DayButton date={week.previousWeek} label="Poprzedni tydzień" className={arrow}>
+        <DayButton
+          selectDay={selectDay}
+          date={week.previousWeek}
+          label="Poprzedni tydzień"
+          className={arrow}
+        >
           <ArrowLeftIcon />
         </DayButton>
         <div className="flex items-center gap-2">
           {week.selected !== week.today ? (
             <DayButton
+              selectDay={selectDay}
               date={week.today}
               label="Wróć do dziś"
               className={buttonStyles({ variant: "secondary" })}
@@ -32,9 +42,19 @@ export function WeekBar({ week }: { week: WeekDto }) {
               Dziś
             </DayButton>
           ) : null}
-          <DatePicker selected={week.selected} min={MIN_PLAN_DATE} max={MAX_PLAN_DATE} />
+          <DatePicker
+            action={selectDay}
+            selected={week.selected}
+            min={MIN_PLAN_DATE}
+            max={MAX_PLAN_DATE}
+          />
         </div>
-        <DayButton date={week.nextWeek} label="Następny tydzień" className={arrow}>
+        <DayButton
+          selectDay={selectDay}
+          date={week.nextWeek}
+          label="Następny tydzień"
+          className={arrow}
+        >
           <ArrowRightIcon />
         </DayButton>
       </div>
@@ -53,7 +73,7 @@ export function WeekBar({ week }: { week: WeekDto }) {
             .join(", ");
           return (
             <li key={day.date}>
-              <form action={selectDayAction}>
+              <form action={selectDay}>
                 <input type="hidden" name="date" value={day.date} />
                 <button
                   type="submit"
@@ -89,18 +109,20 @@ export function WeekBar({ week }: { week: WeekDto }) {
 const arrow = buttonStyles({ variant: "secondary", size: "icon" });
 
 function DayButton({
+  selectDay,
   date,
   label,
   className,
   children,
 }: {
+  selectDay: SelectDay;
   date: string;
   label: string;
   className: string;
   children: React.ReactNode;
 }) {
   return (
-    <form action={selectDayAction}>
+    <form action={selectDay}>
       <input type="hidden" name="date" value={date} />
       <button type="submit" aria-label={label} title={label} className={className}>
         {children}

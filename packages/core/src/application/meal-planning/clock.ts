@@ -1,6 +1,8 @@
 /** Port: „dziś” jako dzień kalendarzowy RRRR-MM-DD w strefie aplikacji (nie z zegara serwera). */
 export interface Clock {
   today(): string;
+  /** Bieżąca chwila (np. czas pobrania migawki offline, ADR 011). */
+  now(): Date;
 }
 
 /**
@@ -16,6 +18,7 @@ export function zonedClock(timeZone: string): Clock {
   });
   // Z części daty, nie z kształtu sformatowanego tekstu (zależy od lokalizacji i wersji ICU).
   return {
+    now: () => new Date(),
     today: () => {
       const parts = Object.fromEntries(
         format.formatToParts(new Date()).map((part) => [part.type, part.value]),

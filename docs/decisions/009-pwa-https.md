@@ -27,6 +27,8 @@ Web ma działać na telefonie jak aplikacja: ikona na ekranie początkowym, star
 - Pierwsze żądanie po wystawieniu certyfikatu trwa kilkadziesiąt sekund.
 - `scripts/https-serve.sh` bierze porty z działających kontenerów (`docker compose port`), więc zmiana `WEB_PORT` / `ADMIN_PORT` w `.env` wymaga ponownego `pnpm https:serve` po `pnpm docker:up`.
 
+- Tryb offline tygodnia (ADR 011): dane planu trzyma strona w IndexedDB, nie SW. SW dalej nie zapisuje stron ani danych poza `/offline` i jej plikami, a strona `/offline` rysuje widok offline z migawki.
+
 ## Rozważane alternatywy
 
 - **Serwist** (`@serwist/turbopack` albo `@serwist/next` z buildem webpackiem): odrzucony przy obecnym zakresie (punkt 2).

@@ -1,19 +1,16 @@
 import {
   MAX_SERVINGS,
   Servings,
-  scaleRecipe,
-  scaleRecipeSteps,
   type ProductRepository,
   type RecipeGroupRepository,
   type RecipeId,
   type RecipeRepository,
-  type ScaledIngredient,
 } from "@sano/domain";
 import { z } from "zod";
 import { NotFoundError } from "../errors";
-import { toAmountDto, toStepDto } from "./amount-dto";
-import type { RecipeDetailsDto, RecipeIngredientDto } from "./dto";
+import type { RecipeDetailsDto } from "./dto";
 import { loadProductsFor } from "./product-lookup";
+import { toRecipeDetailsDto } from "./recipe-details-dto";
 
 export const getRecipeDetailsInput = z.object({
   recipeId: z.uuid(),
@@ -43,37 +40,8 @@ export class GetRecipeDetails {
       this.groups.findAll(),
     ]);
     const servings = input.servings ? Servings.of(input.servings) : recipe.baseServings;
-    const scaled = scaleRecipe(recipe, servings, products);
-    const steps = scaleRecipeSteps(recipe, servings, products);
-
-    return {
-      id: recipe.id,
-      name: recipe.name,
-      // `findAll` zwraca grupy po nazwie, więc filtr zachowuje tę kolejność.
-      groupNames: groups.filter((g) => recipe.groupIds.includes(g.id)).map((g) => g.name),
-      imageUrl: recipe.imageUrl,
-      prepTimeMinutes: recipe.prepTimeMinutes,
-      totalTimeMinutes: recipe.totalTimeMinutes,
-      baseServings: recipe.baseServings.value,
-      servings: servings.value,
-      nutritionPerServing: { ...scaled.nutritionPerServing },
-      steps: steps.steps.map(toStepDto),
-      tips: [...recipe.tips],
-      ingredients: scaled.ingredients.map(toIngredientDto),
-      sections: scaled.sections.map((section, index) => ({
-        sectionId: section.sectionId,
-        name: section.name,
-        ingredients: section.ingredients.map(toIngredientDto),
-        steps: (steps.sections[index] ?? []).map(toStepDto),
-      })),
-    };
+    // `findAll` zwraca grupy po nazwie, więc filtr zachowuje tę kolejność.
+    const groupNames = groups.filter((g) => recipe.groupIds.includes(g.id)).map((g) => g.name);
+    return toRecipeDetailsDto(recipe, servings, products, groupNames);
   }
-}
-
-function toIngredientDto(line: ScaledIngredient): RecipeIngredientDto {
-  return {
-    ingredientId: line.ingredientId,
-    ...toAmountDto(line),
-    substitutes: line.substitutes.map(toAmountDto),
-  };
 }

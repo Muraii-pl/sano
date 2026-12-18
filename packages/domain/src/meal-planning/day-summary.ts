@@ -4,7 +4,7 @@ import { scaleRecipe } from "../recipes/portion-calculator";
 import type { ProductId, RecipeId } from "../shared/ids";
 import { Nutrition } from "../shared/nutrition";
 import { Servings } from "../shared/servings";
-import type { DayPlan } from "./day-plan";
+import type { DayPlan, MealState } from "./day-plan";
 
 export interface DaySummary {
   /** Makro każdego posiłku z przepisem, na 1 porcję (klucz: pozycja). */
@@ -31,15 +31,30 @@ export function summarizeDay(
   products: ReadonlyMap<ProductId, Product>,
 ): DaySummary {
   const meals = new Map<number, Nutrition>();
-  let planned = Nutrition.zero();
-  let eaten = Nutrition.zero();
+  const withRecipe: { state: MealState; nutrition: Nutrition }[] = [];
   for (const meal of plan.meals) {
     const recipe = meal.recipeId ? recipes.get(meal.recipeId) : undefined;
     if (!recipe) continue;
     const nutrition = scaleRecipe(recipe, MEAL_SERVINGS, products).totalNutrition;
     meals.set(meal.position, nutrition);
-    if (meal.state !== "SKIPPED") planned = planned.add(nutrition);
-    if (meal.state === "EATEN") eaten = eaten.add(nutrition);
+    withRecipe.push({ state: meal.state, nutrition });
   }
-  return { meals, planned, eaten };
+  return { meals, ...totalsByState(withRecipe) };
+}
+
+/**
+ * Sumy dnia ze stanów posiłków z przepisem: zaplanowane = niepominięte (zaplanowane i zjedzone),
+ * spożyte = zjedzone. Osobno od `summarizeDay`, żeby widok offline (ADR 011) przeliczał dzień po
+ * zmianie stanu tą samą regułą, mając tylko makro posiłków z migawki.
+ */
+export function totalsByState(
+  meals: Iterable<{ state: MealState; nutrition: Nutrition }>,
+): Pick<DaySummary, "planned" | "eaten"> {
+  let planned = Nutrition.zero();
+  let eaten = Nutrition.zero();
+  for (const { state, nutrition } of meals) {
+    if (state !== "SKIPPED") planned = planned.add(nutrition);
+    if (state === "EATEN") eaten = eaten.add(nutrition);
+  }
+  return { planned, eaten };
 }

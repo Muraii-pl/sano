@@ -1,4 +1,5 @@
 import type { ProfileDto } from "@sano/core";
+import { connection } from "next/server";
 import { loadCurrentProfile } from "@/features/profile/current-profile";
 import { TabBar } from "./tab-bar";
 
@@ -12,6 +13,9 @@ import { TabBar } from "./tab-bar";
  * (jak `selectProfileAction`, `createProfileAction` i `forgetProfileAction`).
  */
 export async function MainNavigation() {
+  // Poza `try`: przy prerenderze `connection()` przerywa render (tak Next oznacza część
+  // dynamiczną) i nie może trafić do `catch`, bo build logowałby to jako błąd odczytu profilu.
+  await connection();
   let profile: ProfileDto | null;
   try {
     profile = await loadCurrentProfile();
@@ -22,11 +26,5 @@ export async function MainNavigation() {
     return null;
   }
   if (!profile) return null;
-  return (
-    <>
-      {/* Miejsce na stały pasek (56 px + bezpieczny obszar telefonu), żeby nie zasłaniał treści. */}
-      <div aria-hidden="true" className="h-[calc(3.5rem+env(safe-area-inset-bottom))] shrink-0" />
-      <TabBar />
-    </>
-  );
+  return <TabBar />;
 }
