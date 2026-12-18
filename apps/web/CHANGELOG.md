@@ -1,5 +1,15 @@
 # @sano/web
 
+## 0.5.0
+
+### Minor Changes
+
+- 0f30387: Tryb offline: bez sieci widać plan dwóch tygodni, przepisy z planu i listy zakupów z ostatniej wizyty, można oznaczać posiłki i odhaczać zakupy, a zmiany wysyłają się po powrocie sieci (z komunikatem o tych, których nie dało się zapisać).
+
+### Patch Changes
+
+- 3f17f59: Dolne menu (Dzień, Zakupy, Profil) pokazuje się tylko przy wybranym profilu: nie ma go na ekranie wyboru domownika, przy tworzeniu nowego profilu ani na stronie przepisu otwartej bez profilu.
+
 ## 0.4.0
 
 ### Minor Changes
